@@ -34,6 +34,7 @@ import {
   type CopyOfAFile,
   type FailureSide,
   type FormerName,
+  type PlaceMade,
 } from '@openmig/shared';
 import { idsAtAnother, type IntoAFolder, type OthersInto } from './a-copy-of-two-migrations.ts';
 import { othersIntoTheSameAccount } from './others-into-the-same-account.ts';
@@ -46,6 +47,7 @@ import { IS_MISSED_FOR_ITS_NAME, NOBODY_LOOKED_AT_IT } from './a-taken-name.ts';
 import { HAS_ITS_NAME, IS_LEFT_BEHIND } from './left-behind.ts';
 import { readShareGate } from './path-phases.ts';
 import { ITS_FINGERPRINT } from './the-fingerprint-on-a-row.ts';
+import { aboutToStartOver, draftAgain, forgetCopy, removedOnItsOwnersWord } from './start-over.ts';
 
 /**
  * Former names read per query in `supersedeFormerNames`: far inside Postgres's
@@ -396,9 +398,10 @@ export class PgLedger implements Ledger {
     tenantId: TenantId,
     mappingId: MappingId,
     domain: DiscoveryDomain,
-    of: { readonly itemKey: string; readonly orKeys?: ReadonlyArray<string>; readonly targetId?: string },
+    of: { readonly itemKey: string; readonly orKeys?: ReadonlyArray<string>; readonly targetId?: string; readonly sameOldAccountToo?: true },
   ): Promise<ReadonlyArray<LedgerRecord>> {
-    const { mine, others } = this.othersInto?.(mappingId, domain) ?? (await othersIntoTheSameAccount(this.db, tenantId, mappingId));
+    const { mine, others } =
+      this.othersInto?.(mappingId, domain, of.sameOldAccountToo) ?? (await othersIntoTheSameAccount(this.db, tenantId, mappingId, of.sameOldAccountToo));
     if (others.length === 0) return [];
     const keys = [...new Set([of.itemKey, ...(of.orKeys ?? [])])];
     // A file goes by its path inside the folder that its migration brings everything into.
@@ -470,18 +473,7 @@ export class PgLedger implements Ledger {
           eq(schemaPg.item.mappingId, mappingId),
           eq(schemaPg.item.domain, domain),
           eq(schemaPg.item.status, 'tombstoned'),
-          // By its owner's own hand (`renameItem`, `removed`), and the file has a copy of its own under another name: that one only moved.
-          sql`(${schemaPg.item.deletionAppliedAt} IS NOT NULL OR ${schemaPg.item.supersededByNaturalKeyHash} IS NULL OR NOT EXISTS (SELECT 1 FROM ${schemaPg.item} AS own WHERE own.tenant_id = ${tenantId} AND own.mapping_id = ${mappingId} AND own.domain = ${domain} AND own.source_ref_href = ${schemaPg.item.sourceRefHref} AND own.id <> ${schemaPg.item.id} AND own.status NOT IN ('tombstoned', 'superseded', 'left_behind') AND coalesce(own.target_ref->>'id', '') <> ''))`,
-          or(
-            isNull(schemaPg.item.movedToNaturalKeyHash),
-            and(
-              // Not by *Remove the old copy*, which answers the move in the same statement (`listDeletions`, `removedByRelocation`).
-              // (By its owner's own hand no press is on the row at all.)
-              sql`(${schemaPg.item.deletionAppliedAt} IS NULL OR ${schemaPg.item.moveAcknowledgedAt} IS DISTINCT FROM ${schemaPg.item.deletionAppliedAt})`,
-              // Nor of a file that only moved, and has its copy where it went: by its number, that one is this very file.
-              sql`NOT EXISTS (SELECT 1 FROM ${schemaPg.item} AS went WHERE went.tenant_id = ${tenantId} AND went.mapping_id = ${mappingId} AND went.natural_key_hash = ${schemaPg.item.movedToNaturalKeyHash} AND went.source_ref_href = ${schemaPg.item.sourceRefHref} AND went.status <> 'tombstoned')`,
-            ),
-          ),
+          removedOnItsOwnersWord(tenantId, mappingId),
         ),
       );
     return rows.map(({ key }) => key);
@@ -3183,6 +3175,77 @@ export class PgLedger implements Ledger {
       .returning({ naturalKeyHash: schemaPg.item.naturalKeyHash });
 
     return rows.length > 0;
+  }
+
+  /** The rows of a kind, a page at a time, in the order of their keys (`Ledger.rowsAfter`, workplan 0190). */
+  async rowsAfter(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    after: string | undefined,
+    most: number,
+  ): Promise<ReadonlyArray<LedgerRecord>> {
+    const rows = await this.db
+      .select()
+      .from(schemaPg.item)
+      .where(
+        and(
+          eq(schemaPg.item.tenantId, tenantId),
+          eq(schemaPg.item.mappingId, mappingId),
+          eq(schemaPg.item.domain, domain),
+          ...(after === undefined ? [] : [gt(schemaPg.item.naturalKeyHash, after)]),
+        ),
+      )
+      .orderBy(asc(schemaPg.item.naturalKeyHash))
+      .limit(most);
+    return rows.map((row) => this.mapRowToRecord(row));
+  }
+
+  /** Before the first copy goes (`Ledger.aboutToStartOver`; `start-over.ts`). */
+  aboutToStartOver(tenantId: TenantId, mappingId: MappingId, domains: ReadonlyArray<DiscoveryDomain>): Promise<void> {
+    return aboutToStartOver(this.db, tenantId, mappingId, domains, new Date());
+  }
+
+  /** The copy of this row went (`Ledger.forgetCopy`; `start-over.ts`). */
+  forgetCopy(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    naturalKeyHash: string,
+    was: Pick<LedgerRecord, 'targetId' | 'targetVersion'>,
+    note: { readonly key: string; readonly value: string },
+  ): Promise<boolean> {
+    return forgetCopy(this.db, tenantId, mappingId, domain, naturalKeyHash, was, note);
+  }
+
+  /** At its end (`Ledger.draftAgain`; `start-over.ts`). */
+  draftAgain(tenantId: TenantId, mappingId: MappingId, domains: ReadonlyArray<DiscoveryDomain>): Promise<void> {
+    return draftAgain(this.db, tenantId, mappingId, domains, new Date());
+  }
+
+  /** A place was made in the new account (`Ledger.notePlaceMade`). Made again under one id, it is called what it is called now. */
+  async notePlaceMade(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, made: PlaceMade): Promise<void> {
+    const { targetId, name, depth } = made;
+    await this.db
+      .insert(schemaPg.placeMade)
+      .values({ tenantId, mappingId, domain, targetId, name, depth })
+      .onConflictDoUpdate({ target: [schemaPg.placeMade.mappingId, schemaPg.placeMade.domain, schemaPg.placeMade.targetId], set: { name, depth } });
+  }
+
+  /** Those that this migration made, the deepest first (`Ledger.placesMade`). */
+  async placesMade(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<ReadonlyArray<PlaceMade>> {
+    return this.db
+      .select({ targetId: schemaPg.placeMade.targetId, name: schemaPg.placeMade.name, depth: schemaPg.placeMade.depth })
+      .from(schemaPg.placeMade)
+      .where(and(eq(schemaPg.placeMade.tenantId, tenantId), eq(schemaPg.placeMade.mappingId, mappingId), eq(schemaPg.placeMade.domain, domain)))
+      .orderBy(desc(schemaPg.placeMade.depth), asc(schemaPg.placeMade.targetId));
+  }
+
+  /** It is not there any more, or not ours to remove (`Ledger.forgetPlaceMade`). */
+  async forgetPlaceMade(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, targetId: string): Promise<void> {
+    await this.db
+      .delete(schemaPg.placeMade)
+      .where(and(eq(schemaPg.placeMade.tenantId, tenantId), eq(schemaPg.placeMade.mappingId, mappingId), eq(schemaPg.placeMade.domain, domain), eq(schemaPg.placeMade.targetId, targetId)));
   }
 
   private mapRowToRecord(row: typeof schemaPg.item.$inferSelect): LedgerRecord {

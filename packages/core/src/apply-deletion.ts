@@ -4,6 +4,9 @@
  * Removing the target's copy of an item — the only place this product destroys
  * anything.
  *
+ * (And starting over, since 2027-01-02: workplan 0190, near the end of this file, with gates of its own. All that follows is about the two
+ * that take one item each, by what the OLD account says of it.)
+ *
  * TWO REASONS TO REMOVE, IN ONE FILE, deliberately. `applyDeletion` acts on an
  * item the owner deleted on the source. `applyRelocation` (ADR-0030) acts on the
  * OLD copy of an item that moved or was renamed, once the same bytes are on the
@@ -99,6 +102,7 @@ import {
   applyTargetFolderPrefix,
   areOneFile,
   canConfirmPresence,
+  canOnlyLook,
   canRemove,
   canSayHowItStands,
   canSayNamesAreApart,
@@ -111,14 +115,16 @@ import {
   type MappingId,
   type RemovalKind,
   type StandsAs,
+  type TargetRemover,
   type TenantId,
   askingAbout,
   namesOf,
   withoutEither,
 } from '@openmig/shared';
-import type { DiscoveryDomain } from '@openmig/shared';
+import type { DiscoveryDomain, WhyItStays } from '@openmig/shared';
 import { copyIsAnotherMigrationsToo, keysThere } from './a-copy-for-two-accounts.ts';
-import { copyIsAnothersToo, hasACopy } from './further-places.ts';
+import { copyIsAnothersToo, hasACopy, othersWithThisCopy } from './further-places.ts';
+import type { WhatTheOldAccountHolds } from './start-over.ts';
 import { CopiesOnADisk, inCapitalsAlone, nameOnADisk } from './two-names-in-one.ts';
 
 /**
@@ -462,12 +468,18 @@ async function writeItDown(
   naturalKeyHash: string,
   write: () => Promise<boolean>,
 ): Promise<'recorded' | 'row_changed' | { readonly unwritten: unknown }> {
+  return tryToWrite(write, async () => {
+    const row = await ledger.find(tenantId, mappingId, domain, naturalKeyHash);
+    return row?.deletionAppliedAt !== undefined || row?.status === 'tombstoned';
+  });
+}
+
+async function tryToWrite(write: () => Promise<boolean>, isWritten: () => Promise<boolean>): Promise<'recorded' | 'row_changed' | { readonly unwritten: unknown }> {
   for (let failed = 0; ; failed++) {
     try {
       if (await write()) return 'recorded';
       if (failed === 0) return 'row_changed';
-      const row = await ledger.find(tenantId, mappingId, domain, naturalKeyHash);
-      return row?.deletionAppliedAt !== undefined || row?.status === 'tombstoned' ? 'recorded' : 'row_changed';
+      return (await isWritten()) ? 'recorded' : 'row_changed';
     } catch (err) {
       const wait = WRITE_IT_DOWN_AGAIN_AFTER_MS[failed];
       if (wait === undefined) return { unwritten: err };
@@ -1525,6 +1537,124 @@ async function massRelocationCheck(
       'real and that press is not offered, press Leave them all where they are, and remove the old ' +
       'copies in the new account yourself.',
   };
+}
+
+// ---------------------------------------------------------------------------
+// Starting over (workplan 0190; ADR-0024, amended 2027-01-02)
+// ---------------------------------------------------------------------------
+
+export interface CopyOfAStartOver {
+  readonly ledger: Ledger;
+  readonly target: unknown;
+  readonly targetFolderPrefix?: string;
+  readonly holds: Pick<WhatTheOldAccountHolds, 'has'>;
+  /** Why this row was told to stay when it was counted, or undefined. */
+  readonly toldToStay?: (row: LedgerRecord) => WhyItStays | undefined;
+}
+
+/** What becomes of one row. `none`: nothing of it is in the new account, so there is nothing to ask. */
+export type GoesOrStays =
+  | { readonly goes: RemovalKind; /** The other rows that have this very copy, and go with it. */ readonly with: readonly LedgerRecord[] }
+  | { readonly gone: true }
+  | { readonly stays: WhyItStays }
+  | 'none';
+
+/**
+ * WHETHER A COPY GOES WHEN A MIGRATION STARTS OVER. The one question, for the count and for the removal: the writer looks at all that it
+ * looks at before it removes, and removes nothing (`onlyLook`). Each no is a reason of its own, and any of them keeps the copy.
+ *
+ * `wasSending`: an earlier run wrote that it was about to remove this one, and was killed. A copy that is not there is then the one that went.
+ */
+export async function whatBecomesOf(deps: CopyOfAStartOver, row: LedgerRecord, { wasSending = false }: { readonly wasSending?: boolean } = {}): Promise<GoesOrStays> {
+  const { ledger, target, holds, toldToStay } = deps;
+  if (!hasACopy(row) || row.targetId === '') return 'none';
+  // Another file has its name there: that one is no copy of it.
+  if (row.status === 'adopted') return typeof row.nameTaken === 'string' ? 'none' : { stays: 'theirs' };
+  const look = async () => {
+    if (!canOnlyLook(target)) throw new Error(`The ${row.itemType} target cannot look at a copy without removing it, so nothing is removed there.`);
+    return askingAbout(namesOf(row), async () => target.removeItem(row.targetId, { ...(await howToRemove(deps, row)), onlyLook: true }));
+  };
+  // First of all: whatever the old account says by now, one that is gone is not one that stays.
+  if (wasSending) {
+    const now = await look();
+    if (now.gone || (!now.kind && !now.conflicted && !now.keptForGuests && !now.unversioned)) return { gone: true };
+  }
+  const told = toldToStay?.(row);
+  if (told !== undefined) return { stays: told };
+  if (row.status === 'deleted_source') return { stays: 'only_copy' };
+  // Written by us, and nothing else is: not one of which the last try failed, or that was never finished.
+  if (row.status !== 'copied' && row.status !== 'updated') return { stays: 'no_version' };
+
+  const notThere = (one: LedgerRecord): WhyItStays | undefined => {
+    const is = holds.has(one);
+    return is === 'there' ? undefined : is === 'not_there' ? 'only_copy' : is;
+  };
+  const gone = notThere(row);
+  if (gone !== undefined) return { stays: gone };
+  // A server that keeps a message once shows it in each of its folders. Taken out for the one, it is gone for the others.
+  const sharing = await othersWithThisCopy(ledger, row);
+  for (const other of sharing) {
+    if (other.status === 'adopted') return { stays: 'theirs' };
+    const why = toldToStay?.(other) ?? (other.status === 'copied' || other.status === 'updated' ? notThere(other) : 'no_version');
+    if (why !== undefined) return { stays: why };
+  }
+  if (await copyIsAnotherMigrationsToo(ledger, row, { whoeverHasIt: true })) return { stays: 'another_migrations_too' };
+
+  const looked = await look();
+  // Read before "gone" and before no answer at all: these are about a copy that is there.
+  if (looked.conflicted) return { stays: 'changed_there' };
+  if (looked.keptForGuests) return { stays: 'guests' };
+  if (looked.unversioned) return { stays: 'no_version' };
+  if (looked.gone) return { gone: true };
+  return looked.kind ? { goes: looked.kind, with: sharing } : { stays: 'moved_there' };
+}
+
+/** What the writer is told of a copy, the same for the look and for the removal. */
+async function howToRemove({ ledger, targetFolderPrefix }: CopyOfAStartOver, row: LedgerRecord): Promise<NonNullable<Parameters<TargetRemover['removeItem']>[1]>> {
+  return {
+    ...(row.targetVersion !== undefined ? { expectedTargetVersion: row.targetVersion } : {}),
+    ...(row.collection !== undefined ? { collection: applyTargetFolderPrefix(targetFolderPrefix, row.collection) } : {}),
+    ...(row.targetCollection !== undefined ? { writtenIn: row.targetCollection } : {}),
+    ...(row.itemType === 'email' && row.naturalKey !== undefined
+      ? {
+          naturalKey: row.naturalKey,
+          otherCopies: await otherCopiesOf(ledger, row),
+          ...(row.sizeBytes !== undefined ? { sizeBytes: row.sizeBytes } : {}),
+          ...(row.sentAt !== undefined ? { sentAt: row.sentAt } : {}),
+        }
+      : {}),
+  };
+}
+
+/** What came of removing one. `unknown`: it was sent, and nobody said what became of it. */
+export type RemovedOrNot = { readonly removed: RemovalKind } | { readonly stays: WhyItStays } | { readonly unknown: unknown };
+
+/**
+ * REMOVE THE ONE COPY that `whatBecomesOf` just said goes. Asked through the same writer with the same options, which looks again and is
+ * held to the version by the server where it can be. The caller wrote down which one it is, before.
+ */
+export async function removeForAStartOver(deps: CopyOfAStartOver, row: LedgerRecord): Promise<RemovedOrNot> {
+  const { target } = deps;
+  if (!canOnlyLook(target)) throw new Error(`The ${row.itemType} target cannot remove what it cannot look at first.`);
+  try {
+    const how = await howToRemove(deps, row);
+    const removal = await askingAbout(namesOf(row), () => target.removeItem(row.targetId, { ...how, goneCounts: true, comesAgain: true }));
+    if (removal.conflicted) return { stays: 'changed_there' };
+    if (removal.keptForGuests) return { stays: 'guests' };
+    if (removal.unversioned) return { stays: 'no_version' };
+    return removal.kind ? { removed: removal.kind } : { stays: 'moved_there' };
+  } catch (err) {
+    return { unknown: err };
+  }
+}
+
+/** Write down that it is gone: its row goes, and what the pass keeps of its step is written in the same transaction. */
+export async function forgetWhatWent(ledger: Ledger, row: LedgerRecord, note: { readonly key: string; readonly value: string }): Promise<'recorded' | 'row_changed' | { readonly unwritten: unknown }> {
+  const { tenantId, mappingId, itemType, naturalKeyHash, targetId, targetVersion } = row;
+  return tryToWrite(
+    () => ledger.forgetCopy!(tenantId, mappingId, itemType, naturalKeyHash, { targetId, ...(targetVersion !== undefined ? { targetVersion } : {}) }, note),
+    async () => (await ledger.find(tenantId, mappingId, itemType, naturalKeyHash)) === undefined,
+  );
 }
 
 // ---------------------------------------------------------------------------

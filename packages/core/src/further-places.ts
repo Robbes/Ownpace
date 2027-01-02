@@ -94,18 +94,20 @@ export async function furtherCopies(
  * once shows it in both folders (RFC 8621 lets it), and taking it out for the one would take it
  * from the other. An IMAP UID counts inside its mailbox only, so the mailbox is compared with it.
  */
-export async function copyIsAnothersToo(
-  ledger: Pick<Ledger, 'placesOf' | 'find'>,
-  row: LedgerRecord,
-): Promise<boolean> {
-  if (!IN_SEVERAL.has(row.itemType)) return false;
+export async function copyIsAnothersToo(ledger: Pick<Ledger, 'placesOf' | 'find'>, row: LedgerRecord): Promise<boolean> {
+  return (await othersWithThisCopy(ledger, row)).length > 0;
+}
+
+/** The other rows of this item that have this very copy. */
+export async function othersWithThisCopy(ledger: Pick<Ledger, 'placesOf' | 'find'>, row: LedgerRecord): Promise<LedgerRecord[]> {
+  if (!IN_SEVERAL.has(row.itemType)) return [];
   const itemKey = row.placeOf ?? row.naturalKeyHash;
   const others = [...((await furtherCopies(ledger, row, [itemKey])).get(itemKey) ?? [])];
   if (row.placeOf !== undefined) {
     const first = await ledger.find(row.tenantId, row.mappingId, row.itemType, itemKey);
     if (first && hasACopy(first)) others.push(first);
   }
-  return others.some(
+  return others.filter(
     (other) =>
       other.naturalKeyHash !== row.naturalKeyHash &&
       other.targetId !== '' &&

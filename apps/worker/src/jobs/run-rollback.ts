@@ -43,7 +43,8 @@ import type { Pool } from 'pg';
 import * as schemaPg from '@openmig/ledger/schema-pg';
 import { asTenantId, asMappingId, renderEvent } from '@openmig/shared';
 import { raiseThePeakWhereThereIsOne } from '../the-peak-where-there-is-one.ts';
-import { log, loggableWords } from '@openmig/shared';
+import { log, loggableWords, START_OVER_STANDS } from '@openmig/shared';
+import { orderNow } from './an-order-in-the-way.ts';
 import { openTaskPools } from './task-pools.ts';
 import { notifierFromEnv } from '@openmig/connectors';
 
@@ -142,6 +143,12 @@ export const runRollbackRun = leavesAReference(
     const cutoverPersistence = tenantCutoverStore(pool, asTenantId(tenantId));
 
     try {
+      // Not while it starts over (workplan 0190): a rollback has the migration
+      // run again, and what it copied is being counted or removed.
+      if ((await orderNow(pool, tenantId, mappingId)).stands) {
+        throw new RollbackRefused(START_OVER_STANDS.message, 'Nothing was changed.');
+      }
+
       // DNS is DEFERRED by owner decision (verify-only DNS, 2026-07-16). Do
       // not claim a restore that did not happen; the operator reverts the MX
       // record manually.

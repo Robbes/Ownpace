@@ -20,8 +20,11 @@ import type { VerificationRunReport, VerifyResponse, VerifyStartResponse } from 
 export interface VerifyRunner {
   /** Begin a run unless one is under way; either way, report where things are. */
   start(): VerifyStartResponse;
-  /** The current report. Reading it never starts anything. */
-  current(): VerificationRunReport;
+  /**
+   * The current report. Reading it never starts anything. `takenBackAt` is when a migration last started over (workplan 0190): what was
+   * checked until then is removed since, so a report of a run that began before it is none. That is so on managed, where its row is deleted.
+   */
+  current(takenBackAt?: string): VerificationRunReport;
 }
 
 export function createVerifyRunner(scan: () => Promise<VerifyResponse>): VerifyRunner {
@@ -33,7 +36,8 @@ export function createVerifyRunner(scan: () => Promise<VerifyResponse>): VerifyR
   let run: VerificationRunReport = { state: 'never-run' };
 
   return {
-    current: () => run,
+    current: (takenBackAt) =>
+      takenBackAt !== undefined && (run.state === 'done' || run.state === 'failed') && run.startedAt <= takenBackAt ? { state: 'never-run' } : run,
 
     start(): VerifyStartResponse {
       // Joining, not stacking: verification reads every enabled domain's

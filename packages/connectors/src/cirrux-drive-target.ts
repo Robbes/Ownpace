@@ -55,7 +55,7 @@
  * reaches the file and not whatever now sits at the old path.
  */
 
-import { CIRRUX_LARGEST_FILE_BYTES, CIRRUX_SIMPLE_UPLOAD_MAX_BYTES, applyTargetFolderPrefix, bodyOfBytes, bySizeAndDate, dateForTheCopy, fileContentHash, hashOfFile, hashedOnTheWay, whoHasTheName, log, markNeedsDecision, streamingFileContentHash, withFailureCategory, type FileFolder, type FileItem, type FileTargetWriter, type RawFileItem, type RemovalResult, type TargetEntry, type StandsAs, type TargetHashScheme, type TargetPresenceCheck, type TargetReindexer, type TargetRemover, type TargetStandsAs, type UpsertOptions, type UpsertResult, type WhatStandsThere, withoutEither, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
+import { CIRRUX_LARGEST_FILE_BYTES, CIRRUX_SIMPLE_UPLOAD_MAX_BYTES, applyTargetFolderPrefix, bodyOfBytes, bySizeAndDate, dateForTheCopy, fileContentHash, hashOfFile, hashedOnTheWay, whoHasTheName, log, markNeedsDecision, streamingFileContentHash, withFailureCategory, type FileFolder, type FileItem, type FileTargetWriter, type RawFileItem, type RemovalResult, type TargetEntry, type StandsAs, type TargetHashScheme, type TargetPresenceCheck, type TargetReindexer, type TargetRemover, type TargetStandsAs, type UpsertOptions, type UpsertResult, type WhatStandsThere, type LooksBeforeItRemoves, type PlaceMade, type PlaceRemoval, type TargetPlaces, withoutEither, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
 import {
   CirruxApiError,
   CirruxPartRefused,
@@ -168,7 +168,10 @@ export function overCirruxLimit(path: string, sizeBytes: number): Error {
   return withFailureCategory('too_large', error);
 }
 
-export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, TargetPresenceCheck, TargetStandsAs, TargetReindexer {
+export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, TargetPresenceCheck, TargetStandsAs, TargetReindexer, LooksBeforeItRemoves, TargetPlaces {
+  readonly looksBeforeItRemoves = true as const;
+  /** Who is told of each folder that this writer makes (`tellWhatYouMake`). */
+  private told: ((made: PlaceMade) => Promise<void>) | undefined;
   /**
    * The prefix is applied HERE, to folders and files alike, so the loop does
    * not apply it to folders a second time (`dav-sync.ts`'s `ownsPrefix`).
@@ -248,10 +251,11 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
     }
     const existing = (await this.children(parent)).folders.get(cirruxNameKey(name));
     if (existing) return existing.uuid;
+    let made: PlaceMade;
     try {
       const created = await this.api.createFolder(name, parent);
       (await this.children(parent)).folders.set(cirruxNameKey(created.name ?? name), created);
-      return created.uuid;
+      made = { targetId: created.uuid, name: created.name ?? name, depth: splitPath(path).length - 1 };
     } catch (err) {
       if (err instanceof CirruxApiError && err.code === 'name_taken') {
         // Somebody (another item of this pass, or the person) made it since the
@@ -275,6 +279,63 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
       }
       throw err instanceof CirruxApiError && err.status < 500 ? wouldNotMakeIt(err, [path, name]) : err;
     }
+    // Cirrux refuses a name that is taken, so one that it answers with is new.
+    await this.told?.(made);
+    return made.targetId;
+  }
+
+  tellWhatYouMake(tell: (made: PlaceMade) => Promise<void>): void {
+    this.told = tell;
+  }
+
+  /**
+   * Put a folder in the trash while it is empty (`TargetPlaces`, workplan 0190). Cirrux has no word for "only while it is empty", and its trash takes along
+   * all that is in the folder. So it is listed right before. What comes into it between the two goes with it, and can be had back for 30 days.
+   */
+  async removePlace(targetId: string, options?: { readonly onlyLook?: boolean }): Promise<PlaceRemoval> {
+    if (!/^[0-9a-f-]{36}$/i.test(targetId)) throw new Error('Refusing to remove this folder: what the books have for it is no id of one. Nothing was changed.');
+    const gone = (err: unknown): boolean => err instanceof CirruxApiError && (err.status === 404 || err.status === 410);
+    let listing: CirruxFolderListing;
+    try {
+      listing = await this.api.listFolder(targetId);
+    } catch (err) {
+      if (gone(err)) return { stays: 'gone' };
+      throw err;
+    }
+    const folders = listing.folders.filter(({ trashed }) => trashed !== true);
+    // A file that is still on its way up is in it too.
+    if (listing.files.some(({ trashed }) => trashed !== true)) return { stays: 'not_empty' };
+    if (folders.length > 0) return { stays: 'not_empty', onlyPlaces: folders.map(({ uuid }) => uuid) };
+    if (options?.onlyLook) return { removed: 'binned' };
+    try {
+      const trashed = await this.api.trashFolder(targetId);
+      if (trashed.trashed !== true) throw new Error(`${DRIVE} answered the trash of folder ${targetId} without saying it is in the trash; nothing is recorded.`);
+    } catch (err) {
+      if (err instanceof CirruxApiError && err.status >= 400 && err.status < 500 && ![401, 408, 429].includes(err.status)) {
+        // It said no. That can be for what became of the folder just now.
+        const now = await this.removePlace(targetId, { onlyLook: true });
+        return 'stays' in now ? now : { stays: 'refused' };
+      }
+      throw err;
+    }
+    this.folderByPath.clear();
+    this.childrenOf.clear();
+    return { removed: 'binned' };
+  }
+
+  /** The folder of this path under this migration's own one, and each that it lies in, as far as they are there. */
+  async placesOf(folder: { readonly path: string }): Promise<ReadonlyArray<PlaceMade>> {
+    // What others made or threw away since counts as well.
+    this.childrenOf.clear();
+    const places: PlaceMade[] = [];
+    let parent: string | null = null;
+    for (const [depth, name] of splitPath(this.prefixed(normalizeRelativePath(folder.path))).entries()) {
+      const found: CirruxDriveFolder | undefined = (await this.children(parent)).folders.get(cirruxNameKey(name));
+      if (found === undefined) break;
+      places.push({ targetId: found.uuid, name: found.name, depth });
+      parent = found.uuid;
+    }
+    return places;
   }
 
   /** A folder's live children, read once a pass. */
@@ -787,23 +848,25 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
    * size of one request, stated rather than hidden. `binned`, because the
    * trash keeps it for 30 days. There is no permanent delete here.
    */
-  async removeItem(targetId: string, options?: { readonly expectedTargetVersion?: string }): Promise<RemovalResult> {
+  async removeItem(targetId: string, options?: { readonly expectedTargetVersion?: string; readonly onlyLook?: boolean }): Promise<RemovalResult> {
     const recorded = parseCirruxTargetVersion(options?.expectedTargetVersion);
     if (!recorded) return { unversioned: true };
+    const gone = options?.onlyLook ? { gone: true as const } : {};
     let current: CirruxDriveFile;
     try {
       current = await this.api.getFile(targetId);
     } catch (err) {
       // Already gone for good: what was asked for is true, and the row says so.
-      if (err instanceof CirruxApiError && err.status === 404) return { kind: 'deleted' };
+      if (err instanceof CirruxApiError && err.status === 404) return { kind: 'deleted', ...gone };
       throw new Error(
         `Could not read ${targetId} in ${DRIVE} to compare it with the version we recorded, so it was not ` +
           `moved to the trash: ${err instanceof Error ? err.message : String(err)}`,
         { cause: err },
       );
     }
-    if (current.trashed) return { kind: 'binned' };
+    if (current.trashed) return { kind: 'binned', ...gone };
     if (current.ctag !== recorded.ctag) return { conflicted: true };
+    if (options?.onlyLook) return { kind: 'binned' };
     const trashed = await this.api.trashFile(targetId);
     if (trashed.trashed !== true) {
       throw new Error(`${DRIVE} answered the trash of ${targetId} without saying it is in the trash; nothing is recorded.`);

@@ -32,6 +32,11 @@ import type {
 // begin, or a data type leave the whole migration's ledger, is its rule too
 // (0128 T5, slice 5b).
 import { canRollback, cutoverBeginRefusal, leavingTheWholeLedgerRefusal } from '@openmig/core/cutover-state';
+import type { PgDatabase } from './db.ts';
+import { refuseWhileStartingOver } from './nothing-runs-while-it-starts-over.ts';
+
+/** The steps that a cutover takes before its switch. */
+const TOWARDS_THE_SWITCH: readonly CutoverState[] = ['PREPARING', 'READY_FOR_CUTOVER', 'APPROVED', 'CUTOVER_IN_PROGRESS'];
 
 /**
  * Port interface for cutover state persistence.
@@ -225,6 +230,8 @@ export class CutoverStore implements CutoverStateStore {
     // type has its own (0128 T5, slice 5b). The doors say so first, in words.
     const refused = cutoverBeginRefusal(await this.loadLedgers(params.tenantId, params.mappingId), params.domain);
     if (refused) throw new Error(`${refused.refuse} ${refused.hint}`);
+    // Nor while the migration starts over (0190): what would switch over is being emptied.
+    await refuseWhileStartingOver(this.getDb() as unknown as PgDatabase, params.tenantId, params.mappingId);
 
     const now = new Date().toISOString();
     const status: CutoverStatus = {
@@ -441,7 +448,13 @@ export class CutoverStore implements CutoverStateStore {
     metadataOrReason?: string | Record<string, unknown>,
     domain?: DiscoveryDomain
   ): Promise<CutoverStatus> {
-    // Load current state
+    // Load current state, and hold the row until this is written. Starting over takes back a cutover that is being prepared
+    // (`start-over.ts`): read before that and written after it, this would say again that it is ready (workplan 0190, 2027-01-02).
+    await this.getDb()
+      .select({ id: schema.cutoverState.id })
+      .from(schema.cutoverState)
+      .where(and(eq(schema.cutoverState.tenantId, tenantId), eq(schema.cutoverState.mappingId, mappingId), this.ledgerOf(schema.cutoverState.domain, domain)))
+      .for('update');
     const current = await this.loadCutoverState(tenantId, mappingId, domain);
     if (!current) {
       throw new Error(`No cutover state found for mapping ${mappingId}`);
@@ -458,6 +471,11 @@ export class CutoverStore implements CutoverStateStore {
     } else if (domain === undefined && toState === 'PREPARING') {
       const refused = cutoverBeginRefusal(await this.loadLedgers(tenantId, mappingId));
       if (refused) throw new Error(`${refused.refuse} ${refused.hint}`);
+    }
+
+    // No step towards the switch while the migration starts over (0190). One that fails, or is taken back, is none.
+    if (TOWARDS_THE_SWITCH.includes(toState)) {
+      await refuseWhileStartingOver(this.getDb() as unknown as PgDatabase, tenantId, mappingId);
     }
 
     // Validate transition (import from cutover-state)

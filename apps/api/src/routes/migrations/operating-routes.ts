@@ -182,6 +182,7 @@ import { writeRefusal } from '../../write-refusal.ts';
 import { NO_SUCH_MIGRATION, NOT_FOUND_BY_ID } from './not-found-by-id.ts';
 import { readFailureAnswers, receiptInOurWords, verificationInOurWords } from '../../failure-answer.ts';
 import { refusedAsClosed } from '../../closed-organisation.ts';
+import { notWhileItStartsOver } from './not-while-it-starts-over.ts';
 import { announcementLimits, announcementsAgainAfterSeconds } from './announcement-mails.ts';
 import { mailThatItIsFinished } from './finish-mail.ts';
 
@@ -827,6 +828,7 @@ router.get('/:mappingId/sharing', authenticate, async (req: AuthenticatedRequest
 router.post(
   '/:mappingId/sharing/rescan',
   authenticate,
+  notWhileItStartsOver,
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const s = await scope(req, res);
@@ -908,6 +910,7 @@ router.post(
 router.post(
   '/:mappingId/sharing/:grantId/decision',
   authenticate,
+  notWhileItStartsOver,
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const s = await scope(req, res);
@@ -986,6 +989,7 @@ router.post(
 router.post(
   '/:mappingId/sharing/apply-all',
   authenticate,
+  notWhileItStartsOver,
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const s = await scope(req, res);
@@ -1042,6 +1046,7 @@ router.post(
 router.post(
   '/:mappingId/sharing/apply-folder',
   authenticate,
+  notWhileItStartsOver,
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const s = await scope(req, res);
@@ -1132,6 +1137,7 @@ router.post(
 router.post(
   '/:mappingId/sharing/announce',
   authenticate,
+  notWhileItStartsOver,
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const s = await scope(req, res);
@@ -1194,6 +1200,7 @@ router.post(
 router.post(
   '/:mappingId/deletions/:hash/keep',
   authenticate,
+  notWhileItStartsOver,
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const s = await scope(req, res);
@@ -1231,6 +1238,7 @@ router.post(
 router.post(
   '/:mappingId/moves/:hash/keep',
   authenticate,
+  notWhileItStartsOver,
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const s = await scope(req, res);
@@ -1275,7 +1283,7 @@ router.post(
  * was decided already, or came back, is passed over, so `matched` may be less
  * than what was sent, and a key of another migration is no row of this one.
  */
-router.post('/:mappingId/deletions', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/:mappingId/deletions', authenticate, notWhileItStartsOver, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const asked = manyToKeep(req.body);
     if (!asked.ok) return void writeRefusal(res, 400, asked.refusal);
@@ -1297,7 +1305,7 @@ router.post('/:mappingId/deletions', authenticate, async (req: AuthenticatedRequ
   }
 });
 
-router.post('/:mappingId/moves', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/:mappingId/moves', authenticate, notWhileItStartsOver, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const asked = manyToKeep(req.body);
     if (!asked.ok) return void writeRefusal(res, 400, asked.refusal);
@@ -1336,7 +1344,7 @@ router.post('/:mappingId/moves', authenticate, async (req: AuthenticatedRequest,
  * because the product's retry has always been two things and hand-written SQL
  * is only ever the first.
  */
-router.post('/:mappingId/failures', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/:mappingId/failures', authenticate, notWhileItStartsOver, async (req: AuthenticatedRequest, res: Response) => {
   try {
     // Read as the appliance reads it (`failure-group.ts`), the category and
     // all: a field that only one of them read would widen the press there.
@@ -1434,6 +1442,7 @@ router.post('/:mappingId/failures', authenticate, async (req: AuthenticatedReque
 router.post(
   '/:mappingId/failures/:hash/:action',
   authenticate,
+  notWhileItStartsOver,
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const raw = String(req.params.action);
@@ -1488,7 +1497,7 @@ router.post(
 
 // ----------------------------------------------------------------- finishing
 
-router.post('/:mappingId/finish', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/:mappingId/finish', authenticate, notWhileItStartsOver, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const s = await scope(req, res);
     if (!s) return;
@@ -1669,7 +1678,7 @@ export function runReportOf(
   };
 }
 
-router.post('/:mappingId/verify/start', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/:mappingId/verify/start', authenticate, notWhileItStartsOver, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const s = await scope(req, res);
     if (!s) return;
@@ -1873,6 +1882,7 @@ async function queueApply(
 router.post(
   '/:mappingId/deletions/:hash/apply',
   authenticate,
+  notWhileItStartsOver,
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const s = await scope(req, res);
@@ -2021,6 +2031,7 @@ router.get(
 router.post(
   '/:mappingId/moves/:hash/apply',
   authenticate,
+  notWhileItStartsOver,
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const s = await scope(req, res);
@@ -2167,7 +2178,7 @@ router.get('/:mappingId/moves/old-copies', authenticate, async (req: Authenticat
   }
 });
 
-router.post('/:mappingId/moves/old-copies', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/:mappingId/moves/old-copies', authenticate, notWhileItStartsOver, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const request = oldCopiesAsked(req.body);
     if (!request.ok) return void writeRefusal(res, 400, request.refusal);
@@ -2282,6 +2293,7 @@ router.patch(
   '/:mappingId/apply-deletions',
   authenticate,
   requireRole('owner'),
+  notWhileItStartsOver,
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const s = await scope(req, res);
@@ -2363,7 +2375,7 @@ router.patch(
  * contention that D9 wants happens where it belongs — in the rate budget the
  * worker shares with the migration.
  */
-router.post('/:mappingId/confirm', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/:mappingId/confirm', authenticate, notWhileItStartsOver, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const s = await scope(req, res);
     if (!s) return;

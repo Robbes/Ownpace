@@ -2546,7 +2546,7 @@ because its text is somebody else's, or ours:
 | --- | --- |
 | `item` | One item of somebody's migration: a mail's subject, a contact, an event, a file's name or path, or the provider's words when it failed |
 | `run_event`, `migration_status`, `migration_discovery`, `verification_run`, `apply_receipt`, `cutover`, `cutover_state` | What a migration keeps beside its items: a line of its log, an error, a note |
-| `collection_mapping`, `scope_selection`, `cursor`, `sync_checkpoint`, `verification` | The name of a folder, a calendar or an address book |
+| `collection_mapping`, `scope_selection`, `cursor`, `sync_checkpoint`, `verification`, `place_made` | The name of a folder, a calendar or an address book |
 | `platform_operator`, `platform_pause`, `organisation_hold`, `gift_rule`, `ceiling_override`, `grant_link_allowance`, `test_organisation`, `money_given_back` | An operator's own id, or a note of ours on an organisation |
 | `correspondent_list`, `correspondent`, `correspondent_action` | The list of who writes to a mailbox (workplan 0188): the id of who said yes or marked a sender, a folder's name, and a sender's name and domain. A list hangs on a migration (`mapping_id`) or, where `OWNPACE_WHO_WRITES_ACCOUNTS=true`, on an account in no migration (`connection_id`); `anchor_id` is whichever it is (0188 §12). The mailbox's own person reads and deletes the list on its page |
 
@@ -3519,6 +3519,14 @@ Two answers for every move, and a third that exists only for one kind:
   `POST …/old-copies/stop` ends it between two. What is refused stays on the list, and the answer counts
   it by its code; `no_answer` is a file about which the target said nothing. Folders that are left
   empty stay. The appliance's log and the managed run's own log have a line for each pass.
+
+**Starting over** is another removal, and not of this queue (`…/start-over`, *Start over* low on a migration's page; workplan 0190,
+[ADR-0024](./adr/0024-explicit-owner-deletion-apply.md), amended 2027-01-02). It takes everything out of the new account that one migration wrote
+there, as far as the old account still has it, and makes the migration a draft. `POST …/start-over` with `kinds` pauses the migration and has it
+counted. `POST …/start-over/confirm` with `countedAt` and `goes`, as `GET …/start-over` told them, has it removed. `POST …/start-over/places` says
+which empty folders may go at the end, and `POST …/start-over/stop` ends it at any step. It runs in the place of a pass, so the run history has a
+row for each run, and its line says how many went. While it stands every other press on that migration gets `starting_over`. Where one of the accounts
+gives no answer it is tried again after a quarter of an hour, ten times, and then it ends with `no_answer` and nothing more goes.
 
 Three things worth knowing. For **files** the item is keyed by its path, so the
 pass that first sees the move has already copied the file to its new path — the

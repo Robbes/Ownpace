@@ -43,6 +43,8 @@ export * from './largest-file.ts';
 export * from './discovery.ts';
 export * from './apply-deletion.ts';
 export { pressForOldCopies, removeOldCopiesAsOrdered, wentByTheBooks, OLD_COPIES_IN_ONE_PASS_MS, OLD_COPIES_UNTIL_IN_A_PASS_MS, type OldCopiesDeps, type OldCopiesInThisPass, type OldCopiesPressed } from './old-copies.ts';
+export * from './start-over.ts';
+export * from './what-the-old-account-holds.ts';
 export * from './detect-new-mailboxes.ts';
 export * from './run-new-mailbox-detection.ts';
 export * from './mapping-coverage.ts';

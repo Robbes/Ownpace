@@ -164,6 +164,10 @@ export const PURGED_TABLES = [
   // A slower step, once said (0157 T7, managed migration 0043): keyed to a
   // migration, and gone with it, as the visit is.
   'migration_cadence_said',
+  // The folders and calendars a migration made in the new account (workplan
+  // 0190 T2, ledger 0084): their names are their owner's. Both keys would
+  // cascade; named so the receipt counts them.
+  'place_made',
   // Before `mailbox_mapping`: a link references the mapping it opens.
   'mapping_link',
   'mailbox_mapping',

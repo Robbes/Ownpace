@@ -26,10 +26,11 @@
 import './refuse-internal-addresses.ts';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import { leavesAReference, planeErrorFor, whatTheRowKeeps } from './what-a-run-leaves.ts';
+import { orderSince } from './an-order-in-the-way.ts';
+import { leavesAReference, planeErrorFor, RunNotRetried, whatTheRowKeeps } from './what-a-run-leaves.ts';
 import type { RunContext } from './run-context.ts';
 import { eq } from 'drizzle-orm';
-import { asTenantId, asMappingId, log, loggableWords } from '@openmig/shared';
+import { asTenantId, asMappingId, log, loggableWords, START_OVER_STANDS } from '@openmig/shared';
 import { accessEndedNow, withTenant } from '@openmig/ledger';
 import { openTaskPools } from './task-pools.ts';
 import * as schemaPg from '@openmig/ledger/schema-pg';
@@ -74,6 +75,14 @@ async function landRun(
   });
 }
 
+/** The migration is starting over, or did so while this read. */
+class StartsOver extends Error {
+  constructor() {
+    super(START_OVER_STANDS.message);
+    this.name = 'StartsOver';
+  }
+}
+
 /**
  * The owner's Finish check over one migration: scan it, and land the outcome
  * on the `verification_run` row the API opened.
@@ -92,6 +101,12 @@ export async function verifyForTheOwner(
   log.info(`[run-verification] ${mappingId}: scan starting (run ${runId})`);
 
   try {
+    // Not for a migration that is starting over (workplan 0190). Its copies are
+    // being counted or removed, and a check that says *complete* of that account
+    // would let it be switched over to.
+    const startedOverSince = await orderSince(pool, tenantId, mappingId);
+    if (await startedOverSince()) throw new StartsOver();
+
     // Which domains the owner actually selected. The verify flags below
     // come from here so a domain the mapping does not migrate reports
     // SKIPPED ("your call, nobody checked") instead of NOT_VERIFIABLE
@@ -142,6 +157,9 @@ export async function verifyForTheOwner(
       await verificationReader.close(); // leaves the job's pool open
     }
 
+    // Asked again: an order that came while this read, and may have ended since.
+    if (await startedOverSince()) throw new StartsOver();
+
     // Keyed by mappingId: the contract's ByMapping shape with one key, the
     // same one the appliance uses, so the UI iterates identically.
     await landRun(pool, tenantId, runId, { state: 'done', report: { [mappingId]: result } });
@@ -151,6 +169,12 @@ export async function verifyForTheOwner(
     );
     return { runId, overallStatus: result.overallStatus };
   } catch (err) {
+    if (err instanceof StartsOver) {
+      // An answer, and no fault: the next try would get it again.
+      await landRun(pool, tenantId, runId, { state: 'failed', error: err.message });
+      log.info(`[run-verification] ${mappingId}: this migration is starting over, so its check says nothing`);
+      throw new RunNotRetried(err.message);
+    }
     // The RUN failed — carried onto the row with its reason, never left
     // 'running' forever and never silently dropped (hard rule 9). A domain
     // that merely could not be read is NOT_VERIFIABLE inside a done report;

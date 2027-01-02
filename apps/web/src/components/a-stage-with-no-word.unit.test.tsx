@@ -42,18 +42,20 @@ afterEach(() => {
 
 describe('a stage with no word', () => {
   it('has a word and a colour for every stage, and no word for a stage there is not', () => {
-    const withTheOneChip = STAGES.flatMap((stage) => (stage === 'failed' ? [stage, 'needs_you'] : [stage]));
-    expect(Object.keys(STATE_TABLE.stage)).toEqual(withTheOneChip);
+    const withTheTwoChips = STAGES.flatMap((stage) => (stage === 'failed' ? [stage, 'needs_you'] : stage === 'paused' ? [stage, 'starting_over'] : [stage]));
+    expect(Object.keys(STATE_TABLE.stage)).toEqual(withTheTwoChips);
   });
 
   it.each([
-    ['en', 'Needs you'],
-    ['nl', 'Wacht op u'],
-  ] as const)('says the one chip that is no stage, in %s, in the yellow of what waits', (locale, word) => {
+    ['en', 'needs_you', 'Needs you'],
+    ['nl', 'needs_you', 'Wacht op u'],
+    ['en', 'starting_over', 'Starting over'],
+    ['nl', 'starting_over', 'Begint opnieuw'],
+  ] as const)('says the two chips that are no stage, in %s (%s), in the yellow of what waits', (locale, chip, word) => {
     globalThis.localStorage.setItem('ownpace.locale', locale);
     render(
       <LocaleProvider>
-        <StateChip entity="stage" state="needs_you" />
+        <StateChip entity="stage" state={chip} />
       </LocaleProvider>,
     );
     expect(screen.getByText(word).className).toContain('bg-yellow-100');

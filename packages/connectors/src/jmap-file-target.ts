@@ -63,7 +63,7 @@
 
 import { loadJmapSession } from './jmap-session.ts';
 import { doorOf } from './http-rate-limit.ts';
-import { listAll, mostInOneGet } from './jmap-list-all.ts';
+import { assertAPlace, listAll, mostInOneGet } from './jmap-list-all.ts';
 import { jmapPool, jmapQuotaAnnounced, readJmapCapacity } from './jmap-quota.ts';
 import type {
   DestinationCapacity,
@@ -81,6 +81,10 @@ import type {
   RemovalResult,
   FileNodeRef,
   WhatStandsThere,
+  LooksBeforeItRemoves,
+  PlaceMade,
+  PlaceRemoval,
+  TargetPlaces,
 } from '@openmig/shared';
 import { parseRetryAfterMs, log, fileContentHash, hashOfFile, hashedOnTheWay, whoHasTheName, streamingFileContentHash, reconstructFileNodePath, fileNodeIndex, markNeedsDecision, STREAMED_REQUEST_INIT, withFailureCategory, withoutEither, loggableWords, aboutThese, aFileHasTheNameOf, aFolderHasTheNameOf, wouldNotMakeIt } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
@@ -224,6 +228,8 @@ interface FileNode {
   readonly size?: number | null;
   readonly type?: string | null;
   readonly mediaType?: string | null;
+  /** What the account has this folder for, as its bin. Of the newer draft alone, and asked only where that matters (`removePlace`). */
+  readonly role?: string | null;
 }
 
 interface NodeGetResponse {
@@ -279,7 +285,10 @@ interface TreeSnapshot {
  */
 const A_FOLDER_STANDS_FOR_MS = 5_000;
 
-export class JmapFileTarget implements FileTargetWriter, TargetReindexer, TargetPresenceCheck, TargetStandsAs {
+export class JmapFileTarget implements FileTargetWriter, TargetReindexer, TargetPresenceCheck, TargetStandsAs, LooksBeforeItRemoves, TargetPlaces {
+  readonly looksBeforeItRemoves = true as const;
+  /** Who is told of each folder that this writer makes (`tellWhatYouMake`). */
+  private told: ((made: PlaceMade) => Promise<void>) | undefined;
   private readonly config: JmapFileTargetConfig;
   /** Where a folder is, as `folderNow` found it. */
   private readonly foldersNow = new Map<string, { readonly at: number; readonly path: Promise<string | undefined> }>();
@@ -506,6 +515,18 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
   // The tree
   // ---------------------------------------------------------------------
 
+  /** Every node of the account, and what is asked of each beside what a version is made of. */
+  private async everyNode(alsoAsk: ReadonlyArray<string> = [], orThrow?: 'or throw'): Promise<ReadonlyArray<FileNode>> {
+    await this.ensureConnected();
+    return listAll<FileNode>(
+      (method, args) => this.apiRequest(method, args),
+      'FileNode',
+      { accountId: this.accountId!, mostInOneGet: this.mostInOneGet },
+      [...this.wire.properties, ...alsoAsk],
+      orThrow,
+    );
+  }
+
   /**
    * Read the account's whole file tree and key it the way the ledger does.
    *
@@ -514,13 +535,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
    * what is in that folder.
    */
   private async readTree(): Promise<TreeSnapshot> {
-    await this.ensureConnected();
-    const raw = await listAll<FileNode>(
-      (method, args) => this.apiRequest(method, args),
-      'FileNode',
-      { accountId: this.accountId!, mostInOneGet: this.mostInOneGet },
-      this.wire.properties,
-    );
+    const raw = await this.everyNode();
 
     const refs: FileNodeRef[] = [];
     for (const node of raw) {
@@ -699,6 +714,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
     const id = response.created?.['0']?.id;
     if (id) {
       this.remember(fullPath, { id, name, parentId, ...this.kindOf('directory') }, snapshot);
+      await this.told?.({ targetId: id, name, depth: fullPath.split('/').length - 1 });
       return id;
     }
 
@@ -1353,7 +1369,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
    */
   async removeItem(
     targetId: string,
-    options?: { readonly expectedTargetVersion?: string; readonly goneCounts?: boolean },
+    options?: { readonly expectedTargetVersion?: string; readonly goneCounts?: boolean; readonly onlyLook?: boolean },
   ): Promise<RemovalResult> {
     // NO VERSION, NO REMOVAL (workplan 0149 T3, the owner's D1). Every write
     // records this file's fingerprint, so a row without one cannot say
@@ -1367,6 +1383,12 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
     const current = await this.nodeVersionBefore('removed', targetId);
     if (current !== undefined && current !== options.expectedTargetVersion) {
       return { conflicted: true };
+    }
+    if (options.onlyLook) {
+      if (current !== undefined) return { kind: 'deleted' };
+      // Found no more is not gone yet: the server has to say that it has none of it.
+      if (!(await this.hasItem(targetId))) return { ...(options.goneCounts ? { kind: 'deleted' as const } : {}), gone: true };
+      throw new Error(`The target did not show how ${targetId} stands there. Nothing was removed.`);
     }
 
     const response = await this.apiRequest<NodeSetResponse>('FileNode/set', {
@@ -1391,6 +1413,59 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
     }
     this.invalidateTree();
     return { kind: 'deleted' };
+  }
+
+  // ---------------------------------------------------------------------
+  // The folders this writer makes (`TargetPlaces`, workplan 0190)
+  // ---------------------------------------------------------------------
+
+  tellWhatYouMake(tell: (made: PlaceMade) => Promise<void>): void {
+    this.told = tell;
+  }
+
+  /**
+   * Remove a folder while it is empty. The account is listed right before, and the server is told to take nothing along that is in it by then
+   * (`onDestroyRemoveChildren: false`, by the FileNode draft), though that is what it would do without the word.
+   */
+  async removePlace(targetId: string, options?: { readonly onlyLook?: boolean }): Promise<PlaceRemoval> {
+    assertAPlace(targetId, 'this folder');
+    await this.ensureConnected();
+    const nodes = await this.everyNode(this.wire === TYPED_WIRE ? ['role'] : [], 'or throw');
+    const its = nodes.find(({ id }) => id === targetId);
+    if (its === undefined) return { stays: 'gone' };
+    if (nodeKind(its, this.wire) !== 'directory') throw new Error(`FileNode ${targetId} is a file and not a folder, so it was not removed as one.`);
+    if (its.role) return { stays: 'the_accounts_own' };
+    const inIt = nodes.filter(({ parentId }) => parentId === targetId);
+    if (inIt.length > 0) {
+      const onlyPlaces = inIt.every((node) => nodeKind(node, this.wire) === 'directory');
+      return { stays: 'not_empty', ...(onlyPlaces ? { onlyPlaces: inIt.map(({ id }) => id) } : {}) };
+    }
+    if (options?.onlyLook) return { removed: 'deleted' };
+
+    let response: NodeSetResponse;
+    try {
+      response = await this.apiRequest<NodeSetResponse>('FileNode/set', { accountId: this.accountId, destroy: [targetId], onDestroyRemoveChildren: false });
+    } catch (err) {
+      // It does not know the word that it is to be held to.
+      if (err instanceof Error && /failed: invalidArguments\b/.test(err.message)) return { stays: 'refused' };
+      throw err;
+    }
+    const why = response.notDestroyed?.[targetId]?.type;
+    if (why === undefined && !response.destroyed?.includes(targetId)) throw new Error(`FileNode/set did not confirm that folder ${targetId} is gone.`);
+    this.invalidateTree();
+    this.foldersNow.clear();
+    if (why === undefined) return { removed: 'deleted' };
+    return { stays: why === 'notFound' ? 'gone' : why === 'nodeHasChildren' ? 'not_empty' : 'refused' };
+  }
+
+  /** The folder of this path, and each that it lies in, as far as they are there now. */
+  async placesOf(folder: { readonly path: string }): Promise<ReadonlyArray<PlaceMade>> {
+    const { directories } = await this.readTree();
+    const names = normalizeRelativePath(folder.path).split('/').filter((name) => name !== '');
+    return names.flatMap((name, depth) => {
+      const there = directories.get(names.slice(0, depth + 1).join('/'));
+      return there === undefined ? [] : [{ targetId: there.id, name, depth }];
+    });
   }
 }
 

@@ -69,6 +69,21 @@ Who you share your own calendars with does not come along by itself. The migrati
 - **They see the whole calendar there**, also what was in it before; only events marked as private stay hidden at a Nextcloud. Somebody who could only see when you are busy is therefore not shared with by Ownpace: that row says so, and you decide.
 - **Yours to do yourself**: a group, a whole organisation, a public calendar, an invitation nobody had answered, and every calendar in a new account that is no Nextcloud. Share it there, then press **Mark done**.
 
+## Starting over {#start-over}
+
+Did something go wrong, or do you want it done another way? At the bottom of the migration's page is **Start over**. It takes out of the new account what this migration copied there. Then it is a draft again. Only an owner of the organisation can do this.
+
+1. Choose which kinds of data should go. All of them are ticked. The migration is then paused.
+2. Ownpace reads the old account and counts. You see for each kind how many can go, and what stays and why.
+3. Confirm with the number. Ownpace then removes the copies one by one. You can close the page, and **Stop** ends it.
+4. After that you can start the migration, change it or delete it.
+
+- **This goes:** what Ownpace copied, and the folders, calendars and lists that Ownpace made, if they are empty. Copies of emails go too when you read or answered them there. If your provider has a bin, they go there.
+- **This stays:** what was there already, and what you changed there. What the old account no longer has stays too, for that can be the only copy. So does anything that Ownpace cannot find there with certainty. The same goes for what another migration of yours uses there, and for an appointment whose guests would be mailed that it is off.
+- **If you share a folder or a calendar there**, the others lose it. You see the number of people before you confirm.
+- **Empty folders of which Ownpace does not know who made them** are listed at the end. You tick which may go.
+- **After the switch it is no longer possible.** Then the new account is in use.
+
 ## On a self-hosted appliance {#self-hosted}
 
 On a self-hosted appliance, a migration of only the last 90 days is set in its mapping file:

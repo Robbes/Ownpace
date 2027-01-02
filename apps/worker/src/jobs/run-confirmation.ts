@@ -57,6 +57,7 @@
 import './refuse-internal-addresses.ts';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { orderNow } from './an-order-in-the-way.ts';
 import { leavesAReference } from './what-a-run-leaves.ts';
 import type { RunContext } from './run-context.ts';
 import { PgRateBudget, plainDb, withTenant } from '@openmig/ledger';
@@ -67,6 +68,7 @@ import {
   DISCOVERY_DOMAINS,
   READ_BACK_PART_DEADLINE_MS,
   READ_BACK_PART_ENDS_BY_MS,
+  START_OVER_STANDS,
   asMappingId,
   asTenantId,
   log,
@@ -158,6 +160,14 @@ export const runConfirmationRun = leavesAReference(
           `so this part asks again in ${HELD_AGAIN_SECONDS / 60} minutes`,
       );
       return { started: false as const, reason: held };
+    }
+
+    // Queued, or to go on, for a migration that is starting over (workplan 0190):
+    // its copies are being counted or removed, so what this would say of them is
+    // over as soon as it is said. Nothing is read, and no next part is asked for.
+    if ((await orderNow(pool, tenantId, mappingId)).stands) {
+      log.info(`[run-confirmation] ${mappingId}: this migration is starting over, so nothing is read back`);
+      return { started: false as const, reason: START_OVER_STANDS.error };
     }
 
     const enabled = await enabledDomains(pool, tenantId, mappingId);

@@ -33,7 +33,10 @@ describe('the meter flush is wired in every pass-running job', () => {
   for (const job of PASS_RUNNING_JOBS) {
     it(`${job} adds the pass's firstCopyBytes to PgBytesMovedStore`, () => {
       const source = readFileSync(join(here, job), 'utf8');
-      expect(source).toMatch(/new PgBytesMovedStore\(db\)\.add\(tenantId, firstCopyBytes, \{ inTheAlpha \}\)/);
+      // Less what a migration that started over copies again (0190), in the same transaction.
+      expect(source).toMatch(
+        /const copiedForTheFirstTime = await copiedAgain\(\{ cursors: new PgCursorStore\(db\), tenantId, mappingId \}, domain, firstCopyBytes\);\s*await new PgBytesMovedStore\(db\)\.add\(tenantId, copiedForTheFirstTime, \{ inTheAlpha \}\)/,
+      );
       // The alpha's data never counts (managed 0040; the owner, 2026-10-04):
       // the flush says whether the stage is the alpha, from OWNPACE_STAGE, the
       // one place the tasks learn it.

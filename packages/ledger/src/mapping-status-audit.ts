@@ -46,6 +46,7 @@ import { PgLedger } from './ledger.ts';
 import { withTenant } from './db.ts';
 import type { LedgerDriver } from './driver.ts';
 import * as schemaPg from './schema-pg.ts';
+import { askBeforeItRuns } from './nothing-runs-while-it-starts-over.ts';
 import { movePathsWithMapping } from './paths-follow-the-mapping.ts';
 
 /** The audit action every mapping status transition is recorded under. */
@@ -76,8 +77,10 @@ export type MappingStatus = 'active' | 'paused' | 'cutover' | 'done' | 'continuo
  * already running (ADR-0035's amendment; the owner, 2026-10-03). Nor did
  * anybody press `unconfirmed`: a year went by without a deliberate choice, so
  * the managed edition's month task stopped it (terms §8; workplan 0189 T21).
+ * `start_over` is the press on *Start over*, which pauses the migration, and the undoing of that
+ * pause when no pass could be asked for (workplan 0190 T6).
  */
-export type MappingStatusVia = 'start' | 'update' | 'finish' | 'rollback' | 'cutover' | 'grant' | 'unconfirmed';
+export type MappingStatusVia = 'start' | 'update' | 'finish' | 'rollback' | 'cutover' | 'grant' | 'unconfirmed' | 'start_over';
 
 /** The database handle the ledger writes through — a pool's, or a transaction's. */
 type Db = ConstructorParameters<typeof PgLedger>[0];
@@ -126,6 +129,7 @@ export async function recordMappingStatusChange(
   change: MappingStatusChange,
 ): Promise<void> {
   if (change.from === change.to) return;
+  await askBeforeItRuns(db, tenantId, change.mappingId, change);
   await new PgLedger(db).recordAuditEvent(tenantId as TenantId, {
     actor: change.actor,
     action: MAPPING_STATUS_ACTION,

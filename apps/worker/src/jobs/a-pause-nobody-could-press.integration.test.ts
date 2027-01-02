@@ -40,9 +40,9 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { Pool } from 'pg';
-import { createPgDb } from '@openmig/ledger';
-import { PASS_RUNNING_STATES, runsPasses, asTenantId, asMappingId } from '@openmig/shared';
-import { mappingStillRuns, whyThePassStops, whyThisDataTypeStops } from './stopping-a-pass.ts';
+import { createPgDb, PgCursorStore } from '@openmig/ledger';
+import { PASS_RUNNING_STATES, runsPasses, asTenantId, asMappingId, orderStartOver, stopStartOver } from '@openmig/shared';
+import { mappingStillRuns, passStepBefore, whyAnOrderStops, whyThePassStops, whyThisDataTypeStops } from './stopping-a-pass.ts';
 
 const PG_CONNECTION_STRING = process.env.TEST_DATABASE_URL;
 if (!PG_CONNECTION_STRING) {
@@ -184,6 +184,29 @@ describe('a pass finds out that it was paused', () => {
     expect(
       await mappingStillRuns(workerPool, asTenantId(OTHER_TENANT), asMappingId(MAPPING)),
     ).toBe(false);
+  });
+
+  it('stops for an order to start over, though the status says that the migration runs (0190)', async () => {
+    // The door pauses the migration with the order. Here that is undone, as a hand in the database or a press that raced it would: a pass that
+    // went by the status alone would then copy into an account that is being emptied.
+    const of = { cursors: new PgCursorStore(owner), tenantId: asTenantId(TENANT), mappingId: asMappingId(MAPPING) };
+    const inside = () => whyThisDataTypeStops(workerPool, of.tenantId, of.mappingId, 'file');
+    await setStatus('active');
+    await orderStartOver(of, { kinds: ['file'] }, new Date());
+    try {
+      expect([await whyThePassStops(workerPool, of.tenantId, of.mappingId), await inside(), await ask()]).toEqual(['starting_over', 'starting_over', false]);
+      expect(await passStepBefore(workerPool, of.tenantId, of.mappingId, 'calendar'), 'of every kind, the ones that were not chosen too').toEqual({ halt: 'starting_over' });
+      // And the run that carries it out does not stop for what the order itself brought about.
+      await setStatus('paused');
+      expect([await inside(), await whyAnOrderStops(workerPool, of.tenantId, of.mappingId)]).toEqual(['starting_over', null]);
+      expect(await whyAnOrderStops(workerPool, of.tenantId, asMappingId(GONE))).toBe('no_longer_there');
+      await stopStartOver(of, new Date());
+      await setStatus('active');
+      expect([await inside(), await ask()]).toEqual([null, true]);
+    } finally {
+      await owner.execute(sql`DELETE FROM cursor WHERE mapping_id = ${MAPPING}`);
+      await setStatus('active');
+    }
   });
 
   it('answers a running pass, from inside a data type, why it must stop (2026-09-29)', async () => {

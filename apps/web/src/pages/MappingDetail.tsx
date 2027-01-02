@@ -51,6 +51,8 @@ import SchedulePanel from '../components/SchedulePanel.tsx';
 import MigrationKindsPanel from '../components/MigrationKindsPanel.tsx';
 import CompletionReportDownload from '../components/CompletionReportDownload.tsx';
 import LiveProgress from '../components/LiveProgress.tsx';
+import { StartOverPanel, startingOverStepOf, useStartOver } from '../components/StartOverPanel.tsx';
+import { StartingOverLine } from '../components/StartingOverLine.tsx';
 import { WaitsForItsTurn, lineChips, lineStages, stagesByDomain } from '../components/MigrationLines.tsx';
 import StateChip from '../components/StateChip.tsx';
 import { CopyEverything } from '../components/CopyEverything.tsx';
@@ -213,6 +215,7 @@ const MappingDetail: React.FC = () => {
   // Pause, from the page the operator is actually looking at when a
   // migration misbehaves (live 2026-09-11: a looping migration, and the
   // only stop was `docker stop` on the worker). Same call as the list row.
+  const startingOver = startingOverStepOf(useStartOver(id).data);
   const queryClient = useQueryClient();
   const [pauseFailed, setPauseFailed] = React.useState<string | null>(null);
   const [pausing, setPausing] = React.useState(false);
@@ -481,7 +484,7 @@ const MappingDetail: React.FC = () => {
               {t('mappings.action.pause')}
             </button>
           )}
-          {detail.data?.status === 'paused' && id && (
+          {detail.data?.status === 'paused' && id && startingOver === undefined && (
             <Link
               to={`/mappings/${encodeURIComponent(id)}/confirm`}
               className="text-sm font-medium text-green-700 hover:underline"
@@ -515,9 +518,11 @@ const MappingDetail: React.FC = () => {
           {pauseFailed}
         </p>
       )}
+      {/* IT STARTS OVER (workplan 0190 T7): why there is no *Review and start*, and the way to the panel that says how far it is. */}
+      {startingOver !== undefined && <StartingOverLine mappingId={id} step={startingOver} className="mt-1 text-sm text-gray-700" />}
       {/* What the press did, in the sentence a paused card has (F35): only
           after a pause made here, and while the migration is paused. */}
-      {pausedHere && detail.data?.status === 'paused' && (
+      {pausedHere && detail.data?.status === 'paused' && startingOver === undefined && (
         <p
           ref={pausedLine}
           role="status"
@@ -806,6 +811,14 @@ const MappingDetail: React.FC = () => {
           Below the links on purpose: the queues are decisions, this is the
           record. */}
       <RunsPanel mappingId={id} />
+
+      {/* *START OVER* (workplan 0190 T7): last, and quiet. It takes out of the new account what this migration copied there. */}
+      <StartOverPanel
+        key={id}
+        mappingId={id}
+        lifecycle={lifecycle}
+        targetKind={isSelfHost() ? status.data?.mappings.find((m) => m.mappingId === id)?.targetType : detail.data?.targetType}
+      />
     </div>
   );
 };

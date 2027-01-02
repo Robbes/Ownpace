@@ -34,6 +34,7 @@ import {
 } from '@openmig/core';
 import {
   log,
+  START_OVER_STANDS,
   A_TEST_IS_NOT_SWITCHED_OVER,
   A_RECENT_ONLY_MIGRATION_IS_NOT_SWITCHED_OVER,
   recentOnlyIsSwitchedOver,
@@ -112,6 +113,11 @@ export interface CutoverCliDeps {
    * `recentOnlyIsSwitchedOver` keeps.
    */
   recentOnly?: boolean;
+  /**
+   * Whether the migration is starting over (workplan 0190 T6), asked when a step begins: its copies are being removed, so there is nothing
+   * to switch over to. `start-cutover`, `approve`, `execute`, `complete` and `rollback` refuse it. Absent in a test that is not about it. The ledger refuses it too.
+   */
+  isStartingOver?: () => Promise<boolean>;
 }
 
 /** Whether this cutover moves mail, and so has an MX record to check, point and revert. */
@@ -204,6 +210,14 @@ export function refusedAsATest(deps: Pick<CutoverCliDeps, 'testMarker' | 'recent
   return false;
 }
 
+/** Refuse a migration that is starting over, and say why. True when the step must stop; the caller exits. */
+async function refusedAsStartingOver(deps: Pick<CutoverCliDeps, 'isStartingOver'>): Promise<boolean> {
+  if (!(await deps.isStartingOver?.())) return false;
+  CutoverCliOutput.error(START_OVER_STANDS.message);
+  CutoverCliOutput.info('Nothing was changed.');
+  return true;
+}
+
 /**
  * The mapping half of a cutover step, as consequence lines for `confirmed()`
  * — true for THIS mapping rather than generic (ADR-0048). The step reads the
@@ -289,6 +303,7 @@ export async function startCutover(deps: CutoverCliDeps): Promise<void> {
   if (carriesMail(deps)) CutoverCliOutput.info(`Domain: ${deps.dnsDomain}`);
 
   try {
+    if (await refusedAsStartingOver(deps)) process.exit(1);
     // A data type's own cutover and the whole migration's are kept apart
     // (0128 T5, slice 5b): refused here, in words, before anything is read
     // as this cutover's ledger.
@@ -552,6 +567,7 @@ export async function approveCutover(deps: CutoverCliDeps): Promise<void> {
   if (refusedAsATest(deps)) process.exit(1);
 
   try {
+    if (await refusedAsStartingOver(deps)) process.exit(1);
     const state = await deps.cutoverPersistence.loadCutoverState(deps.tenantId, deps.mappingId);
     
     if (!state) {
@@ -605,6 +621,7 @@ export async function executeCutover(deps: CutoverCliDeps): Promise<void> {
   if (refusedAsATest(deps)) process.exit(1);
 
   try {
+    if (await refusedAsStartingOver(deps)) process.exit(1);
     const state = await deps.cutoverPersistence.loadCutoverState(deps.tenantId, deps.mappingId);
     
     if (!state) {
@@ -767,6 +784,7 @@ export async function completeCutover(deps: CutoverCliDeps): Promise<void> {
   if (refusedAsATest(deps)) process.exit(1);
 
   try {
+    if (await refusedAsStartingOver(deps)) process.exit(1);
     const state = await deps.cutoverPersistence.loadCutoverState(deps.tenantId, deps.mappingId);
 
     if (!state) {
@@ -858,6 +876,7 @@ export async function rollbackCutover(deps: CutoverCliDeps): Promise<void> {
     }
 
     CutoverCliOutput.warning(`Current state: ${state.currentState}`);
+    if (await refusedAsStartingOver(deps)) process.exit(1);
 
     // Read the mapping so the consequence list is TRUE for this mapping rather
     // than generic. `performRollback` reads it again and decides for itself;

@@ -51,6 +51,7 @@ import * as billingSchema from './schema-managed.ts';
 // meters FROM stay in the ledger; the table it meters INTO is billing's.
 const schema = { ...ledgerSchema, ...billingSchema };
 import type { TenantId } from '@openmig/shared';
+import { ranAsAPass } from '@openmig/ledger';
 
 export interface UsageMetricsResult {
   storageBytes: number;
@@ -267,6 +268,8 @@ export async function deriveComputeForPeriod(
     lt(schema.run.createdAt, until),
     inArray(schema.run.kind, [...BILLABLE_RUN_KINDS]),
     isNotNull(schema.run.finishedAt),
+    // Not one that carried out an order to start over (0190): it copied nothing.
+    ranAsAPass,
   );
 
   const [totals] = await db

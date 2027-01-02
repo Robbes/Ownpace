@@ -34,15 +34,31 @@ export function mostInOneGet(session: { readonly capabilities?: Readonly<Record<
   return typeof most === 'number' && most >= 1 ? Math.floor(most) : Number.POSITIVE_INFINITY;
 }
 
+/** An id from the books of something that is to be removed as a whole. An empty one names nothing, and here the top of the account is no id. */
+export function assertAPlace(targetId: string, what: string): void {
+  if (targetId.trim() === '') throw new Error(`Refusing to remove ${what}: the books hold no id for it. Nothing was changed.`);
+}
+
 export async function listAll<T>(
   ask: Ask,
   type: 'ContactCard' | 'FileNode' | 'Mailbox',
   account: { readonly accountId: string; readonly mostInOneGet: number },
   properties: ReadonlyArray<string>,
+  /**
+   * For a question whether something is EMPTY (`TargetPlaces.removePlace`, workplan 0190): then an answer without a list, or with fewer objects than
+   * were asked for, throws too. Read as nothing there, a folder goes with what is in it.
+   */
+  orThrow?: 'or throw',
 ): Promise<ReadonlyArray<T>> {
   const { accountId, mostInOneGet: most } = account;
+  const whole = (ids: ReadonlyArray<string> | null, list: ReadonlyArray<T> | undefined): ReadonlyArray<T> => {
+    if (orThrow && (!Array.isArray(list) || list.length < (ids?.length ?? 0))) {
+      throw new Error(`The JMAP server did not show all that it was asked for (${type}), so nobody knows what is there. Nothing was removed.`);
+    }
+    return list ?? [];
+  };
   const get = async (ids: ReadonlyArray<string> | null) =>
-    (await ask<{ readonly list?: ReadonlyArray<T> }>(`${type}/get`, { accountId, ids, properties: [...properties] })).list ?? [];
+    whole(ids, (await ask<{ readonly list?: ReadonlyArray<T> }>(`${type}/get`, { accountId, ids, properties: [...properties] })).list);
 
   try {
     const atOnce = await get(null);

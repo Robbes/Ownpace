@@ -19,6 +19,10 @@ import type {
   TargetReindexer,
   TargetEntry,
   RemovalResult,
+  LooksBeforeItRemoves,
+  PlaceMade,
+  PlaceRemoval,
+  TargetPlaces,
   DiscoveryDomain,
   CalendarEvent,
   CollectionPlace,
@@ -51,6 +55,7 @@ import { heardBy, noneYet, orWhatLanded, theTextAt, type Tries } from './landed-
 import { NOT_THIS_PLACE, isNamed, discoverHomeSet, type CollectionAt } from './dav-home-set.ts';
 import { readVersion, goneOrEdited, rewritePrecondition, type RewritePrecondition } from './dav-target-version.ts';
 import { removeDavResource, assertRemovableTargetId } from './dav-remove.ts';
+import { assertRemovablePlace, lookIntoCollection, removeWhileEmpty } from './dav-places.ts';
 import { log } from '@openmig/shared';
 import { textBodyOf } from '@openmig/shared';
 
@@ -168,7 +173,10 @@ export function newCalendarSegment(username: string, domain: CalDavLedgerDomain,
 /**
  * CalDAV target writer implementation
  */
-export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer {
+export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer, LooksBeforeItRemoves, TargetPlaces {
+  readonly looksBeforeItRemoves = true as const;
+  /** Who is told of each collection that this writer makes (`tellWhatYouMake`). */
+  private told: ((made: PlaceMade) => Promise<void>) | undefined;
   private readonly config: CalDAVTargetConfig;
   /** This writer, among those that take turns (`firstWriteTo`). */
   private readonly itsName = aNameForAWriter();
@@ -255,7 +263,10 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
 
     // Create new calendar using MKCALENDAR
     const made = await this.createCalendar(path, folder);
-    if (made.status === 201) return path;
+    if (made.status === 201) {
+      await this.tellOf(path, folder);
+      return path;
+    }
     return this.calendarAfterRefusal(folder, path, made, place);
   }
 
@@ -310,16 +321,7 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     }
     const { home } = account;
     const kind: CalendarComponent = this.domain === 'task' ? 'VTODO' : 'VEVENT';
-    const holding = account.calendars.filter((calendar) => collectionCarries(calendar.components, kind));
-
-    // By its name, or by the address an earlier pass made it at, which still
-    // holds after its owner renames it.
-    const at = (from: string) => this.normalizeCalendarPath(`${home}${newCalendarSegment(this.config.username, this.domain, from)}`);
-    const own = at(slugOfItsOwn(slug, folder.path));
-    const madeAs = (path: string) => (calendar: CalendarAt) => collectionSlug(undefined, calendar.path, '') === collectionSlug(undefined, path, '');
-    const itsOwn = holding.find(madeAs(own));
-    const named = (calendar: CalendarAt) => madeAs(at(slug))(calendar) || goesByItsName(calendar, folder);
-    const free = itsOwn ?? holding.find((calendar) => named(calendar) && !isTaken(calendar.path, place));
+    const { holding, at, own, named, free } = this.itsPlaceAmong(folder, home, account.calendars, place);
     if (free !== undefined) return free.path;
 
     // Its own address last: one that its owner threw away can still stand at the first.
@@ -362,6 +364,22 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     );
   }
 
+  /** Which of the calendars in the home that the server named is this folder's, and the addresses that one of its own gets there. */
+  private itsPlaceAmong(folder: Pick<CalendarFolder, 'name' | 'path'>, home: string, calendars: ReadonlyArray<CalendarAt>, place?: CollectionPlace) {
+    const slug = collectionSlug(folder.name, folder.path, 'calendar');
+    const kind: CalendarComponent = this.domain === 'task' ? 'VTODO' : 'VEVENT';
+    const holding = calendars.filter((calendar) => collectionCarries(calendar.components, kind));
+    // By its name, or by the address an earlier pass made it at, which still
+    // holds after its owner renames it.
+    const at = (from: string) => this.normalizeCalendarPath(`${home}${newCalendarSegment(this.config.username, this.domain, from)}`);
+    const own = at(slugOfItsOwn(slug, folder.path));
+    const madeAs = (path: string) => (calendar: CalendarAt) => collectionSlug(undefined, calendar.path, '') === collectionSlug(undefined, path, '');
+    const itsOwn = holding.find(madeAs(own));
+    const named = (calendar: CalendarAt) => madeAs(at(slug))(calendar) || goesByItsName(calendar, folder);
+    const free = itsOwn ?? holding.find((calendar) => named(calendar) && !isTaken(calendar.path, place));
+    return { holding, at, own, named, free };
+  }
+
   /**
    * WHERE A CALENDAR THE SERVER SAID IT MADE ACTUALLY IS (workplan 0160).
    *
@@ -389,13 +407,17 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     before: readonly CalendarAt[],
     kind: CalendarComponent,
   ): Promise<string> {
-    if (await this.calendarIsAt(path)) return path;
+    if (await this.calendarIsAt(path)) {
+      await this.tellOf(path, folder);
+      return path;
+    }
 
     const location = made.headers['location'];
     if (location !== undefined && location.trim() !== '') {
       const at = this.calendarPathFromHref(location.trim(), path);
       if (at !== undefined && at !== path && (await this.calendarIsAt(at))) {
         log.info(`[caldav] MKCALENDAR for ${path} made ${folder.name || slug} at ${at}, the address it answered with`);
+        await this.tellOf(at, folder);
         return at;
       }
     }
@@ -410,6 +432,7 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
         : [];
     const chosen = fresh.find((calendar) => isNamed(calendar, slug)) ?? (fresh.length === 1 ? fresh[0] : undefined);
     if (chosen !== undefined) {
+      // Not told as one that we made (`tellWhatYouMake`): another program can have made one in the same moment, and the server does not say whose it is.
       log.info(
         `[caldav] MKCALENDAR for ${path} made ${folder.name || slug} at ${chosen.path}, ` +
           `which the server lists in ${home}; not where it was asked for`,
@@ -1210,7 +1233,7 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
    * What is at an address, and whether it takes what this writer writes: a calendar for
    * appointments alone takes no task, and one in Nextcloud's bin is no calendar any more.
    */
-  private async whatIsAt(path: string, mustKnow: boolean): Promise<AtAddress> {
+  private async whatIsAt(path: string, mustKnow: boolean | 'or throw'): Promise<AtAddress> {
     try {
       const response = await this.httpClient.request({
         method: 'PROPFIND',
@@ -1692,7 +1715,7 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
    */
   async removeItem(
     targetId: string,
-    options?: { readonly expectedTargetVersion?: string },
+    options?: { readonly expectedTargetVersion?: string; readonly onlyLook?: boolean },
   ): Promise<RemovalResult> {
     assertRemovableTargetId(targetId, 'this item');
     return removeDavResource({
@@ -1706,7 +1729,60 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
       ...(options?.expectedTargetVersion !== undefined
         ? { expectedTargetVersion: options.expectedTargetVersion }
         : {}),
+      ...(options?.onlyLook ? { onlyLook: true } : {}),
     });
+  }
+
+  tellWhatYouMake(tell: (made: PlaceMade) => Promise<void>): void {
+    this.told = tell;
+  }
+
+  private async tellOf(path: string, folder: Pick<CalendarFolder, 'name' | 'path'>): Promise<void> {
+    await this.told?.({ targetId: path, name: folder.name || folder.path, depth: 0 });
+  }
+
+  /**
+   * Remove a calendar or a list of tasks while it is empty (`TargetPlaces`, workplan 0190). `dav-places.ts` says what the DELETE is held to. Not the one
+   * that a Nextcloud makes for each account by itself (`personal`), nor those that it fills itself: who made it there cannot be told for sure.
+   */
+  async removePlace(targetId: string, options?: { readonly onlyLook?: boolean }): Promise<PlaceRemoval> {
+    assertRemovablePlace(targetId, 'this collection');
+    if (/[?#]/.test(targetId)) throw new Error('Refusing to remove this collection: its address ends before its name does. Nothing was changed.');
+    const path = this.normalizeCalendarPath(targetId);
+    if (path === `${this.assumedHome()}personal/` || isKeptByNextcloud(path)) return { stays: 'the_accounts_own' };
+    const at = { url: this.buildUrl(path), authorization: this.authHeader(), request: (asked: HttpRequestOptions) => this.httpClient.request(asked) };
+    return removeWhileEmpty(at, {
+      look: () => lookIntoCollection(at, 'calendar'),
+      kind: 'deleted',
+      keptInABin: false,
+      ...(options?.onlyLook ? { onlyLook: true } : {}),
+    });
+  }
+
+  /** The calendar that a folder's copies are in, or else the one that `ensureCalendar` would take for it. Makes none. */
+  async placesOf(folder: { readonly path: string; readonly name?: string }, homes: ReadonlyArray<string> = []): Promise<ReadonlyArray<PlaceMade>> {
+    const names = new Map<string, string | undefined>();
+    const ask = async (path: string, mustKnow: true | 'or throw'): Promise<AtAddress> => {
+      const there = await this.whatIsAt(path, mustKnow);
+      if (typeof there !== 'string') names.set(path, there.displayName);
+      return there;
+    };
+    const asPlaces = (paths: ReadonlyArray<string>): PlaceMade[] =>
+      paths.map((path) => ({ targetId: path, name: names.get(path) ?? path.split('/').filter(Boolean).at(-1) ?? path, depth: 0 }));
+    for (const home of homes) await ask(home, true);
+    if (names.size > 0) return asPlaces([...names.keys()]);
+
+    const { path, there } = await placeFor(folder, undefined, {
+      fallback: 'calendar',
+      pathOf: (slug) => this.normalizeCalendarPath(`calendars/${this.config.username}/${slug}`),
+      at: (address) => ask(address, 'or throw'),
+    });
+    if (there) return asPlaces([path]);
+    const { home, calendars } = await this.accountCalendars();
+    const its = home === this.assumedHome() ? undefined : this.itsPlaceAmong(folder, home, calendars).free;
+    if (its === undefined) return [];
+    names.set(its.path, its.displayName);
+    return asPlaces([its.path]);
   }
 
   private buildUrl(path: string): string {

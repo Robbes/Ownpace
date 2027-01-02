@@ -25,7 +25,7 @@ import { createServer, type Server, type ServerResponse, type IncomingMessage } 
 import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { holdPgliteLock, keptLine, pgliteLayout, readyPgliteDirectory, type PgliteLock, type ReadyPglite } from '@openmig/ledger';
-import { runMigrations, appEventSinkOn, createPgDb, createPgliteDb, pgDriver, PgMigrationStatusStore, PgDiscoveryStore, PgDecisionStore, PgPolicyPresetStore, PgGroupDefStore, PgLedger, PgCursorStore, RunStore, withTenant, pruneRunEvents, pruneRuns, pruneAppEvents, pruneCorrespondentLists, endScanLeftOpen, retentionDaysFromEnv, runRetentionDaysFromEnv, readOperatorLog, auditExportOn, deploymentKeyFor, readAuditExport, readPathPhases, readCalendarsAtTarget, readShareGate, applyMappingStatusChange, pathsFromTheMapping, recordScope, stopOrResumePath, pathStopRefusalReason, readPathStopFacts, pathStopChoices, endOrKeepPath, pathEndingRefusalReason, pathEndingChoices, readGraceEnds, readGraceEndedWithoutAChoice, readFailingUntilSomebodyActs, readFirstCopyCounts, readFirstCopyFacts, applyNewAddressesHere, readAddressChangesForReport, runAsHolder, type PathEnding } from '@openmig/ledger';
+import { runMigrations, appEventSinkOn, createPgDb, createPgliteDb, pgDriver, PgMigrationStatusStore, PgDiscoveryStore, PgDecisionStore, PgPolicyPresetStore, PgGroupDefStore, PgLedger, PgCursorStore, RunStore, withTenant, pruneRunEvents, pruneRuns, pruneAppEvents, pruneCorrespondentLists, endScanLeftOpen, retentionDaysFromEnv, runRetentionDaysFromEnv, readOperatorLog, auditExportOn, deploymentKeyFor, readAuditExport, readPathPhases, readPassPhases, readCalendarsAtTarget, readShareGate, applyMappingStatusChange, pathsFromTheMapping, recordScope, stopOrResumePath, pathStopRefusalReason, readPathStopFacts, pathStopChoices, endOrKeepPath, pathEndingRefusalReason, pathEndingChoices, readGraceEnds, readGraceEndedWithoutAChoice, readFailingUntilSomebodyActs, readFirstCopyCounts, readFirstCopyFacts, applyNewAddressesHere, readAddressChangesForReport, runAsHolder, isStartingOver, startingOverStep, pressConfirmStartOver, pressStartOver, pressStartOverPlaces, pressStopStartOver, readStartOverPage, type PathEnding } from '@openmig/ledger';
 // Import the in-process scheduler by its own subpath, so self-host never loads
 // managed code — hard rule 5. The managed runner, pg-boss's, has a subpath of
 // its own; the package index re-exported the Trigger.dev client until alpha.18.
@@ -40,6 +40,7 @@ import {
   applyMappingRelocation,
 } from '@openmig/orchestration';
 import { switchedOffLine } from './switched-off.ts';
+import { OrdersToStartOver } from './starting-over.ts';
 import {
   applianceAddressSource,
   checkMx,
@@ -52,7 +53,7 @@ import {
   qualificationReportLines,
   qualifyAccount,
 } from '@openmig/orchestration/account-qualification';
-import { compareRevision, revisionSnapshotOf, type RevisionSnapshot, isCredentialRefusal, refusalText, SCOPE_MANIFEST, DELETION_CONFIRMATIONS, DISCOVERY_DOMAINS, carriesGoogleNativeFiles, buildCompletionReport, buildDomainStatusReports, foundByDomain, renderCompletionReportMarkdown, phasesOfTheMigration, pathRunsNow, stepFrom, stopReasonOf, dataTypesPastCutover, HALT_IN_WORDS, countFirstCopy, firstCopyOf, NAMED_PER_REASON, notCopiedStatuses, readWindowView, WINDOWED_DOMAINS, ignoredDeleteSwitchWarning, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_SWITCHED_OVER, type CountedFirstCopy, type FirstCopyFacts } from '@openmig/shared';
+import { loggableWords, compareRevision, revisionSnapshotOf, type RevisionSnapshot, isCredentialRefusal, refusalText, SCOPE_MANIFEST, DELETION_CONFIRMATIONS, DISCOVERY_DOMAINS, carriesGoogleNativeFiles, buildCompletionReport, buildDomainStatusReports, foundByDomain, renderCompletionReportMarkdown, phasesOfTheMigration, pathRunsNow, stepFrom, stopReasonOf, dataTypesPastCutover, HALT_IN_WORDS, countFirstCopy, firstCopyOf, NAMED_PER_REASON, notCopiedStatuses, readWindowView, WINDOWED_DOMAINS, ignoredDeleteSwitchWarning, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_SWITCHED_OVER, type CountedFirstCopy, type FirstCopyFacts } from '@openmig/shared';
 // The operating contract (ADR-0026): the queue shapes and the operator-facing
 // prose that goes with them, shared with the UI and the managed edition so the
 // three cannot drift apart in the explanations that stop somebody destroying
@@ -69,6 +70,7 @@ import {
   failureGroupEffect,
   manyToKeep,
   OLD_COPIES_NOT_RUNNING,
+  CHECKS_TAKEN_BACK_KEY, START_OVER_STANDS,
   oldCopiesAsked,
   readOldCopiesOrder,
   sourceStillDecides,
@@ -109,6 +111,7 @@ import type {
   ManyKeptAccepted,
   OldCopiesOrder,
   OldCopiesResponse,
+  StartOverResponse,
   MappingLifecycle,
   FailuresQueue,
   MovesQueue,
@@ -355,6 +358,8 @@ import {
  */
 const SERVING_ROLE = 'app_user';
 const DEFAULT_SCHEDULE = '*/15 * * * *'; // every 15 minutes if a mapping omits one
+/** What may be sent to a migration while it starts over (workplan 0190 T6): its own steps, a stop, and a question to the DNS. */
+const OPEN_WHILE_STARTING_OVER: readonly string[] = ['/start-over', '/start-over/confirm', '/start-over/stop', '/start-over/places', '/moves/old-copies/stop', '/finish/mx-check'];
 /** Who wrote an audit line, as the stream and the download both say it (0129 T4). */
 const APPLIANCE_RESOURCE = { 'service.name': 'ownpace-appliance' } as const;
 
@@ -702,6 +707,8 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
    */
   const ledgerOptions = { ledgerDb: db, othersInto };
   const scheduler = new InProcessScheduler();
+  /** The orders to start over, which come in the place of a pass (workplan 0190). */
+  const ordersToStartOver = new OrdersToStartOver({ driver: persistenceBackend.driver, ledger, cursors: cursorStore, ledgerOptions });
   const handles: ScheduleHandle[] = [];
   // config mappingIds currently scheduled (only 'active' mappings run — 0013 T7).
   /** jobId -> its live schedule handle, so ONE mapping can be unscheduled.
@@ -1225,6 +1232,31 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
     return tellOldCopies(oldCopiesOf(m), order, { decides: sourceStillDecides(phases, 'file'), runs: 'run' in stepFrom(phases, 'file'), finished: (await mappingStatus(m)) === 'done' }, new Date());
   };
 
+  /** Whether this migration is starting over (workplan 0190 T6). Until that is over nothing else changes it or starts work on it. */
+  const startsOver = (m: LoadedMapping): Promise<boolean> => {
+    const tenantId = m.config.tenantId as string;
+    return withTenant(persistenceBackend.driver, tenantId, (tdb) => isStartingOver(tdb, tenantId, m.mailboxMappingId));
+  };
+  /** Whether every migration here is: then a press that is for all of them has nothing to do. */
+  const allStartOver = async (): Promise<boolean> => {
+    for (const m of mappings) if (!(await startsOver(m))) return false;
+    return mappings.length > 0;
+  };
+  /**
+   * A run for what was pressed, at once and not waited for. One that is going already is joined, and that one may have begun before the press. So
+   * where the order still asks for a run then, one more follows, but never at once for an account that gave no answer. What is left after that
+   * goes on by itself (3b2 below).
+   */
+  const startOverInAPass = (m: LoadedMapping): void => {
+    const run = () => scheduler.runOnce(m.config.mappingId, runMapping(m));
+    void (async () => {
+      await run();
+      await ordersToStartOver.goOn([m], () => void run());
+    })().catch((err: unknown) => {
+      log.error(`[selfhost] ${m.config.mappingId}: the run for starting over failed. The next one goes on with it:`, loggableWords(err));
+    });
+  };
+
   /** Stop scheduling a mapping, so a finished migration stops syncing at once. */
   const unscheduleMapping = (m: LoadedMapping) => {
     const handle = scheduled.get(m.config.mappingId);
@@ -1245,6 +1277,11 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
 
   const runMapping = (m: LoadedMapping) => async () => {
     try {
+      // AN ORDER TO START OVER COMES IN THE PLACE OF THIS PASS (workplan 0190 T5).
+      // Before the status is read, for the order paused the migration; and
+      // whatever that says by now, nothing is copied while the order stands.
+      if (await ordersToStartOver.cameInThePlaceOfAPass(m)) return;
+
       // Re-read the status EVERY pass, not just at startup.
       //
       // Startup decided what to schedule, but a mapping can be finished (or
@@ -1305,7 +1342,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       // the same reader (`phasesNow`) when each data type starts, and its pass
       // asks it again before concluding anything.
       const phasesNow = () =>
-        withTenant(persistenceBackend.driver, tenantId, (tdb) => readPathPhases(tdb, tenantId, mappingId));
+        withTenant(persistenceBackend.driver, tenantId, (tdb) => readPassPhases(tdb, tenantId, mappingId));
       const phases = await phasesNow();
       const phaseOf = phases?.phaseOf ?? phasesOfTheMigration(currentStatus);
       // AND ASKED AGAIN WHILE THE PASS RUNS (2026-09-29), because a firing on
@@ -1659,6 +1696,18 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
     }
   }
 
+  // 3b2. The orders to start over that go on by themselves (workplan 0190 T5):
+  // their migrations are paused, so nothing above scheduled them. Once now, for
+  // one that the last stop cut off, and each minute.
+  {
+    const goOn = () =>
+      ordersToStartOver.goOn(mappings, (m) => {
+        void scheduler.runOnce(m.config.mappingId, runMapping(m));
+      });
+    void goOn();
+    handles.push(scheduler.schedule('starting-over', '* * * * *', goOn));
+  }
+
   // 3c. The digest schedule (workplan 0030 T3).
   //
   // Through the same `Scheduler` seam the syncs use (croner here, hard rule
@@ -1988,6 +2037,8 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
   const verifyRunner = createVerifyRunner(async () => {
     const reports: Record<string, VerificationResult> = {};
     for (const m of mappings) {
+      // Its copies are being removed, so each of them would be missing (workplan 0190 T6).
+      if (await startsOver(m)) continue;
       // The data types its owner stopped are skipped, and say so (0128 T4, D6).
       const tenantId = m.config.tenantId as string;
       const phases = await withTenant(persistenceBackend.driver, tenantId, (tdb) =>
@@ -2099,6 +2150,16 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       if (req.method === 'GET' && req.url === '/version') {
         return sendJson(res, 200, buildIdentity());
       }
+      // WHILE A MIGRATION STARTS OVER (workplan 0190 T6) nothing else changes it or starts work on it, as on the managed API. Asked here, once, of
+      // whatever is sent to one migration, before any door below reads it. So a door that is added there has it too.
+      const sentTo = req.method === 'GET' || req.method === 'HEAD' ? null : /^\/(mappings|correspondents)\/([^/?]+)(\/[^?]*)?(?:\?|$)/.exec(req.url ?? '');
+      if (sentTo && !(sentTo[1] === 'mappings' ? OPEN_WHILE_STARTING_OVER.includes(sentTo[3] ?? '') : sentTo[3] !== '/scan')) {
+        const m = mappings.find((x) => x.config.mappingId === decodeURIComponent(sentTo[2]!));
+        if (m && (await startsOver(m))) {
+          await drain(req);
+          return writeRefusal(res, 409, START_OVER_STANDS);
+        }
+      }
       // An answer a page could not read, told by the page once (workplan 0145,
       // the owner's "Log it"). Kept as managed keeps it
       // (`apps/api/src/routes/unreadable-answers.ts`): on the log page under the
@@ -2193,6 +2254,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
             readBack: await withTenant(persistenceBackend.driver, tenantId, (tdb) =>
               hasBeenReadBack(tdb, m.config.tenantId as TenantId, m.mailboxMappingId as MappingId),
             ),
+            startingOver: await withTenant(persistenceBackend.driver, tenantId, (tdb) => startingOverStep(tdb, tenantId, m.mailboxMappingId)),
           });
         }
         // The channel's state travels with the status an owner already polls.
@@ -2286,11 +2348,17 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         await drain(req);
         // 202 for "began work", 200 for "was already under way" — the body
         // carries the running report either way, so a client polls from here.
+        if (await allStartOver()) return writeRefusal(res, 409, START_OVER_STANDS);
         const outcome: VerifyStartResponse = verifyRunner.start();
         return sendJson(res, outcome.started ? 202 : 200, outcome);
       }
       if (req.method === 'GET' && req.url === '/verify/report') {
-        return sendJson(res, 200, verifyRunner.current() satisfies VerificationRunReport);
+        // One check is of all of them, so it counts for none once one of them started over.
+        const takenBack = (await Promise.all(mappings.map(({ config, mailboxMappingId }) => cursorStore.get(config.tenantId as TenantId, mailboxMappingId as MappingId, CHECKS_TAKEN_BACK_KEY))))
+          .flatMap((one) => (one ? [one.value] : []))
+          .sort()
+          .at(-1);
+        return sendJson(res, 200, verifyRunner.current(takenBack) satisfies VerificationRunReport);
       }
       /**
        * THE CONFIRMED LIST, AND THE BUTTON THAT FILLS IT (workplan 0117 T2,
@@ -2310,8 +2378,13 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
        */
       if (req.method === 'POST' && req.url === '/confirm') {
         await drain(req);
+        if (await allStartOver()) return writeRefusal(res, 409, START_OVER_STANDS);
         const out: Record<string, { started: boolean; runId?: string }> = {};
         for (const m of mappings) {
+          if (await startsOver(m)) {
+            out[m.config.mappingId] = { started: false };
+            continue;
+          }
           const scope = {
             source: persistenceBackend.driver,
             tenantId: m.config.tenantId as TenantId,
@@ -4031,6 +4104,30 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           });
         }
         return sendJson(res, 202, told(pressed.oldCopies));
+      }
+      // *START OVER* (workplan 0190 T6), as the managed API serves it: how it stands, the press, the confirmation, the answer about the places at
+      // the end, and *Stop*. What each is checked for and what it keeps is the ledger's, one for both. Whoever reaches this page is its operator.
+      const startOverMatch = req.url ? /^\/mappings\/([^/?]+)\/start-over(?:\/(confirm|stop|places))?$/.exec(req.url) : null;
+      if (startOverMatch && (req.method === 'POST' || (req.method === 'GET' && startOverMatch[2] === undefined))) {
+        const step = startOverMatch[2];
+        // Read for *Stop* as well, which takes nothing from it: what nothing here can store is refused at every door.
+        const body = req.method === 'POST' ? await readJson(req).catch(unlessRefused({})) : undefined;
+        const m = mappings.find((x) => x.config.mappingId === decodeURIComponent(startOverMatch[1]!));
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
+        const tenantId = m.config.tenantId as string;
+        if (req.method === 'GET') {
+          const page = await withTenant(persistenceBackend.driver, tenantId, (tdb) => readStartOverPage(tdb, tenantId, m.mailboxMappingId, new Date()));
+          return page === undefined ? writeRefusal(res, 404, UNKNOWN_MAPPING) : sendJson(res, 200, page satisfies StartOverResponse);
+        }
+        const press = step === 'confirm' ? pressConfirmStartOver : step === 'stop' ? pressStopStartOver : step === 'places' ? pressStartOverPlaces : pressStartOver;
+        const pressed = await withTenant(persistenceBackend.driver, tenantId, (tdb) =>
+          press(tdb, tenantId, { mappingId: m.mailboxMappingId, actor: 'operator', body }, new Date()),
+        );
+        if (!pressed.ok) return writeRefusal(res, pressed.status, pressed.refusal);
+        log.warn(`[selfhost] ${m.config.mappingId}: starting over, ${step ?? 'ordered'} by operator`);
+        if (pressed.forAPass) startOverInAPass(m);
+        const told: StartOverResponse = pressed.body;
+        return step === 'stop' ? sendJson(res, 200, told) : sendJson(res, 202, told);
       }
       // And the moved items, all left where they are with one press (0164 T6).
       const movesKeptMatch =

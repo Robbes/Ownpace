@@ -175,6 +175,13 @@ export type PassPhases = {
    * know of it, and then no event is over.
    */
   readonly createdAt?: Date;
+  /**
+   * An order to start over stands (workplan 0190): this migration's copies are
+   * being counted, wait for their owner's yes, or are being removed. Then no
+   * pass of it copies, whatever its status says. Set by the reader that a pass
+   * asks (`readPassPhases`, ledger), and absent from every other.
+   */
+  readonly startingOver?: boolean;
 } | null;
 
 /**
@@ -183,9 +190,10 @@ export type PassPhases = {
  * back (workplan 0108 T8 (c), ledger migration 0063), the organisation was
  * closed (workplan 0085 T2; the owner's report of 2026-09-28), or an operator
  * holds the organisation's migrations (workplan 0143 T2d; the managed edition
- * alone, which reads it beside these phases).
+ * alone, which reads it beside these phases), or the migration starts over
+ * (workplan 0190), and what it copied is counted or removed in the place of a pass.
  */
-export type PassHalt = 'no_longer_runs' | 'grant_withdrawn' | 'organisation_closed' | 'organisation_held';
+export type PassHalt = 'no_longer_runs' | 'grant_withdrawn' | 'organisation_closed' | 'organisation_held' | 'starting_over';
 
 /** Why a pass moved past one data type while the migration still ran. */
 export type PassSkip = 'data_type_no_longer_runs' | 'stopped_by_its_owner';
@@ -212,12 +220,15 @@ export type PassStep =
 export type PassStopReason = PassHalt | PassSkip;
 
 /**
- * The migration's answer, from its phases: gone, or no longer running (paused,
- * finished, or a cutover past its grace period, 0128 T2), or its grant taken
- * back. Null when the pass may go on.
+ * The migration's answer, from its phases: gone, starting over, or no longer
+ * running (paused, finished, or a cutover past its grace period, 0128 T2), or
+ * its grant taken back. Null when the pass may go on.
  */
 export function haltFrom(phases: PassPhases): PassHalt | null {
   if (phases === null) return 'no_longer_runs';
+  // Before the pause, for the order is what paused it, and holds it also where
+  // the status says something else by now.
+  if (phases.startingOver === true) return 'starting_over';
   // No data type of it runs any more (0128 T5, slice 2b): the migration's own
   // answer, or a path kept in the lane while another is past its cutover.
   if (!phases.anyRuns) return 'no_longer_runs';

@@ -193,7 +193,7 @@ export function useOldCopies({
 }
 
 /** When this goes while it has the focus, the focus goes on to where the person can read what became of it. */
-const HandsItsFocusOn: React.FC<{
+export const HandsItsFocusOn: React.FC<{
   to: () => HTMLElement | null | undefined;
   className?: string;
   children: React.ReactNode;
