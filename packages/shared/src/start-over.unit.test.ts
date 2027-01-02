@@ -5,8 +5,9 @@ import type { MappingId, TenantId } from './ids.ts';
 import { START_OVER_COUNTED_KEY, START_OVER_ORDERED_KEY, STARTED_OVER_KEY, STAYS_WHEN_ALL_STARTS_OVER, type CursorStore } from './ports.ts';
 import { phasesOfTheMigration } from './path-phase.ts';
 import {
-  beforeEverySwitch, bytesToCopyAgain, confirmStartOver, copiedAgain, noteStartOverCounted, noteStartOverRemoved, noteStartedOver, orderStartOver, readStartOver, startOverAsksOfAPass, startOverConfirmation,
-  startOverKindsAsked, startOverOrdered, startOverStands, startOverWithoutNames, stopStartOver, withdrawStartOver, type StartOverOf,
+  answerStartOverPlaces, beforeEverySwitch, bytesToCopyAgain, confirmStartOver, copiedAgain, noteStartOverCounted, noteStartOverRemoved, noteStartedOver, orderStartOver,
+  readStartOver, startOverAsksOfAPass, startOverConfirmation, startOverKindsAsked, startOverOrdered, startOverPlacesAsked, startOverPlacesToRemove, startOverRemoved,
+  startOverStands, startOverWithoutNames, stopStartOver, withdrawStartOver, type StartOverOf,
 } from './start-over.ts';
 
 const NOW = new Date('2027-01-02T10:00:00.000Z');
@@ -107,7 +108,74 @@ describe('an order to start over', () => {
     const asked = [{ domain: 'file' as const, id: 'Photos', name: 'Photos' }];
     await noteStartOverRemoved(of, { of: order.confirmed!.at, kinds: {}, places: { removed: 2, asked }, endedAt: COUNTED_AT });
     expect(await readStartOver(of)).toMatchObject({ state: 'ended', places: asked, removed: { places: 2 } });
-    expect(JSON.stringify(startOverWithoutNames((await readStartOver(of))!))).not.toMatch(/"name|Invoice/);
+    expect(JSON.stringify(startOverWithoutNames((await readStartOver(of))!))).not.toMatch(/"name|Invoice|Photos/);
+  });
+
+  /** One that came to its end, and asks about two places. */
+  async function askingAboutPlaces() {
+    const of = await countedOrder();
+    await confirmStartOver(of, { countedAt: COUNTED_AT, goes: 3 }, NOW);
+    const order = (await startOverOrdered(of))!;
+    const asked = ['Photos', 'Work'].map((id) => ({ domain: 'file' as const, id, name: `${id} of ours` }));
+    await noteStartOverRemoved(of, { of: order.confirmed!.at, kinds: {}, places: { removed: 2, asked }, endedAt: COUNTED_AT });
+    return { of, asked };
+  }
+  const nowRemoved = async (of: StartOverOf) => (await startOverRemoved(of, (await startOverOrdered(of))!))!;
+
+  it('stands again while the places that somebody ticked were not removed yet, and ends when a pass wrote that they were', async () => {
+    const { of, asked } = await askingAboutPlaces();
+    expect(await startOverStands(of)).toBe(false);
+    const told = await answerStartOverPlaces(of, [{ domain: 'file', id: 'Work' }], NOW);
+    expect(told).toMatchObject({ state: 'removing', placesGoing: 1 });
+    expect(told).not.toHaveProperty('endedAt');
+    expect(told).not.toHaveProperty('places');
+    expect(await startOverStands(of)).toBe(true);
+
+    const order = (await startOverOrdered(of))!;
+    const todo = startOverPlacesToRemove(order, await nowRemoved(of));
+    expect(todo?.which).toEqual([asked[1]]);
+    await noteStartOverRemoved(of, { ...(await nowRemoved(of)), places: { removed: 3, asked, answeredAt: todo!.at } });
+    expect(startOverPlacesToRemove(order, await nowRemoved(of))).toBeUndefined();
+    expect(await readStartOver(of)).toMatchObject({ state: 'ended', endedAt: COUNTED_AT, removed: { places: 3 } });
+    expect(await readStartOver(of)).not.toHaveProperty('because');
+    expect(await readStartOver(of)).not.toHaveProperty('places');
+    expect(await startOverStands(of)).toBe(false);
+  });
+
+  it('with nothing ticked they all stay, and nothing stands', async () => {
+    const { of } = await askingAboutPlaces();
+    expect(await answerStartOverPlaces(of, [], NOW)).toMatchObject({ state: 'ended' });
+    expect(await readStartOver(of)).not.toHaveProperty('places');
+    expect(await startOverStands(of)).toBe(false);
+    // Answered once: what was left cannot be ticked later.
+    expect(await answerStartOverPlaces(of, [{ domain: 'file', id: 'Work' }], NOW)).toBeUndefined();
+  });
+
+  it('takes no place that the page did not ask about, and keeps nothing of such an answer', async () => {
+    const { of } = await askingAboutPlaces();
+    for (const other of [{ domain: 'file' as const, id: 'Private' }, { domain: 'calendar' as const, id: 'Work' }]) {
+      expect(await answerStartOverPlaces(of, [{ domain: 'file', id: 'Work' }, other], NOW)).toBeUndefined();
+    }
+    expect((await startOverOrdered(of))?.places).toBeUndefined();
+    const counting = books();
+    await orderStartOver(counting, { kinds: ['file'] }, NOW);
+    expect(await answerStartOverPlaces(counting, [], NOW)).toBeUndefined();
+  });
+
+  it('can be stopped while it removes those, also in the millisecond of the answer', async () => {
+    const { of } = await askingAboutPlaces();
+    await answerStartOverPlaces(of, [{ domain: 'file', id: 'Work' }], NOW);
+    expect(await stopStartOver(of, NOW)).toMatchObject({ state: 'ended', because: 'stopped_by_hand' });
+    expect(startOverPlacesToRemove((await startOverOrdered(of))!, await nowRemoved(of))).toBeUndefined();
+    expect(await startOverStands(of)).toBe(false);
+  });
+
+  it('a press that is taken back leaves what was ordered before it', async () => {
+    const of = await countedOrder();
+    const before = await startOverOrdered(of);
+    await confirmStartOver(of, { countedAt: COUNTED_AT, goes: 3 }, NOW);
+    await withdrawStartOver(of, before);
+    expect(await readStartOver(of)).toMatchObject({ state: 'counted', counted: { goes: 3 } });
   });
 
   it('stays when all is listed from the beginning', () => {
@@ -232,6 +300,13 @@ describe('what a door reads', () => {
     expect(startOverConfirmation({ countedAt: COUNTED_AT, goes: 3 })).toEqual({ countedAt: COUNTED_AT, goes: 3 });
     for (const body of [{}, { countedAt: COUNTED_AT }, { countedAt: COUNTED_AT, goes: -1 }, { countedAt: COUNTED_AT, goes: 1.5 }, { countedAt: 3, goes: 3 }]) {
       expect(startOverConfirmation(body)).toBeUndefined();
+    }
+  });
+  it('takes a list of places, and no list with anything else in it', () => {
+    expect(startOverPlacesAsked({ which: [] })).toEqual([]);
+    expect(startOverPlacesAsked({ which: [{ domain: 'file', id: 'a', name: 'sent along' }] })).toEqual([{ domain: 'file', id: 'a' }]);
+    for (const body of [undefined, {}, { which: 'a' }, { which: [{ domain: 'photo', id: 'a' }] }, { which: [{ domain: 'file' }] }, { which: [{ domain: 'file', id: '' }] }]) {
+      expect(startOverPlacesAsked(body)).toBeUndefined();
     }
   });
   it('is over once one kind has switched over, and for a migration that is gone', () => {
