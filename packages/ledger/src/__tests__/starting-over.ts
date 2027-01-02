@@ -36,6 +36,7 @@ import {
   type MappingId,
   type TenantId,
 } from '@openmig/shared';
+import { PgCursorStore } from '../cursor-store.ts';
 import { CutoverStore } from '../cutover-store.ts';
 import type { PgDatabase } from '../db-types.ts';
 import { PgLedger } from '../ledger.ts';
@@ -336,6 +337,13 @@ export function startingOver({ sql, as, managedToo = false }: BooksUnderTest): v
       expect(await count('cutover_event')).toBe(0);
     });
 
+    it('and that it started over outlives the old account being put right, which drops all else that was kept with the cursors', async () => {
+      for (const key of ['INBOX', STARTED_OVER_KEY, START_OVER_ORDERED_KEY]) await setCursor(MINE, key);
+      await setCursor(BESIDE, 'INBOX');
+      await as(ORGANISATION, (db) => new PgCursorStore(db).clear(ORGANISATION, MINE));
+      expect([await cursorKeys(), await cursorKeys(BESIDE)]).toEqual([[STARTED_OVER_KEY], ['INBOX']]);
+    });
+
     it('of no kind at all, nothing', async () => {
       await everything(MINE);
       await ledger(async (l) => {
@@ -457,14 +465,6 @@ export function startingOver({ sql, as, managedToo = false }: BooksUnderTest): v
     });
   });
 
-  describe('a draft again', () => {
-    it('of each kind of row, as the plan says', async () => {
-      const theirOwnWord = { status: 'tombstoned', target_ref: '{}' };
-      await put(MINE, 'file', 'deleted here too', { ...theirOwnWord, deletion_trashed_at: REMOVED_AT, deletion_applied_at: REMOVED_AT });
-      await put(MINE, 'file', 'thrown away there', { ...theirOwnWord, source_ref_href: 'number-1', superseded_by_natural_key_hash: 'x' });
-      await put(MINE, 'email', 'a mail deleted here too', { ...theirOwnWord, deletion_trashed_at: REMOVED_AT, deletion_applied_at: REMOVED_AT });
-      // An old copy whose file moved, and was deleted after that: it is the move that was answered.
-      await put(MINE, 'file', 'its old copy', { ...theirOwnWord, moved_to_natural_key_hash: 'copied', deletion_applied_at: REMOVED_AT, move_acknowledged_at: REMOVED_AT });
   describe('of an email that lay in two folders, and its copy of the first was removed with *Delete it here too*', () => {
     beforeEach(async () => {
       await put(MINE, 'email', 'letter', { status: 'tombstoned', deletion_reported_at: REMOVED_AT, deletion_applied_at: REMOVED_AT });
@@ -490,6 +490,14 @@ export function startingOver({ sql, as, managedToo = false }: BooksUnderTest): v
     });
   });
 
+  describe('a draft again', () => {
+    it('of each kind of row, as the plan says', async () => {
+      const theirOwnWord = { status: 'tombstoned', target_ref: '{}' };
+      await put(MINE, 'file', 'deleted here too', { ...theirOwnWord, deletion_trashed_at: REMOVED_AT, deletion_applied_at: REMOVED_AT });
+      await put(MINE, 'file', 'thrown away there', { ...theirOwnWord, source_ref_href: 'number-1', superseded_by_natural_key_hash: 'x' });
+      await put(MINE, 'email', 'a mail deleted here too', { ...theirOwnWord, deletion_trashed_at: REMOVED_AT, deletion_applied_at: REMOVED_AT });
+      // An old copy whose file moved, and was deleted after that: it is the move that was answered.
+      await put(MINE, 'file', 'its old copy', { ...theirOwnWord, moved_to_natural_key_hash: 'copied', deletion_applied_at: REMOVED_AT, move_acknowledged_at: REMOVED_AT });
       for (const status of ['pending', 'copied', 'updated', 'adopted', 'skipped', 'failed', 'left_behind', 'deleted_source', 'superseded']) {
         await put(MINE, 'file', status, { status, ...(status === 'left_behind' ? { target_ref: '{}' } : {}) });
       }

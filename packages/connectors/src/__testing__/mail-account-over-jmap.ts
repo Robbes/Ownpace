@@ -39,6 +39,10 @@ export interface MailAccountOverJmap {
   readonly folders: () => string[];
   /** A message gets another id, as a real Stalwart gives one when two conversations turn out to be one. */
   readonly renumber: (id: string) => string;
+  /** Somebody else puts this very letter there. Gives the server's id for it. */
+  readonly putLetter: (letter: Uint8Array, ...mailboxes: string[]) => string;
+  /** Every letter it has: its id, where it is, and what it says under its header. */
+  readonly letters: () => ReadonlyArray<{ readonly id: string; readonly mailboxes: readonly string[]; readonly text: string }>;
   /** The Message-IDs it holds, of one mailbox or of all, in the order of the alphabet. */
   readonly holds: (mailbox?: string) => string[];
   /** The ids of the messages with this Message-ID that somebody has read. */
@@ -65,6 +69,8 @@ export function mailAccountOverJmap(how: {
   readonly findsByHeader?: boolean;
   /** It keeps one message for each Message-ID, and says so to a second one (RFC 8621 §4.8). */
   readonly onePerMessageId?: 'and names it' | 'and does not say which';
+  /** It takes no keyword that is not its own. */
+  readonly takesNoKeywords?: boolean;
   /** It has no folder with the role of a bin. */
   readonly hasNoBin?: boolean;
   /** How many more messages it says it holds than it has here, for an account that is too large to list. */
@@ -134,8 +140,9 @@ export function mailAccountOverJmap(how: {
         return { created: Object.fromEntries(created), destroyed, notDestroyed };
       }
       case 'Email/query': {
-        const { header, inMailbox, minSize = 0, maxSize = Infinity, after, before } = (args.filter ?? {}) as {
+        const { header, hasKeyword, inMailbox, minSize = 0, maxSize = Infinity, after, before } = (args.filter ?? {}) as {
           header?: readonly [string, string];
+          hasKeyword?: string;
           inMailbox?: string;
           minSize?: number;
           maxSize?: number;
@@ -146,6 +153,7 @@ export function mailAccountOverJmap(how: {
         const found = kept.filter((one) => {
           const size = blobs.get(one.blobId)!.byteLength;
           if (inMailbox !== undefined && !one.mailboxIds[inMailbox]) return false;
+          if (hasKeyword !== undefined && !one.keywords[hasKeyword]) return false;
           return size >= minSize && size < maxSize && one.receivedAt >= from0 && one.receivedAt < to0;
         });
         const from = Number(args.position ?? 0);
@@ -195,6 +203,11 @@ export function mailAccountOverJmap(how: {
         const notUpdated: Record<string, { type: string }> = {};
         for (const [id, changes] of Object.entries((args.update ?? {}) as Record<string, Record<string, true | null>>)) {
           const one = kept.find((message) => message.id === id);
+          // All of it or nothing (RFC 8620 §5.3).
+          if (one && how.takesNoKeywords && Object.keys(changes).some((path) => path.startsWith('keywords/'))) {
+            notUpdated[id] = { type: 'invalidProperties' };
+            continue;
+          }
           if (one) patch(one, changes);
           if (one) updated[id] = null;
           else notUpdated[id] = { type: 'notFound' };
@@ -239,6 +252,9 @@ export function mailAccountOverJmap(how: {
 
   return {
     put: (messageId, ...mailboxes) => create(messageId, mailboxes, {}, keep(new TextEncoder().encode(`Message-ID: ${messageId}\r\n\r\n`))),
+    putLetter: (letter, ...mailboxes) => create(/^Message-ID:\s*(\S+)/im.exec(new TextDecoder().decode(letter))![1]!, mailboxes, {}, keep(letter)),
+    letters: () =>
+      kept.map(({ id, mailboxIds, blobId }) => ({ id, mailboxes: Object.keys(mailboxIds), text: new TextDecoder().decode(blobs.get(blobId)).split('\r\n\r\n').slice(1).join('\r\n\r\n') })),
     destroy,
     file: (id, ...mailboxes) => {
       kept.find((one) => one.id === id)!.mailboxIds = Object.fromEntries(mailboxes.map((box) => [box, true])) as Record<string, true>;

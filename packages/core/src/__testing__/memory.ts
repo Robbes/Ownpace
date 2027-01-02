@@ -45,6 +45,7 @@ import {
   OLD_COPIES_LISTED_KEY,
   OLD_COPIES_ORDERED_KEY,
   OLD_COPIES_REMOVED_KEY,
+  STARTED_OVER_KEY,
   STAYS_WHEN_ALL_STARTS_OVER,
   isOnTarget,
   readMessageId,
@@ -685,10 +686,10 @@ export class MemoryLedger implements Ledger {
       const byThePress = r.movedToNaturalKeyHash !== undefined && r.deletionAppliedAt !== undefined && r.moveAcknowledgedAt === r.deletionAppliedAt;
       if (isOfIt && r.status === 'tombstoned' && !byThePress && !removed.has(r.naturalKeyHash)) this.rows.delete(key);
     }
-    return true;
     // Nor did anybody decide about the item by having its copy of one folder removed, while this one stood in another.
     const first = row.placeOf === undefined ? undefined : this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash: row.placeOf });
     if (first !== undefined && this.rows.get(first)?.status === 'tombstoned') this.rows.delete(first);
+    return true;
   }
 
   /** Mirrors `PgLedger.draftAgain`, for the rows, the cursors, the places and the checklist of these kinds. */
@@ -2436,7 +2437,8 @@ export class MemoryCursorStore implements CursorStore {
     }
     const prefix = `${tenantId}\u0000${mappingId}\u0000`;
     for (const k of [...this.m.keys()]) {
-      if (k.startsWith(prefix)) this.m.delete(k);
+      // But for that it started over, as `PgCursorStore.clear`.
+      if (k.startsWith(prefix) && k !== prefix + STARTED_OVER_KEY) this.m.delete(k);
     }
     return Promise.resolve();
   }

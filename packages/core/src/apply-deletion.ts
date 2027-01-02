@@ -1615,7 +1615,7 @@ export async function removeForAStartOver(deps: CopyOfAStartOver, row: LedgerRec
   if (!canOnlyLook(target)) throw new Error(`The ${row.itemType} target cannot remove what it cannot look at first.`);
   try {
     const how = await howToRemove(deps, row);
-    const removal = await askingAbout(namesOf(row), () => target.removeItem(row.targetId, { ...how, goneCounts: true }));
+    const removal = await askingAbout(namesOf(row), () => target.removeItem(row.targetId, { ...how, goneCounts: true, comesAgain: true }));
     if (removal.conflicted) return { stays: 'changed_there' };
     if (removal.keptForGuests) return { stays: 'guests' };
     if (removal.unversioned) return { stays: 'no_version' };

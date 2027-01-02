@@ -79,6 +79,9 @@ interface KeptMail {
 const keyOf = normalizeMessageId;
 const NONE: ReadonlyArray<KeptAs> = [];
 
+/** What a letter is marked with that we put in the bin because its migration starts over (`comesAgain`). Any program may show it as a label. */
+const STARTED_OVER = 'ownpace-started-over';
+
 /** Keep `one` among the messages under this Message-ID, once. The first stays the first. */
 function remember({ keys }: Pick<KeptMail, 'keys'>, messageId: string, one: KeptAs): void {
   const kept = keys.get(keyOf(messageId)) ?? [];
@@ -310,6 +313,8 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
   private keySnapshot: Promise<KeptMail> | null = null;
   /** What `Email/changes` is asked from. Undefined where this server cannot say what changed. */
   private mailState: string | undefined;
+  /** Whether one of our letters lies in the bin because its migration started over (`someStartedOver`). */
+  private startedOver: Promise<boolean> | undefined;
   /** The messages this writer put there since: the server names them too, and they are known. */
   private readonly ours = new Set<string>();
   /** When the server was last asked what came in, and said it. And since when it has not, where it does not. */
@@ -1625,7 +1630,11 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
     // WHAT WE PUT IN THE BIN OURSELVES IS NOT THERE (workplan 0190, 2027-01-02). This migration started over, and its copies of before lie in the
     // bin. The server empties that by itself, so a message that was found there and called there already would be gone for good. So one
     // that lies there and nowhere else does not count, wherever it is looked for below. But for mail that goes to the bin: there it is in its place.
-    const bin = options?.notFromTheBin ? (await this.allMailboxes()).find(({ role }) => role?.toLowerCase() === 'trash')?.id : undefined;
+    //
+    // NOR IS WHAT ANOTHER MIGRATION PUT THERE THAT WAY. Somebody can delete the draft and make a new one, and a second old account can have
+    // the same letter. Neither knows of the first, and the check before the switch counts what lies in the bin. So each letter is marked
+    // as it goes there (`comesAgain`), and while one of those lies there, the bin does not count for anybody.
+    const bin = options?.notFromTheBin || (messageId !== undefined && (await this.someStartedOver())) ? (await this.allMailboxes()).find(({ role }) => role?.toLowerCase() === 'trash')?.id : undefined;
     const binned = bin === mailboxId ? undefined : bin;
     let someIdsAreOld = false;
     const outsideTheBin = async (kept: ReadonlyArray<KeptAs>): Promise<ReadonlyArray<KeptAs>> => {
@@ -1960,6 +1969,24 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
     return true;
   }
 
+  /** Whether a letter lies in the bin that we put there because its migration started over. Asked once for each pass. */
+  private someStartedOver(): Promise<boolean> {
+    this.startedOver ??= (async () => {
+      const bin = (await this.allMailboxes()).find(({ role }) => role?.toLowerCase() === 'trash')?.id;
+      if (bin === undefined) return false;
+      try {
+        const { ids } = await this.apiRequest<EmailQueryResponse>('Email/query', { accountId: this.accountId, filter: { inMailbox: bin, hasKeyword: STARTED_OVER }, limit: 1 });
+        return (ids ?? []).length > 0;
+      } catch (err) {
+        // It does not search by a keyword, so it cannot say. One that is out of order for a moment is asked again for the next letter.
+        if (passes(err)) throw err;
+        return false;
+      }
+    })();
+    this.startedOver.catch(() => (this.startedOver = undefined));
+    return this.startedOver;
+  }
+
   /**
    * Map our keywords to JMAP keywords.
    */
@@ -2005,6 +2032,10 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
    * owner made of it there. That cannot be told, so it stays, and the answer is that
    * nothing was removed. Its owner can do that by hand, and then it lies in the bin:
    * where a removal would have put it, so this one is done.
+   *
+   * AND THERE, BUT ANOTHER LETTER (workplan 0190, 2027-01-02). An id says which letter within one account, and some servers give them out from the
+   * same small numbers in each. So after an account was set up anew, or another one signs in under the same connection, an id from the books can be
+   * that of somebody else's letter. Where the caller knows the Message-ID, the letter has to have it, and its date. If not, nothing is removed.
    */
   async removeItem(
     targetId: string,
@@ -2015,6 +2046,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
       readonly otherCopies?: ReadonlyArray<string>;
       readonly sentAt?: number;
       readonly onlyLook?: boolean;
+      readonly comesAgain?: true;
     },
   ): Promise<RemovalResult> {
     await this.ensureConnected();
@@ -2036,14 +2068,17 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
       return {};
     }
     if (left.length > 0) return { kind: 'binned', ...gone };
-   *
-   * AND THERE, BUT ANOTHER LETTER (workplan 0190, 2027-01-02). An id says which letter within one account, and some servers give them out from the
-   * same small numbers in each. So after an account was set up anew, or another one signs in under the same connection, an id from the books can be
-   * that of somebody else's letter. Where the caller knows the Message-ID, the letter has to have it, and its date. If not, nothing is removed.
     if (options?.goneCounts === true) return { kind: 'deleted', ...gone };
     // Asked and not pressed: then there is no refusal to pass on. There is nothing to remove.
     if (options?.onlyLook) return gone;
     throw new Error(`JMAP Email/set could not remove ${targetId}: notFound`);
+  }
+
+  /** Whether what has this id now is not the letter that the caller means. One that is not there is none. */
+  private async isAnotherLetter(targetId: string, its: { readonly naturalKey: string; readonly sentAt: number | undefined }): Promise<boolean> {
+    const { list } = await this.apiRequest<EmailGetResponse>('Email/get', { accountId: this.accountId, ids: [targetId], properties: ['id', 'headers'] });
+    const now = list?.find(({ id }) => id === targetId);
+    return now !== undefined && (keyOf(messageIdOf(now.headers)) !== keyOf(its.naturalKey) || sentAtAnotherMoment(sentAtOf(now.headers), its.sentAt));
   }
 
   /**
@@ -2070,17 +2105,10 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
   }
 
   /** What came of removing the message with this id, or undefined where the server knows none. */
-  private async removeById(targetId: string, onlyLook = false): Promise<RemovalResult | undefined> {
+  private async removeById(targetId: string, onlyLook = false, comesAgain = false): Promise<RemovalResult | undefined> {
     const trashId = await this.trashMailboxId();
     if (onlyLook) {
       // In the place of what is sent below, and with its answers: where it lies now, as the server says it.
-  /** Whether what has this id now is not the letter that the caller means. One that is not there is none. */
-  private async isAnotherLetter(targetId: string, its: { readonly naturalKey: string; readonly sentAt: number | undefined }): Promise<boolean> {
-    const { list } = await this.apiRequest<EmailGetResponse>('Email/get', { accountId: this.accountId, ids: [targetId], properties: ['id', 'headers'] });
-    const now = list?.find(({ id }) => id === targetId);
-    return now !== undefined && (keyOf(messageIdOf(now.headers)) !== keyOf(its.naturalKey) || sentAtAnotherMoment(sentAtOf(now.headers), its.sentAt));
-  }
-
       const [lies] = await this.liesIn([targetId]);
       if (lies === undefined) return undefined;
       if (trashId === undefined) return { kind: 'deleted' };
@@ -2121,10 +2149,11 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
       interface EmailSetUpdateResponse {
         notUpdated?: Record<string, { type: string; description?: string }>;
       }
-      const response = await this.apiRequest<EmailSetUpdateResponse>('Email/set', {
-        accountId: this.accountId,
-        update: { [targetId]: patch },
-      });
+      const send = (its: Record<string, boolean | null>) => this.apiRequest<EmailSetUpdateResponse>('Email/set', { accountId: this.accountId, update: { [targetId]: its } });
+      // With the mark in the same change, so that no letter of ours lies there without it. A server that takes no such keyword changes
+      // nothing at all then, and gets the letter without one: this migration knows by itself that it started over.
+      let response = await send(comesAgain ? { ...patch, [`keywords/${STARTED_OVER}`]: true } : patch);
+      if (comesAgain && !['notFound', undefined].includes(response.notUpdated?.[targetId]?.type)) response = await send(patch);
       // The response is HTTP 200 either way (RFC 8620 §3.6.2) — a per-item
       // failure comes back in `notUpdated`, not as a transport error, and the
       // previous code never looked. That let a message the server refused to

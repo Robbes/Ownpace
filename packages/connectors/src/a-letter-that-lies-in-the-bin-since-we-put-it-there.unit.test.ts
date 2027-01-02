@@ -132,6 +132,41 @@ describe.each(['and names it', 'and does not say which'] as const)('a server tha
   });
 });
 
+describe('a migration that knows nothing of the one that started over', () => {
+  const startsOver = async (server: MailAccountOverJmap, name = 'mine') => {
+    const { targetId } = await writer().upsertEmail('inbox', letter(name), []);
+    expect(await writer().removeItem(targetId, { comesAgain: true })).toEqual({ kind: 'binned' });
+    expect(server.holds('trash')).toEqual([`<${name}@mail.org>`]);
+    return targetId;
+  };
+
+  it('does not count what that one put in the bin either, and writes the letter', async () => {
+    const server = account();
+    const old = await startsOver(server);
+    const pass = writer();
+    const again = await pass.upsertEmail('inbox', letter('mine'), []);
+    expect([again.created, again.targetId === old, server.holds('inbox')]).toEqual([true, false, ['<mine@mail.org>']]);
+    await pass.upsertEmail('inbox', letter('other'), []);
+    expect(server.asked('Email/query').filter(({ filter }) => 'hasKeyword' in ((filter as object | undefined) ?? {})), 'asked once for a pass').toHaveLength(2);
+  });
+
+  it('takes what somebody threw away there themselves as it did, once nothing of that one lies there any more', async () => {
+    const server = account();
+    server.destroy(await startsOver(server));
+    const theirs = await copiedAndRemoved(server, 'theirs');
+    expect(await writer().upsertEmail('inbox', letter('theirs'), [])).toEqual({ targetId: theirs, created: false, adopted: true });
+  });
+
+  it('is as it was at a server that takes no such mark, or that does not search for it, and the letter goes to the bin all the same', async () => {
+    for (const how of [{ takesNoKeywords: true }, { refuses: (_m: string, _t: number, args: Record<string, unknown>) => ('hasKeyword' in ((args.filter as object) ?? {}) ? { refused: 'unsupportedFilter' } : undefined) }]) {
+      const server = account(how);
+      const old = await startsOver(server);
+      expect(await writer().upsertEmail('inbox', letter('mine'), [])).toEqual({ targetId: old, created: false, adopted: true });
+      expect(await writer().upsertEmail('inbox', letter('mine'), [], AFTER)).toMatchObject({ created: true });
+    }
+  });
+});
+
 it('where the server does not say which folders it is in, nothing is called there and nothing is written', async () => {
   for (const answer of [{ list: [{ id: 'E1' }] }, { list: [{ id: 'E1', mailboxIds: {} }] }, { list: [] }, {}]) {
     const server = account();

@@ -1467,6 +1467,11 @@ export interface TargetRemover {
        * does not know this option would remove. So it says that it does (`LooksBeforeItRemoves`), and no other is asked.
        */
       readonly onlyLook?: boolean;
+      /**
+       * Nobody threw this away: it goes because a migration starts over, and is to come again (workplan 0190). A writer that looks for an item in
+       * the whole account, its bin included, marks it there. Then no other migration, nor a new one of the same old account, calls it there already.
+       */
+      readonly comesAgain?: true;
     },
   ): Promise<RemovalResult>;
 }
