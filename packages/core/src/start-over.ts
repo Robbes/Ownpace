@@ -260,7 +260,11 @@ class Run {
   /** What the new account was asked to make, and where the copies were. Read now: at the end the rows are gone. */
   async #collectionsOf(domain: DiscoveryDomain, { collections }: WhatTheOldAccountHolds): Promise<CollectionOfStartOver[]> {
     const homes = await this.#deps.ledger.collectionHomes?.(this.#deps.tenantId, this.#deps.mappingId, domain);
-    return collections.map(({ path, place }) => ({ place, ...(homes?.get(path) ? { homes: homes.get(path)! } : {}) }));
+    return collections.flatMap(({ path, place }) => {
+      const its = homes?.get(path) ? { homes: homes.get(path)! } : {};
+      // A writer of files that leaves the migration's own folder to its caller makes the folders around a file without it.
+      return [{ place, ...its }, ...(domain === 'file' && place.path !== path ? [{ place: { path }, ...its }] : [])];
+    });
   }
 
   async #countOne(domain: DiscoveryDomain, copy: CopyOfAStartOver): Promise<void> {

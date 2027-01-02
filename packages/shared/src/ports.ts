@@ -1439,7 +1439,7 @@ export const canOnlyLook = (target: unknown): target is LooksBeforeItRemoves =>
 
 /** A folder, a calendar, an address book or a list of tasks that a writer MADE in the new account (workplan 0190). Never one that it found. */
 export interface PlaceMade {
-  /** What the writer knows it by: a path under this migration's own folder, or the id that the server gave it. */
+  /** What the writer knows it by: the id that the server gave it, or its path from the top of the account, its destination folder in it. */
   readonly targetId: string;
   /** What its owner calls it there. */
   readonly name: string;
@@ -1452,12 +1452,11 @@ export type PlaceRemoval =
   | { readonly removed: RemovalKind }
   /** It is not there any more. */
   | { readonly stays: 'gone' }
-  /** Something lies in it, which can be a folder as well. */
-  | {
-      readonly stays: 'not_empty';
-      /** What lies in it, where all of that is a place, and nothing else is in it. Left out where it is not known. */
-      readonly onlyPlaces?: readonly string[];
-    }
+  /**
+   * Something lies in it, which can be a folder as well. `onlyPlaces` are the ids of what lies in it, told where the whole of it was read and
+   * each of them is a place. So whoever may have those go can be asked about this one too.
+   */
+  | { readonly stays: 'not_empty'; readonly onlyPlaces?: readonly string[] }
   /** It is one that an account has by itself: its inbox, its bin, its own calendar. */
   | { readonly stays: 'the_accounts_own' }
   /** The server cannot be held to "only while it is empty", or said no. */
@@ -1473,8 +1472,9 @@ export interface TargetPlaces {
   tellWhatYouMake(tell: (made: PlaceMade) => Promise<void>): void;
   removePlace(targetId: string, options?: { readonly onlyLook?: boolean }): Promise<PlaceRemoval>;
   /**
-   * Where a collection of the old account went, and what it lies in, from the top down. Makes nothing. Nothing of it where it is not
-   * there. For what was made before anybody wrote that down.
+   * Where a collection of the old account went, and what it lies in, from the top down. Makes nothing. Only what is there: where the place
+   * itself is gone, what it lay in can still be. For what was made before anybody wrote that down. `folder` is the one that `ensure…` gets, so with
+   * the destination folder in its path for a writer that does not put it there itself (`ownsTargetFolderPrefix`).
    */
   placesOf(folder: { readonly path: string; readonly name?: string }, homes?: ReadonlyArray<string>): Promise<ReadonlyArray<PlaceMade>>;
 }
