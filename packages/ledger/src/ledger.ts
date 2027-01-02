@@ -396,9 +396,10 @@ export class PgLedger implements Ledger {
     tenantId: TenantId,
     mappingId: MappingId,
     domain: DiscoveryDomain,
-    of: { readonly itemKey: string; readonly orKeys?: ReadonlyArray<string>; readonly targetId?: string },
+    of: { readonly itemKey: string; readonly orKeys?: ReadonlyArray<string>; readonly targetId?: string; readonly sameOldAccountToo?: true },
   ): Promise<ReadonlyArray<LedgerRecord>> {
-    const { mine, others } = this.othersInto?.(mappingId, domain) ?? (await othersIntoTheSameAccount(this.db, tenantId, mappingId));
+    const { mine, others } =
+      this.othersInto?.(mappingId, domain, of.sameOldAccountToo) ?? (await othersIntoTheSameAccount(this.db, tenantId, mappingId, of.sameOldAccountToo));
     if (others.length === 0) return [];
     const keys = [...new Set([of.itemKey, ...(of.orKeys ?? [])])];
     // A file goes by its path inside the folder that its migration brings everything into.

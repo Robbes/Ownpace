@@ -2742,13 +2742,20 @@ export interface Ledger {
    * the same old account is not among them: what is gone there is gone for both. Each has the `targetId` that
    * this migration would have for that copy, since a file's is its path in the folder its migration brings
    * everything into. What stands outside this one's folder is left out. `orKeys`: others that it can have there.
-   * With `sameOldAccountToo`, those of the same old account are among them (workplan 0190).
+   *
+   * `sameOldAccountToo`: with a second migration of the same old account (workplan 0190, 2027-01-02). Starting over removes what the old
+   * account still has, so there that one counts on the copy as much as any other does.
    */
   copiesOfOtherMigrations?(
     tenantId: TenantId,
     mappingId: MappingId,
     domain: DiscoveryDomain,
-    of: { readonly itemKey: string; readonly orKeys?: ReadonlyArray<string>; readonly targetId?: string; readonly sameOldAccountToo?: true },
+    of: {
+      readonly itemKey: string;
+      readonly orKeys?: ReadonlyArray<string>;
+      readonly targetId?: string;
+      readonly sameOldAccountToo?: true;
+    },
   ): Promise<ReadonlyArray<LedgerRecord>>;
   /**
    * Where the copies of each source collection were put, by its path at the source, the

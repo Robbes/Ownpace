@@ -545,12 +545,12 @@ export class MemoryLedger implements Ledger {
     tenantId: LedgerRecord['tenantId'],
     mappingId: LedgerRecord['mappingId'],
     domain: LedgerRecord['itemType'],
-    of: { readonly itemKey: string; readonly orKeys?: ReadonlyArray<string>; readonly targetId?: string },
+    of: { readonly itemKey: string; readonly orKeys?: ReadonlyArray<string>; readonly targetId?: string; readonly sameOldAccountToo?: true },
   ): Promise<ReadonlyArray<LedgerRecord>> {
     const keys = [of.itemKey, ...(of.orKeys ?? [])];
     const mine = this.accountsOf.get(mappingId);
     const sharesTheNewOne = (id: string): boolean =>
-      mine !== undefined && this.accountsOf.get(id)?.to === mine.to && this.accountsOf.get(id)?.from !== mine.from;
+      mine !== undefined && this.accountsOf.get(id)?.to === mine.to && (of.sameOldAccountToo === true || this.accountsOf.get(id)?.from !== mine.from);
     const found = [...this.rows.values()].filter(
       (r) =>
         r.tenantId === tenantId &&
