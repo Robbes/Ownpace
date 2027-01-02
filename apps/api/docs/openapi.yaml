@@ -15172,9 +15172,10 @@ components:
                     we wrote it. `only_copy`: the old account does not have it
                     any more. `not_read`: what it lies in was not read to its
                     end this time. `cannot_tell`: the old account does not say
-                    which item it is. `guests`: an appointment whose guests
-                    would get a mail that it is off. `another_migrations_too`:
-                    another migration of theirs brought it there as well.
+                    which item it is. `guests`: an appointment with others on
+                    it, who can get a mail that it is off.
+                    `another_migrations_too`: another migration of theirs
+                    brought it there as well.
                     `no_version`: nobody knows whether it was changed.
                     `moved_there`: it is not where we put it. `no_answer`: the
                     new account did not say what became of it.

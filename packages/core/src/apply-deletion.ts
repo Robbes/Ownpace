@@ -170,15 +170,15 @@ function versionUnknown(): ApplyDeletionOutcome {
 }
 
 /**
- * The copy lists guests the target would mail a cancellation (workplan 0160):
- * the writer removed nothing. Said so a person can decide it themselves.
+ * The copy lists guests the target can mail a cancellation (workplan 0160;
+ * 0190): the writer removed nothing. Said so a person can decide it themselves.
  */
 function keptForGuests(): ApplyDeletionOutcome {
   return {
     ok: false,
     code: 'kept_for_guests',
     reason:
-      'This event still lists its guests in the new account, and that provider emails each guest a ' +
+      'This event still lists its guests in the new account, and that provider can email each guest a ' +
       'cancellation when such an event is deleted. So it was left as it is, and nobody was ' +
       'emailed. If it should go even so, delete it in the new account yourself, then choose `keep`.',
   };
@@ -226,8 +226,8 @@ export type ApplyRefusal =
    */
   | 'version_unknown'
   /**
-   * The copy still lists guests, and the target mails each guest a
-   * cancellation when such an event is deleted (Cirrux, workplan 0160), so
+   * The copy still lists guests whom the target can mail a cancellation when
+   * such an event is deleted (workplan 0160; at every target since 0190), so
    * nothing was removed.
    *
    * Its own code because nothing is wrong with the copy or its version: what

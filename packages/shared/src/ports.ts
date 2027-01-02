@@ -1372,13 +1372,14 @@ export interface RemovalResult {
    */
   readonly conflicted?: boolean;
   /**
-   * The copy still lists guests, and the target mails its guests itself
-   * (`mailsGuestsItself`, workplan 0160), so nothing was removed.
+   * Somebody can be mailed when this copy goes, so nothing was removed: a guest
+   * or an organiser on it without the mark that keeps a server from telling
+   * them (`canMailSomebody`, workplan 0190), or any guest where the target
+   * mails them whatever that says (`mailsGuestsItself`, 0160).
    *
-   * Cirrux, while it was on the list, mailed each guest a cancellation when an
-   * event they were on was deleted (2026-11-19). Answered only by a writer
-   * told its target does that; asked of the copy the target holds, just
-   * before the DELETE would have gone.
+   * Cirrux mailed each guest a cancellation when an event they were on was
+   * deleted (2026-11-19). Asked at every target, of the copy that it holds,
+   * just before the DELETE would have gone.
    */
   readonly keptForGuests?: boolean;
   /**

@@ -18,6 +18,7 @@ import { describe, it, expect } from 'vitest';
 import {
   TARGETS_THAT_MAIL_GUESTS,
   TARGETS_UNTESTED_FOR_GUESTS,
+  canMailSomebody,
   guestsUntestedAt,
   mailsGuestsItself,
   namesGuests,
@@ -201,6 +202,50 @@ describe('namesGuests: does the copy a target holds still list a guest?', () => 
 
   it('says no for an event without guests', () => {
     expect(namesGuests(wrap(['LOCATION:Home']))).toBe(false);
+  });
+});
+
+describe('canMailSomebody: does the copy a target holds name somebody of whom it may be told? (workplan 0190)', () => {
+  // Asked at every target right before a removal. What we wrote has the mark on each of them, and what stands there may not.
+  it('says no for what we write, whoever is on it', () => {
+    const ours = neutraliseScheduling(wrap(['ORGANIZER;CN=The Boss:mailto:boss@example.org', 'ATTENDEE;CN=Some One:mailto:one@example.org', 'ATTENDEE;SCHEDULE-AGENT=SERVER:mailto:two@example.org', 'ATTENDEE;SCHEDULE-AGENT=NONE:mailto:three@example.org']));
+    expect(canMailSomebody(ours)).toBe(false);
+    expect(canMailSomebody(withoutGuests(ours))).toBe(false);
+  });
+
+  it('says yes as soon as one of them, a guest or the organiser, has no mark or another one', () => {
+    for (const line of ['ATTENDEE:mailto:one@example.org', 'ORGANIZER:mailto:boss@example.org', 'ATTENDEE;SCHEDULE-AGENT=SERVER:mailto:one@example.org', 'ATTENDEE;SCHEDULE-AGENT=X-LATER:mailto:one@example.org', 'attendee;cn=lower:mailto:lower@example.org']) {
+      expect(canMailSomebody(wrap(['ATTENDEE;SCHEDULE-AGENT=CLIENT:mailto:marked@example.org', line])), line).toBe(true);
+    }
+  });
+
+  it('finds the mark as a server may write it back: folded, in small letters, in quotes, and behind a name with those signs in it', () => {
+    for (const lines of [
+      ['ATTENDEE;CN=A Very Long Name Indeed;SCHEDULE-AGE', ' NT=CLIENT:mailto:long@example.org'],
+      ['ATTENDEE;schedule-agent=client:mailto:one@example.org'],
+      ['ATTENDEE;SCHEDULE-AGENT="CLIENT";SCHEDULE-STATUS="2.0":mailto:one@example.org'],
+      ['ATTENDEE;CN="Doe; Jane: Dr";SCHEDULE-AGENT=CLIENT:mailto:jane@example.org'],
+    ]) expect(canMailSomebody(wrap(lines)), lines[0]).toBe(false);
+  });
+
+  it('is not misled by a name that says so, nor by an address', () => {
+    expect(canMailSomebody(wrap(['ATTENDEE;CN="x;SCHEDULE-AGENT=CLIENT":mailto:one@example.org']))).toBe(true);
+    expect(canMailSomebody(wrap(['ATTENDEE:mailto:one@example.org?;SCHEDULE-AGENT=CLIENT']))).toBe(true);
+  });
+
+  it('passes the account itself by, by its address alone', () => {
+    const mine = wrap(['ORGANIZER;CN=Me:MAILTO:Me@Example.org', 'ATTENDEE;EMAIL=me@example.org:urn:uuid:5f0c1d2e-0000-4000-8000-000000000001']);
+    expect(canMailSomebody(mine, 'me@example.org')).toBe(false);
+    for (const itself of [undefined, '', 'me', 'other@example.org']) expect(canMailSomebody(mine, itself), String(itself)).toBe(true);
+    // One without an address is nobody's, and not the account's own.
+    expect(canMailSomebody(wrap(['ATTENDEE;CN=Sam:urn:uuid:5f0c1d2e-0000-4000-8000-000000000001']), '')).toBe(true);
+  });
+
+  it('leaves out who an email alarm goes to, and reads every time of a series', () => {
+    const alarm = ['BEGIN:VALARM', 'ACTION:EMAIL', 'ATTENDEE:mailto:me@example.org', 'END:VALARM'];
+    expect(canMailSomebody(wrap(alarm))).toBe(false);
+    const later = ['END:VEVENT', 'BEGIN:VEVENT', 'UID:evt-1', 'RECURRENCE-ID:20270101T100000Z', 'ATTENDEE:mailto:late@example.org'];
+    expect(canMailSomebody(wrap([...alarm, ...later]))).toBe(true);
   });
 });
 

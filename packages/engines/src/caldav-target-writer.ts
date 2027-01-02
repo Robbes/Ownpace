@@ -27,7 +27,7 @@ import type {
   CalendarEvent,
   CollectionPlace,
 } from '@openmig/shared';
-import { naturalKeyForCalendar, naturalKeyForTask, naturalKeyTextForCalendar, naturalKeyTextForTask, calendarContentHash, displayNameForCalendar, isOnTarget, neutraliseScheduling, namesGuests, withoutGuests, asciiLower, namesElement } from '@openmig/shared';
+import { naturalKeyForCalendar, naturalKeyForTask, naturalKeyTextForCalendar, naturalKeyTextForTask, calendarContentHash, displayNameForCalendar, isOnTarget, neutraliseScheduling, canMailSomebody, namesGuests, withoutGuests, asciiLower, namesElement } from '@openmig/shared';
 import { createHash } from 'node:crypto';
 import { CALENDAR_COMPONENTS, collectionCarries, componentOfIcalendar } from '@openmig/shared';
 import { aNameForAWriter, aboutThese, davRefusalBody, isKeptByNextcloud, mayHaveLanded, withFailureCategory, wouldNotMakeIt } from '@openmig/shared';
@@ -1723,9 +1723,9 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
       authorization: this.authHeader(),
       request: (opts) => this.httpClient.request(opts),
       kind: 'deleted',
-      // A copy that still lists guests is not deleted at a target that mails
-      // them a cancellation for it (workplan 0160): see `keepIfItListsGuests`.
-      ...(this.config.mailsGuests ? { keepIfItListsGuests: true } : {}),
+      // Read right before it goes, at every target (workplan 0190, 2027-01-02): one that names a guest, or an
+      // organiser, without our mark on them stays. And with it at a target that mails them all the same (0160).
+      canMailSomebody: (copy) => canMailSomebody(copy, this.config.username) || (this.config.mailsGuests === true && namesGuests(copy)),
       ...(options?.expectedTargetVersion !== undefined
         ? { expectedTargetVersion: options.expectedTargetVersion }
         : {}),

@@ -323,6 +323,14 @@ carries `Schedule-Reply: F` — and **measures** the target rather than trusting
 it: `detectCaldavScheduling` reads the `calendar-auto-schedule` compliance
 class with one OPTIONS request, API-only.
 
+What it wrote is not what stands there: a server can drop that parameter, and
+somebody can invite another guest in the new account. So since 2027-01-02 the
+writer reads a copy right before it removes it, at every target
+(`canMailSomebody`, workplan 0190). One that names a guest, or an organiser
+other than the account itself, with neither `CLIENT` nor `NONE` on them stays,
+and the answer is `kept_for_guests`. So does one that cannot be read. That costs
+one GET for each appointment or task.
+
 Where you also **run** the target, a global switch exists:
 
 | Target | Off-switch | Verified from |

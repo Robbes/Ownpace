@@ -42,7 +42,7 @@ export type WhyItStays =
   | 'not_read'
   /** The old account does not say which of its items this one is, as for mail without an id of its own. */
   | 'cannot_tell'
-  /** An appointment with guests, whom this provider would mail that it is off (ADR-0043). */
+  /** An appointment with somebody else on it, whom this provider can mail that it is off (ADR-0043). */
   | 'guests'
   /** Another migration of theirs brought it there as well (0092 T24). */
   | 'another_migrations_too'

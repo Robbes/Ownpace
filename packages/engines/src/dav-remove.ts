@@ -24,9 +24,8 @@
  * gone would tell an operator their mistake is recoverable when it is not.
  */
 
-import { ifMatchFor, standsByVersion } from './dav-target-version.ts';
+import { ifMatchFor, readVersion, standsByVersion } from './dav-target-version.ts';
 import { requestWithDavRetry } from './dav-retry.ts';
-import { namesGuests } from '@openmig/shared';
 import type { RemovalResult, RemovalKind, StandsAs } from '@openmig/shared';
 
 /**
@@ -90,13 +89,13 @@ export interface RemoveDavResourceDeps {
    */
   readonly kind?: RemovalKind;
   /**
-   * The target mails each guest of an event a cancellation when the event is
-   * deleted (Cirrux, workplan 0160). Set, the copy is read just before the
-   * DELETE, and one that still lists a guest (`namesGuests`) is not removed:
-   * the answer is `keptForGuests`. Set only by the calendar writer, and only
-   * for such a target.
+   * Whether the server can mail somebody when this copy goes (workplan 0160;
+   * 0190, 2027-01-02). Set, the copy is read just before the DELETE and put to
+   * it, and one of which that is so is not removed: the answer is
+   * `keptForGuests`. Set by the calendar writer, at every target
+   * (`canMailSomebody`).
    */
-  readonly keepIfItListsGuests?: boolean;
+  readonly canMailSomebody?: (copy: string) => boolean;
   /**
    * Go through all of it, answer what would come of it, and send no DELETE (workplan 0190). In the place of the DELETE goes a HEAD, and its version
    * says what `If-Match` would have said. One that proves nothing now is `unversioned`: nobody is promised that such a copy goes.
@@ -148,38 +147,43 @@ export async function removeDavResource(deps: RemoveDavResourceDeps): Promise<Re
   const ifMatch = ifMatchFor(expectedTargetVersion);
   if (ifMatch === undefined) return { unversioned: true };
 
-  // A COPY THAT STILL LISTS GUESTS STAYS, at a target that mails them a
-  // cancellation for its deletion (workplan 0160, 2026-11-19). Cirrux did for
-  // an event deleted in its own screens. Whether it honours `Schedule-Reply`
-  // below is not known, and a mail cannot be taken back, so it is not tried.
-  // Read just before the DELETE: a guest added after this read changes the
-  // version, and the `If-Match` below then removes nothing. Gone already is
+  // `identity`, for an Apache in front marks the version of an answer that it compresses (0058 T31).
+  const look = (method: 'GET' | 'HEAD') => send({ method, url, headers: { 'Accept-Encoding': 'identity', Authorization: authorization } });
+  let stands = deps.stands;
+
+  // A COPY FOR WHICH SOMEBODY CAN BE MAILED STAYS (workplan 0160, 2026-11-19;
+  // at every target since 0190, 2027-01-02). Cirrux mailed each guest of an
+  // event deleted in its own screens. Whether a server honours `Schedule-Reply`
+  // below is not known of each, and a mail cannot be taken back, so it is not
+  // tried. Read just before the DELETE: a guest added after this read changes
+  // the version, and the `If-Match` below then removes nothing. Gone already is
   // the answer a DELETE would give. A read that cannot say, a refusal or an
-  // answer with no calendar object in it, throws, and nothing is removed.
-  if (deps.keepIfItListsGuests) {
-    const held = await send({ method: 'GET', url, headers: { Authorization: authorization } });
+  // answer with no whole calendar object in it, throws, and nothing is removed.
+  if (deps.canMailSomebody) {
+    const held = await look('GET');
     if (held.status === 404 || held.status === 410) return { kind: 'deleted', ...(deps.onlyLook ? { gone: true as const } : {}) };
     const answered = held.status >= 200 && held.status < 300;
-    if (!answered || !/BEGIN:VCALENDAR/i.test(held.body)) {
+    if (!answered || !/BEGIN:VCALENDAR/i.test(held.body) || !/END:VCALENDAR/i.test(held.body)) {
       throw new Error(
         `GET ${url} ${answered ? 'answered with no calendar object' : `failed with status ${held.status}`}, ` +
-          'so whether the copy lists guests is unknown, and this target mails each guest a cancellation ' +
+          'so whether the copy lists guests is unknown, and a server can mail each of them a cancellation ' +
           'when such a copy is deleted. Nothing was removed.',
       );
     }
-    if (namesGuests(held.body)) return { keptForGuests: true };
+    if (deps.canMailSomebody(held.body)) return { keptForGuests: true };
+    // The same answer says in which version it is there, and then it is not asked that again. Not every server says it with a GET.
+    if (readVersion(held) !== undefined) stands ??= standsByVersion(held, expectedTargetVersion, url);
   }
 
   const kind = deps.kind ?? (davDeleteIsRecoverable(url) ? 'binned' : 'deleted');
   if (deps.onlyLook) {
-    // `identity`, for an Apache in front marks the version of an answer that it compresses (0058 T31).
-    const stands =
-      deps.stands ??
-      standsByVersion(await send({ method: 'HEAD', url, headers: { 'Accept-Encoding': 'identity', Authorization: authorization } }), expectedTargetVersion, url);
+    stands ??= standsByVersion(await look('HEAD'), expectedTargetVersion, url);
     if (stands === 'gone') return { kind: 'deleted', gone: true };
     if (stands === 'changed') return { conflicted: true };
     return stands === 'written' ? { kind } : { unversioned: true };
   }
+  // Known already, and not left to a server that passes `If-Match` by.
+  if (stands === 'changed') return { conflicted: true };
 
   const response = await send({
     method: 'DELETE',

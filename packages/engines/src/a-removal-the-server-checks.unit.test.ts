@@ -59,9 +59,10 @@ function davServer(options: { current?: string; gone?: boolean; putEtag?: string
         call.status = status;
         return { status, body: '', headers };
       };
-      if (o.method === 'HEAD') {
+      if (o.method === 'HEAD' || o.method === 'GET') {
         if (options.gone) return answer(404);
-        return answer(200, options.current !== undefined ? { etag: `"${options.current}"` } : {});
+        const found = answer(200, options.current !== undefined ? { etag: `"${options.current}"` } : {});
+        return { ...found, body: o.method === 'GET' ? ICS.replace('SUMMARY:s', 'SUMMARY:as it stands there') : '' };
       }
       if (o.method === 'PUT' || o.method === 'DELETE') {
         const ifMatch = call.headers['If-Match'];
@@ -200,8 +201,9 @@ describe('a removal', () => {
       const result = await w.remove(w.make(s.client) as never, 'v1');
 
       expect(result).toEqual(w.name === 'WebDAV' ? { kind: 'binned' } : { kind: 'deleted' });
-      // A file is looked at first since 0058 T31, for some servers pass `If-Match` by. Of an appointment or a card nothing is asked.
-      expect(s.sent.map((c) => c.method)).toEqual(w.name === 'WebDAV' ? ['HEAD', 'DELETE'] : ['DELETE']);
+      // A file is looked at first since 0058 T31, for some servers pass `If-Match` by. An appointment is since 0190, for who
+      // can be mailed when it goes. Of a card nothing is asked.
+      expect(s.sent.map((c) => c.method)).toEqual({ WebDAV: ['HEAD', 'DELETE'], CalDAV: ['GET', 'DELETE'], CardDAV: ['DELETE'] }[w.name]);
       expect(s.of('DELETE')[0]!.headers['If-Match']).toBe('"v1"');
     });
 

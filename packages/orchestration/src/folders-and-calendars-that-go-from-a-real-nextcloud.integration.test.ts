@@ -10,7 +10,8 @@
  *  2. what it says to a folder's `If-Match` is written down for whoever reads the log, and whatever that is: a folder with something in it stays, and an
  *     empty one goes to the bin;
  *  3. what was told as made is told once, and nothing else is;
- *  4. what went can be copied again: the same appointment into the same calendar, and a calendar by the same name. A Nextcloud keeps both in a bin for a while.
+ *  4. what went can be copied again: the same appointment into the same calendar, and a calendar by the same name. A Nextcloud keeps both in a bin for a while;
+ *  5. it gives our mark back on each guest and on the organiser, so an appointment that we wrote goes, and one without it stays (`canMailSomebody`).
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -155,6 +156,27 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       const made = await next.writer.ensureCalendar(OLD as never);
       expect(next.told).toMatchObject([{ targetId: made, name: 'Trips' }]);
       expect(await next.writer.upsertCalendarEvent(made, event)).toMatchObject({ created: true });
+    });
+
+    it('an appointment goes with the mark that we put on its guests, and stays where somebody is on it without one', { timeout: 180_000 }, async () => {
+      const event = (uid: string, ...who: string[]): string =>
+        ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//test//test//EN', 'BEGIN:VEVENT', `UID:${uid}`, 'DTSTAMP:20261201T100000Z', 'DTSTART:20261224T100000Z', 'DTEND:20261224T110000Z', 'SUMMARY:With Bea', ...who, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+      // A third party's meeting, so that no server mails anybody for what this test does.
+      const WHO = ['ORGANIZER;CN=Cas:mailto:cas@example.invalid', 'ATTENDEE;CN=Bea;PARTSTAT=ACCEPTED:mailto:bea@example.invalid'];
+      const { writer } = calendars();
+      const calendar = await writer.ensureCalendar({ path: '/old/guests/', name: 'With guests' } as never);
+
+      const ours = await writer.upsertCalendarEvent(calendar, { icalendar: event('over-guests-1', ...WHO) } as RawCalendarEvent);
+      const stands = (await dav('GET', ours.targetId)).text.replace(/\r?\n[ \t]/g, '');
+      expect(stands.match(/^(?:ORGANIZER|ATTENDEE)[;:].*$/gm)?.map((line) => line.includes('SCHEDULE-AGENT=CLIENT'))).toEqual([true, true]);
+      expect(await writer.removeItem(ours.targetId, { expectedTargetVersion: ours.targetVersion!, onlyLook: true })).toEqual({ kind: 'deleted' });
+      expect(await writer.removeItem(ours.targetId, { expectedTargetVersion: ours.targetVersion! })).toEqual({ kind: 'deleted' });
+
+      const theirs = `${calendar}over-guests-2.ics`;
+      expect((await dav('PUT', theirs, { 'Content-Type': 'text/calendar' }, event('over-guests-2', ...WHO))).status).toBe(201);
+      const expectedTargetVersion = (await property(theirs, 'getetag')).replaceAll('"', '');
+      for (const onlyLook of [true, false]) expect(await writer.removeItem(theirs, { expectedTargetVersion, onlyLook })).toEqual({ keptForGuests: true });
+      expect((await dav('GET', theirs)).status).toBe(200);
     });
 
     it('an address book goes while it is empty, in the state that was seen', { timeout: 180_000 }, async () => {

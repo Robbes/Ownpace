@@ -65,27 +65,32 @@ describe.each(['files', 'calendar', 'contacts', 'calendar that mails guests'] as
     expect(account.changing()).toEqual([]);
   });
 
-  it.each([302, 401, 403])('and an odd answer is none: HTTP %i', async (status) => {
-    const { account, writer } = at(name, { answers: (method) => (method === 'HEAD' ? { status } : undefined) });
-    await expect(writer.removeItem(ITEM, { expectedTargetVersion: OURS, onlyLook: true })).rejects.toThrow('could not say how');
+  it.each([302, 400, 401, 403])('and an odd answer is none: HTTP %i', async (status) => {
+    const { account, writer } = at(name, { answers: (method) => (method === 'HEAD' || method === 'GET' ? { status } : undefined) });
+    await expect(writer.removeItem(ITEM, { expectedTargetVersion: OURS, onlyLook: true })).rejects.toThrow('Nothing was removed');
     expect(account.changing()).toEqual([]);
   });
 
-  it.each([405, 501])('a server that does not know how to be asked says nothing of the version, so nothing is promised: HTTP %i', async (status) => {
-    const { account, writer } = at(name, { answers: (method) => (method === 'HEAD' ? { status } : undefined) });
-    const answer = writer.removeItem(ITEM, { expectedTargetVersion: OURS, onlyLook: true });
-    // Of a file it is said as of one without a version: its removal goes by the server's own check (0058 T31), and a look cannot.
-    if (name === 'files') expect(await answer).toEqual({ unversioned: true });
-    else await expect(answer).rejects.toThrow('could not say how');
+  it.each([405, 501])('promises nothing either at a server that does not know how to be asked: HTTP %i', async (status) => {
+    const { account, writer } = at(name, { answers: (method) => (method === 'HEAD' || method === 'GET' ? { status } : undefined) });
+    const look = writer.removeItem(ITEM, { expectedTargetVersion: OURS, onlyLook: true });
+    // A file has a word for that of its own, for its removal goes on there (0058 T31).
+    await (name === 'files' ? expect(look).resolves.toEqual({ unversioned: true }) : expect(look).rejects.toThrow('Nothing was removed'));
     expect(account.changing()).toEqual([]);
   });
 });
 
 describe('what each of them is asked', () => {
-  it('is the copy as it is, for an Apache in front marks the version of an answer that it compresses', async () => {
-    const { account, writer } = at('calendar');
+  it.each([['contacts', 'HEAD'], ['calendar', 'GET']] as const)('is the copy as it is, for an Apache in front marks the version of an answer that it compresses: %s', async (name, by) => {
+    const { account, writer } = at(name);
     await writer.removeItem(ITEM, { expectedTargetVersion: OURS, onlyLook: true });
-    expect(account.sent.map(({ method, headers }) => [method, headers['Accept-Encoding']])).toEqual([['HEAD', 'identity']]);
+    // Of an appointment one answer says both who is asked there and in which version it is.
+    expect(account.sent.map(({ method, headers }) => [method, headers['Accept-Encoding']])).toEqual([[by, 'identity']]);
+  });
+  it('is its version by itself where a server does not say that with the appointment', async () => {
+    const { account, writer } = at('calendar', { answers: (method) => (method === 'GET' ? { headers: {} } : undefined) });
+    expect(await writer.removeItem(ITEM, { expectedTargetVersion: OURS, onlyLook: true })).toEqual({ kind: 'deleted' });
+    expect(account.sent.map(({ method }) => method)).toEqual(['GET', 'HEAD']);
   });
   it('is asked once of a file, though a removal of one looks by itself', async () => {
     const { account, writer } = at('files');

@@ -432,7 +432,7 @@ describe('gate 5: an edit on the target refuses the removal', () => {
     expect(outcome).toEqual({
       ok: false,
       code: 'kept_for_guests',
-      reason: expect.stringContaining('emails each guest a cancellation'),
+      reason: expect.stringContaining('can email each guest a cancellation'),
     });
     expect(outcome.ok === false && outcome.reason).toContain('nobody was emailed');
     const row = await ledger.find(TENANT, MAPPING, 'calendar', 'nk-1');
