@@ -603,12 +603,22 @@ export class MemoryLedger implements Ledger {
       const went = this.rows.get(this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash: r.movedToNaturalKeyHash! }));
       return went !== undefined && went.status !== 'tombstoned' && went.sourceRef !== undefined && went.sourceRef === r.sourceRef;
     };
+    /** By its owner's own hand, and it has a copy of its own under another name. */
+    const hasOneElsewhere = (r: LedgerRecord): boolean =>
+      r.deletionAppliedAt === undefined &&
+      r.supersededByNaturalKeyHash !== undefined &&
+      [...this.rows.values()].some(
+        (own) =>
+          own !== r && own.tenantId === tenantId && own.mappingId === mappingId && own.itemType === domain && own.sourceRef === r.sourceRef &&
+          !['tombstoned', 'superseded', 'left_behind'].includes(own.status ?? '') && own.targetId !== '',
+      );
     const removed = [...this.rows.values()].filter(
       (r) =>
         r.tenantId === tenantId &&
         r.mappingId === mappingId &&
         r.itemType === domain &&
         r.status === 'tombstoned' &&
+        !hasOneElsewhere(r) &&
         (r.movedToNaturalKeyHash === undefined || ((r.deletionAppliedAt === undefined || r.moveAcknowledgedAt !== r.deletionAppliedAt) && !isWhereItWent(r))),
     );
     return Promise.resolve(removed.map((r) => r.naturalKeyHash));

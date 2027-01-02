@@ -2670,7 +2670,7 @@ export interface Ledger {
     },
   ): Promise<boolean>;
   /**
-   * The keys of the rows whose copy was removed here by *Delete it here too*, or by its owner there (`removed`), and not by *Remove the old copy* (0058 T26). Not of a file that
+   * The keys of the rows whose copy was removed here by *Delete it here too*, or by its owner there (`removed`, unless the file has a copy of its own under another name), and not by *Remove the old copy* (0058 T26). Not of a file that
    * only moved, whose own row stands where it went. Asked once in a pass over files, which knows by them a removed file whose name another
    * one has had since. OPTIONAL: without it, a name stays closed.
    */
