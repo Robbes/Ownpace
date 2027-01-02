@@ -79,6 +79,14 @@ export function webdavFiles(
 ) {
   const ROOT = '/remote.php/dav/files/ana';
   const folders = new Set<string>([ROOT]);
+  /** The number that each folder got as it was made, as a Nextcloud gives one. Made again under its name, a folder has another. */
+  const numbers = new Map<string, string>();
+  let lastNumber = 0;
+  const makes = (at: string): string => {
+    folders.add(at);
+    numbers.set(at, `${(lastNumber += 1)}ocabc`);
+    return numbers.get(at)!;
+  };
   const files = new Map<string, { readonly text: string; readonly etag: string }>();
   /** What went to its bin, which is not among its files. */
   const binned: string[] = [];
@@ -90,7 +98,7 @@ export function webdavFiles(
   let n = 0;
   const say = (status: number, headers: Record<string, string> = {}, body = '') => ({ status, headers, body, bodyBytes: new Uint8Array() }) as HttpResponse;
   const entry = (at: string, collection: boolean) =>
-    `<d:response><d:href>${encodeURI(at)}${collection ? '/' : ''}</d:href><d:propstat><d:prop><d:resourcetype>${collection ? '<d:collection/>' : ''}</d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`;
+    `<d:response><d:href>${encodeURI(at)}${collection ? '/' : ''}</d:href><d:propstat><d:prop><d:resourcetype>${collection ? '<d:collection/>' : ''}</d:resourcetype>${numbers.has(at) ? `<oc:id xmlns:oc="http://owncloud.org/ns">${numbers.get(at)!}</oc:id>` : ''}</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`;
   const request = async (options_: HttpRequestOptions): Promise<HttpResponse> => {
     const what = `${options_.method} ${decodeURIComponent(new URL(options_.url).pathname).slice(ROOT.length + 1)}`;
     await options.meanwhile?.('before', what);
@@ -129,7 +137,7 @@ export function webdavFiles(
       if (there) binned.push(there.text);
       return say(files.delete(at) ? 204 : 404);
     }
-    if (method === 'MKCOL') return folders.has(at) || there ? say(405) : folders.has(parent) ? (folders.add(at), say(201)) : say(409);
+    if (method === 'MKCOL') return folders.has(at) || there ? say(405) : folders.has(parent) ? say(201, { 'oc-fileid': makes(at) }) : say(409);
     if (method === 'PUT') {
       if (!folders.has(parent)) return say(409, {}, '<d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns"><s:message>Parent node does not exist</s:message></d:error>');
       if (header('if-none-match') === '*' && there) return say(412);
@@ -159,7 +167,9 @@ export function webdavFiles(
     has: (path: string, text: string) => files.set(`${ROOT}/${path}`, { text, etag: `"${(n += 1)}"` }),
     binned,
     /** Its owner makes a folder. */
-    makes: (folder: string) => void folders.add(`${ROOT}/${folder}`),
+    makes: (folder: string) => void makes(`${ROOT}/${folder}`),
+    /** The number that a folder has: another one of its name, made later, has another. */
+    numberOf: (folder: string) => numbers.get(`${ROOT}/${folder}`),
     /** The version that a file is in, which another one has as soon as somebody writes there. */
     versionOf: (path: string) => files.get(`${ROOT}/${path}`)?.etag,
     /** Its owner takes a file away there, or gives it another name. */

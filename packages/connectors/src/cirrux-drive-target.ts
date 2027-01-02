@@ -55,7 +55,7 @@
  * reaches the file and not whatever now sits at the old path.
  */
 
-import { CIRRUX_LARGEST_FILE_BYTES, CIRRUX_SIMPLE_UPLOAD_MAX_BYTES, applyTargetFolderPrefix, bodyOfBytes, bySizeAndDate, dateForTheCopy, fileContentHash, hashOfFile, hashedOnTheWay, whoHasTheName, log, markNeedsDecision, streamingFileContentHash, withFailureCategory, type FileFolder, type FileItem, type FileTargetWriter, type RawFileItem, type RemovalResult, type TargetEntry, type StandsAs, type TargetHashScheme, type TargetPresenceCheck, type TargetReindexer, type TargetRemover, type TargetStandsAs, type UpsertOptions, type UpsertResult, type WhatStandsThere, type LooksBeforeItRemoves, type PlaceMade, type PlaceRemoval, type TargetPlaces, withoutEither, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
+import { CIRRUX_LARGEST_FILE_BYTES, CIRRUX_SIMPLE_UPLOAD_MAX_BYTES, applyTargetFolderPrefix, bodyOfBytes, bySizeAndDate, dateForTheCopy, fileContentHash, hashOfFile, hashedOnTheWay, whoHasTheName, log, markNeedsDecision, streamingFileContentHash, withFailureCategory, type FileFolder, type FileItem, type FileTargetWriter, type RawFileItem, type RemovalResult, type TargetEntry, type StandsAs, type TargetHashScheme, type TargetPresenceCheck, type TargetReindexer, type TargetRemover, type TargetStandsAs, type UpsertOptions, type UpsertResult, type WhatStandsThere, type LooksBeforeItRemoves, type PlaceMade, type PlaceRemoval, type TargetPlaces, withoutEither, aboutThese, hasAnotherName, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
 import {
   CirruxApiError,
   CirruxPartRefused,
@@ -255,7 +255,8 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
     try {
       const created = await this.api.createFolder(name, parent);
       (await this.children(parent)).folders.set(cirruxNameKey(created.name ?? name), created);
-      made = { targetId: created.uuid, name: created.name ?? name, depth: splitPath(path).length - 1 };
+      // Cirrux shows the name of a folder in the list of the one that it is in, and nowhere else. So that one is kept with it.
+      made = { targetId: created.uuid, name: created.name ?? name, depth: splitPath(path).length - 1, madeAs: parent ?? '' };
     } catch (err) {
       if (err instanceof CirruxApiError && err.code === 'name_taken') {
         // Somebody (another item of this pass, or the person) made it since the
@@ -291,8 +292,10 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
   /**
    * Put a folder in the trash while it is empty (`TargetPlaces`, workplan 0190). Cirrux has no word for "only while it is empty", and its trash takes along
    * all that is in the folder. So it is listed right before. What comes into it between the two goes with it, and can be had back for 30 days.
+   *
+   * One that its owner gave another name, or put in another folder, stays (2027-01-02): it is theirs by now.
    */
-  async removePlace(targetId: string, options?: { readonly onlyLook?: boolean }): Promise<PlaceRemoval> {
+  async removePlace(targetId: string, options?: Parameters<TargetPlaces['removePlace']>[1]): Promise<PlaceRemoval> {
     if (!/^[0-9a-f-]{36}$/i.test(targetId)) throw new Error('Refusing to remove this folder: what the books have for it is no id of one. Nothing was changed.');
     const gone = (err: unknown): boolean => err instanceof CirruxApiError && (err.status === 404 || err.status === 410);
     let listing: CirruxFolderListing;
@@ -301,6 +304,15 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
     } catch (err) {
       if (gone(err)) return { stays: 'gone' };
       throw err;
+    }
+    const { name, madeAs } = options?.was ?? {};
+    if (madeAs !== undefined) {
+      const around = await this.api.listFolder(madeAs === '' ? null : madeAs).catch((err: unknown) => {
+        if (gone(err)) return undefined;
+        throw err;
+      });
+      const its = around?.folders.find(({ uuid, trashed }) => uuid === targetId && trashed !== true);
+      if (its === undefined || hasAnotherName(its.name, name)) return { stays: 'another_one' };
     }
     const folders = listing.folders.filter(({ trashed }) => trashed !== true);
     // A file that is still on its way up is in it too.
@@ -313,7 +325,7 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
     } catch (err) {
       if (err instanceof CirruxApiError && err.status >= 400 && err.status < 500 && ![401, 408, 429].includes(err.status)) {
         // It said no. That can be for what became of the folder just now.
-        const now = await this.removePlace(targetId, { onlyLook: true });
+        const now = await this.removePlace(targetId, { ...options, onlyLook: true });
         return 'stays' in now ? now : { stays: 'refused' };
       }
       throw err;

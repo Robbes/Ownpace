@@ -1526,13 +1526,31 @@ export interface PlaceMade {
   readonly name: string;
   /** How many places it lies in, for the deepest to go first. 0 at the top. */
   readonly depth: number;
+  /**
+   * What tells it from another one that has its id or its path later, beside the name (workplan 0190, 2027-01-02): the numbering of a mailbox at an IMAP server,
+   * the number that a Nextcloud gives a folder, the folder that one at Cirrux was made in. Each writer's own word, and absent where its server has none.
+   */
+  readonly madeAs?: string;
 }
+
+/**
+ * Whether a place has another name now than was written down. One that does not say its name is not known to. Some servers put an accent together in another way.
+ */
+export const hasAnotherName = (now: string | undefined, was: string | undefined): boolean => {
+  const [isCalled, wasCalled] = [now, was].map((name) => (name ?? '').normalize('NFC').trim());
+  return isCalled !== '' && wasCalled !== '' && isCalled !== wasCalled;
+};
 
 /** What became of a place that may go. */
 export type PlaceRemoval =
   | { readonly removed: RemovalKind }
   /** It is not there any more. */
   | { readonly stays: 'gone' }
+  /**
+   * What has its id or its path now is not what was written down: its owner gave it another name, or threw it away and made one anew, or it is that of a whole
+   * new account (workplan 0190, 2027-01-02). Said also while it is empty.
+   */
+  | { readonly stays: 'another_one' }
   /**
    * Something lies in it, which can be a folder as well. `onlyPlaces` are the ids of what lies in it, told where the whole of it was read and
    * each of them is a place. So whoever may have those go can be asked about this one too.
@@ -1551,7 +1569,8 @@ export type PlaceRemoval =
 export interface TargetPlaces {
   /** Who is told of each place, right after the server said that it is made. Set by the pass, before it has one made. */
   tellWhatYouMake(tell: (made: PlaceMade) => Promise<void>): void;
-  removePlace(targetId: string, options?: { readonly onlyLook?: boolean }): Promise<PlaceRemoval>;
+  /** `was` is what was written down of it when it was made, or what somebody was told when they said that it may go. Only that one goes. */
+  removePlace(targetId: string, options?: { readonly onlyLook?: boolean; readonly was?: Pick<PlaceMade, 'name' | 'madeAs'> }): Promise<PlaceRemoval>;
   /**
    * Where a collection of the old account went, and what it lies in, from the top down. Makes nothing. Only what is there: where the place
    * itself is gone, what it lay in can still be. For what was made before anybody wrote that down. `folder` is the one that `ensure…` gets, so with

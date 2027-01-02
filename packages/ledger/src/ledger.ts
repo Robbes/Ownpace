@@ -3225,20 +3225,21 @@ export class PgLedger implements Ledger {
 
   /** A place was made in the new account (`Ledger.notePlaceMade`). Made again under one id, it is called what it is called now. */
   async notePlaceMade(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, made: PlaceMade): Promise<void> {
-    const { targetId, name, depth } = made;
+    const { targetId, name, depth, madeAs = null } = made;
     await this.db
       .insert(schemaPg.placeMade)
-      .values({ tenantId, mappingId, domain, targetId, name, depth })
-      .onConflictDoUpdate({ target: [schemaPg.placeMade.mappingId, schemaPg.placeMade.domain, schemaPg.placeMade.targetId], set: { name, depth } });
+      .values({ tenantId, mappingId, domain, targetId, name, depth, madeAs })
+      .onConflictDoUpdate({ target: [schemaPg.placeMade.mappingId, schemaPg.placeMade.domain, schemaPg.placeMade.targetId], set: { name, depth, madeAs } });
   }
 
   /** Those that this migration made, the deepest first (`Ledger.placesMade`). */
   async placesMade(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<ReadonlyArray<PlaceMade>> {
-    return this.db
-      .select({ targetId: schemaPg.placeMade.targetId, name: schemaPg.placeMade.name, depth: schemaPg.placeMade.depth })
+    const rows = await this.db
+      .select({ targetId: schemaPg.placeMade.targetId, name: schemaPg.placeMade.name, depth: schemaPg.placeMade.depth, madeAs: schemaPg.placeMade.madeAs })
       .from(schemaPg.placeMade)
       .where(and(eq(schemaPg.placeMade.tenantId, tenantId), eq(schemaPg.placeMade.mappingId, mappingId), eq(schemaPg.placeMade.domain, domain)))
       .orderBy(desc(schemaPg.placeMade.depth), asc(schemaPg.placeMade.targetId));
+    return rows.map(({ madeAs, ...place }) => ({ ...place, ...(madeAs !== null ? { madeAs } : {}) }));
   }
 
   /** It is not there any more, or not ours to remove (`Ledger.forgetPlaceMade`). */

@@ -621,12 +621,16 @@ export function startingOver({ sql, as, managedToo = false }: BooksUnderTest): v
         await l.notePlaceMade(ORGANISATION, MINE, 'email', made('A', 0, 'Another A'));
         await l.notePlaceMade(ORGANISATION, BESIDE, 'file', made('B', 4));
         await l.notePlaceMade(ORGANISATION, MINE, 'file', made('Z', 0, 'Called so now'));
+        // One that was made again under its path, at a server that says which one it is, and then at one that does not.
+        for (const madeAs of ['7', '8']) await l.notePlaceMade(ORGANISATION, MINE, 'task', { ...made('A', 0), madeAs });
+        for (const more of [{ madeAs: '7' }, {}]) await l.notePlaceMade(ORGANISATION, MINE, 'task', { ...made('B', 0), ...more });
       });
       const told = (domain: DiscoveryDomain) => ledger((l) => l.placesMade(ORGANISATION, MINE, domain));
       expect(await told('file')).toEqual([made('A/B/C', 2), made('A/A', 1), made('A/B', 1), made('A', 0), made('Z', 0, 'Called so now')]);
       await ledger((l) => l.forgetPlaceMade(ORGANISATION, MINE, 'file', 'A'));
       expect((await told('file')).map(({ targetId }) => targetId)).toEqual(['A/B/C', 'A/A', 'A/B', 'Z']);
       expect(await told('email')).toEqual([made('A', 0, 'Another A')]);
+      expect(await told('task')).toEqual([{ ...made('A', 0), madeAs: '8' }, made('B', 0)]);
       expect(await ledger((l) => l.placesMade(ORGANISATION, BESIDE, 'file'))).toEqual([made('B', 4)]);
     });
 

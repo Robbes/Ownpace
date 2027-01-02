@@ -72,6 +72,8 @@ export interface NewAccount {
   readonly theirs: () => string[];
   readonly acts: Readonly<Record<string, Act>>;
   readonly places: () => string[];
+  /** Of the folders that its owner made there, or gave a name, those that are gone, and not by them. */
+  readonly placesTaken?: () => string[];
   /** The writer of a pass. Each has its own, as each pass has. */
   readonly target: (of: { readonly ledger: Ledger; readonly tenantId: TenantId; readonly mappingId: MappingId; readonly prefix?: string }) => unknown;
   /** What happens around each request to it. */
@@ -198,11 +200,21 @@ export function newFiles(say: Words, server: 'nextcloud' | 'content versions' | 
     account.has(path, word);
     return word;
   };
+  /** Their own folders, by the numbers that they have. */
+  const folders = new Map<string, string>();
+  const makes = (dir: string): void => {
+    account.makes(dir);
+    folders.set(account.numberOf(dir)!, dir);
+  };
   return Object.assign(me, {
     live: () => Object.values(account.holds()),
     ids: paths,
     theirs: () => [...theirs],
     places: account.folders,
+    placesTaken: () => {
+      const there = new Set(account.folders().map(account.numberOf));
+      return [...folders].filter(([number]) => !there.has(number)).map(([, dir]) => dir);
+    },
     target: (of: { readonly ledger: Ledger; readonly tenantId: TenantId; readonly mappingId: MappingId; readonly prefix?: string }) => Object.assign(account.target(), { ledger: of.ledger, tenantId: of.tenantId, mappingId: of.mappingId }),
     acts: {
       'writes on one': (dice) => {
@@ -238,7 +250,17 @@ export function newFiles(say: Words, server: 'nextcloud' | 'content versions' | 
       },
       'makes a folder': (dice) => {
         const dir = at(dice.one(['', ...account.folders()])!, `own ${say.fresh()}`);
-        account.makes(dir);
+        makes(dir);
+        return dir;
+      },
+      'throws a folder away, and makes one of that name': (dice) => {
+        const dir = dice.one(account.folders());
+        if (dir === undefined) return undefined;
+        const goes = (path: string): boolean => path === dir || path.startsWith(`${dir}/`);
+        for (const path of paths().filter(goes)) theirs.delete(text(path));
+        for (const [number, its] of folders) if (goes(its)) folders.delete(number);
+        account.throwsAway(dir);
+        makes(dir);
         return dir;
       },
     } satisfies Record<string, Act>,
@@ -407,6 +429,7 @@ export function newMail(say: Words, serves: (fetch: typeof globalThis.fetch) => 
   });
   serves(server.fetch);
   const live = () => server.letters().filter(({ mailboxes }) => mailboxes.some((one) => one !== 'trash'));
+  const folders = new Set<string>();
   let sent = Date.UTC(2026, 9, 1) / 1000;
   return Object.assign(me, {
     live: () => live().map(({ text }) => text),
@@ -414,6 +437,7 @@ export function newMail(say: Words, serves: (fetch: typeof globalThis.fetch) => 
     firstId: (id: string) => id.replace(/(?:-again)+$/, ''),
     theirs: () => [...theirs],
     places: server.folders,
+    placesTaken: () => [...folders].filter((id) => !server.folders().includes(id)),
     target: () => new JmapTargetWriter({ baseUrl: 'https://mail.example.com', username, password: 'pw' }),
     acts: {
       'gets a letter of its own': (dice) => {
@@ -446,7 +470,19 @@ export function newMail(say: Words, serves: (fetch: typeof globalThis.fetch) => 
         for (const { id } of all) server.destroy(id);
         return all.length === 0 ? undefined : `${all.length} letters`;
       },
-      'makes a folder': () => server.folder(`own ${say.fresh()}`),
+      'makes a folder': () => {
+        const id = server.folder(`own ${say.fresh()}`);
+        folders.add(id);
+        return id;
+      },
+      'gives a folder another name': (dice) => {
+        const id = dice.one(server.folders().filter((one) => /^M\d+$/.test(one)));
+        if (id === undefined) return undefined;
+        const name = `own ${say.fresh()}`;
+        server.rename(id, name);
+        folders.add(id);
+        return `${id} is ${name} now`;
+      },
       // Their mail program sends it as it is, and it keeps its id (RFC 8621 §7.5).
       'sends a draft that came over': (dice) => {
         const one = dice.one(live().filter(({ keywords }) => keywords.includes('$draft')));

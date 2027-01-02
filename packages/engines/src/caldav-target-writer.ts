@@ -1745,14 +1745,14 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
    * Remove a calendar or a list of tasks while it is empty (`TargetPlaces`, workplan 0190). `dav-places.ts` says what the DELETE is held to. Not the one
    * that a Nextcloud makes for each account by itself (`personal`), nor those that it fills itself: who made it there cannot be told for sure.
    */
-  async removePlace(targetId: string, options?: { readonly onlyLook?: boolean }): Promise<PlaceRemoval> {
+  async removePlace(targetId: string, options?: Parameters<TargetPlaces['removePlace']>[1]): Promise<PlaceRemoval> {
     assertRemovablePlace(targetId, 'this collection');
     if (/[?#]/.test(targetId)) throw new Error('Refusing to remove this collection: its address ends before its name does. Nothing was changed.');
     const path = this.normalizeCalendarPath(targetId);
     if (path === `${this.assumedHome()}personal/` || isKeptByNextcloud(path)) return { stays: 'the_accounts_own' };
     const at = { url: this.buildUrl(path), authorization: this.authHeader(), request: (asked: HttpRequestOptions) => this.httpClient.request(asked) };
     return removeWhileEmpty(at, {
-      look: () => lookIntoCollection(at, 'calendar'),
+      look: () => lookIntoCollection(at, 'calendar', options?.was?.name),
       kind: 'deleted',
       keptInABin: false,
       ...(options?.onlyLook ? { onlyLook: true } : {}),

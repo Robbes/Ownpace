@@ -15,9 +15,14 @@
  * can be had back. Anywhere else it stays. This was read, and not yet tried at a real server.
  *
  * What this cannot see: a server that passes the condition by altogether. It removes what came in after the listing.
+ *
+ * AND ONLY THE ONE THAT WAS MADE. Its address can be that of another one by now: of a folder that its owner threw away and made again, or of an account that was
+ * set up anew. So what was written down of it then is compared in the same look: the number that a Nextcloud gives each folder (`oc:id`, which it says
+ * as `OC-FileId` where it makes one), and of a calendar or an address book the name that we gave it. Of a folder at any other server there is
+ * nothing to compare: one that has the path of ours is taken for it, as long as it is empty.
  */
 
-import { davRefusalBody, type PlaceRemoval, type RemovalKind } from '@openmig/shared';
+import { davRefusalBody, hasAnotherName, type PlaceRemoval, type RemovalKind } from '@openmig/shared';
 import { firstElementText, hasResourceType, isCollection, parseMultiStatus, unescapeXml, type MultiStatusResponse } from './dav-multistatus.ts';
 import { requestWithDavRetry } from './dav-retry.ts';
 import { ifMatchFor, readVersion } from './dav-target-version.ts';
@@ -107,11 +112,12 @@ export async function readWholeCollection(
   };
 }
 
-/** A folder of files, asked right before it goes. `idOf` is what the writer knows a folder in it by. */
-export async function lookIntoFolder(at: AtTheServer, idOf: (href: string) => string | undefined): Promise<EmptyOr> {
-  const found = await readWholeCollection(at, '<D:getetag/>');
+/** A folder of files, asked right before it goes. `idOf` is what the writer knows a folder in it by, and `madeAs` the number that it was made with. */
+export async function lookIntoFolder(at: AtTheServer, idOf: (href: string) => string | undefined, madeAs?: string): Promise<EmptyOr> {
+  const found = await readWholeCollection(at, `<D:getetag/>${madeAs === undefined ? '' : '<O:id xmlns:O="http://owncloud.org/ns"/>'}`);
   // A file that has its name by now is not the folder that was made.
   if (found === undefined || !isCollection(found.itself.xml)) return { stays: 'gone' };
+  if (madeAs !== undefined && unescapeXml(firstElementText(found.itself.xml, 'id') ?? '').trim() !== madeAs) return { stays: 'another_one' };
   if (found.members.length > 0) {
     const places = found.members.map((one) => (one.isCollection ? idOf(one.href) : undefined));
     return places.every((id) => id !== undefined) ? { stays: 'not_empty', onlyPlaces: places } : { stays: 'not_empty' };
@@ -121,14 +127,15 @@ export async function lookIntoFolder(at: AtTheServer, idOf: (href: string) => st
   return { version, condition: ifMatch === undefined ? undefined : { 'If-Match': ifMatch } };
 }
 
-/** A calendar, a list of tasks or an address book, asked right before it goes. Whatever lies in it counts, of any kind. */
-export async function lookIntoCollection(at: AtTheServer, kind: 'calendar' | 'addressbook'): Promise<EmptyOr> {
+/** A calendar, a list of tasks or an address book, asked right before it goes. Whatever lies in it counts, of any kind. `wasCalled`: the name that we gave it. */
+export async function lookIntoCollection(at: AtTheServer, kind: 'calendar' | 'addressbook', wasCalled?: string): Promise<EmptyOr> {
   // Its own properties are asked for as well: only beside one of those does a Nextcloud say that a calendar is in the bin (`readAddress`).
   const own = kind === 'calendar' ? '<C:supported-calendar-component-set/><D:current-user-principal/>' : '';
   const found = await readWholeCollection(at, `<D:displayname/><D:sync-token/>${own}`);
   if (found === undefined) return { stays: 'gone' };
   if (!hasResourceType(found.itself.xml, kind)) return { stays: hasResourceType(found.itself.xml, 'deleted-calendar') ? 'gone' : 'refused' };
   if (kind === 'calendar' && (await isTheDefaultCalendar(at, found.itself.xml))) return { stays: 'the_accounts_own' };
+  if (hasAnotherName(unescapeXml(firstElementText(found.itself.xml, 'displayname') ?? ''), wasCalled)) return { stays: 'another_one' };
   if (found.members.length > 0) return { stays: 'not_empty' };
   const token = unescapeXml(firstElementText(found.itself.xml, 'sync-token') ?? '').trim();
   return { version: token, condition: /^[^\s<>]+$/.test(token) ? { If: `(<${token}>)` } : undefined };

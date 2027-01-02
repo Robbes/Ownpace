@@ -10,7 +10,8 @@
  *  2. a folder, a mailbox and an address book that we made are told once, and go when they are empty. With something in them they stay, and the
  *     SERVER keeps them by the word that we send with the removal: asked of it here without our own look before it;
  *  3. a look changes nothing: after it everything is where it was;
- *  4. at a server that separates with a dot a mailbox goes by the name that it has there;
+ *  4. at a server that separates with a dot a mailbox goes by the name that it has there, and by the numbering that it was made with: one that somebody
+ *     makes under that name later has another, and stays. Over JMAP what has the id of ours and another name stays;
  *  5. a draft that is sent as it is keeps the id that we have for it. By the mark and the folder that the server then tells, it stays. And the server
  *     does nothing where it is held to what was read, and something in the account changed since.
  */
@@ -114,7 +115,8 @@ if (!IMAP_HOST || !JMAP_URL) {
 
       const copy = await writer.upsertEmail(trips, letter(1, TRIPS), [], { notFromTheBin: true });
       await writer.removeItem(copy.targetId);
-      expect(await writer.removePlace(trips, { onlyLook: true })).toEqual({ removed: 'deleted' });
+      expect(await writer.removePlace(trips, { was: { name: 'Another name' } })).toEqual({ stays: 'another_one' });
+      expect(await writer.removePlace(trips, { was: { name: 'Trips' }, onlyLook: true })).toEqual({ removed: 'deleted' });
       expect(await withImapTestClient(AT, listMailboxPaths)).toContain(`${ROOT}/Trips`);
       for (const id of [trips, root]) expect(await writer.removePlace(id)).toEqual({ removed: 'deleted' });
       expect((await withImapTestClient(AT, listMailboxPaths)).filter((path) => path.includes(ROOT))).toEqual([]);
@@ -168,7 +170,8 @@ if (!IMAP_HOST || !JMAP_URL) {
       expect(await writer.removeItem(file.targetId, ours)).toEqual({ kind: 'deleted' });
       expect(await writer.removeItem(file.targetId, { ...ours, onlyLook: true })).toEqual({ gone: true });
       expect(await writer.placesOf({ path: `${ROOT}/Trips` })).toEqual(told);
-      for (const id of [trips, root]) expect(await writer.removePlace(id)).toEqual({ removed: 'deleted' });
+      expect(await writer.removePlace(trips, { was: { name: 'Another name' } })).toEqual({ stays: 'another_one' });
+      for (const was of [...told].reverse()) expect(await writer.removePlace(was.targetId, { was })).toEqual({ removed: 'deleted' });
       expect(await writer.placesOf({ path: `${ROOT}/Trips` })).toEqual([]);
     });
 
@@ -189,7 +192,8 @@ if (!IMAP_HOST || !JMAP_URL) {
       expect(await writer.removeItem(card.targetId, { ...ours, onlyLook: true })).toEqual({ kind: 'deleted' });
       expect(await writer.removeItem(card.targetId, ours)).toEqual({ kind: 'deleted' });
       expect(await writer.removeItem(card.targetId, { ...ours, onlyLook: true })).toEqual({ gone: true });
-      expect(await writer.removePlace(book)).toEqual({ removed: 'deleted' });
+      expect(await writer.removePlace(book, { was: { name: 'Another name' } })).toEqual({ stays: 'another_one' });
+      expect(await writer.removePlace(book, { was: told[0]! })).toEqual({ removed: 'deleted' });
       expect(await writer.placesOf(OLD)).toEqual([]);
     });
   });
@@ -210,7 +214,7 @@ if (!IMAP_HOST || !JMAP_URL) {
         const trips = await writer.ensureMailbox(TRIPS);
         await writer.ensureMailbox(TRIPS);
         expect(trips).toBe('INBOX.Trips.2024');
-        expect(told).toEqual([{ targetId: trips, name: '2024', depth: 2 }]);
+        expect(told).toEqual([{ targetId: trips, name: '2024', depth: 2, madeAs: expect.stringMatching(/^\d+$/) }]);
 
         const copy = await writer.upsertEmail(trips, letter(2, TRIPS), []);
         const ours = { writtenIn: trips, expectedTargetVersion: copy.targetVersion! };
@@ -228,6 +232,25 @@ if (!IMAP_HOST || !JMAP_URL) {
         expect(await writer.removePlace('INBOX')).toEqual({ stays: 'the_accounts_own' });
         // And it can be made again.
         expect(await make().writer.ensureMailbox(TRIPS)).toBe(trips);
+      } finally {
+        await writer.disconnect();
+      }
+    });
+
+    it('one that somebody threw away and made anew has another numbering, and stays', { timeout: 180_000 }, async () => {
+      const at = dovecot.account(`anew-${RUN}@dots.test`);
+      const { writer, told } = listening(new ImapFlowDavMailTarget({ host: at.host, port: at.port, username: at.user, password: at.password, tls: false }));
+      try {
+        const garden = await writer.ensureMailbox(folder('Garden'));
+        const was = told[0]!;
+        expect(await writer.removePlace(garden, { was, onlyLook: true })).toEqual({ removed: 'deleted' });
+        await withImapTestClient(at, async (client) => {
+          await client.mailboxDelete(garden);
+          await client.mailboxCreate(garden);
+        });
+        for (const onlyLook of [true, false]) expect(await writer.removePlace(garden, { was, onlyLook })).toEqual({ stays: 'another_one' });
+        expect(await withImapTestClient(at, listMailboxPaths)).toContain(garden);
+        expect(await writer.removePlace(garden, { was: { name: 'Garden' } })).toEqual({ removed: 'deleted' });
       } finally {
         await writer.disconnect();
       }

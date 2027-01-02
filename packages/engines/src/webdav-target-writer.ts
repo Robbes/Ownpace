@@ -372,7 +372,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
           Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
         },
       });
-      if (response.status === 201) await this.tellOf(at);
+      if (response.status === 201) await this.tellOf(at, response);
       // 405 is "it is already there", which is the ordinary answer on every
       // pass after the first and is not a failure.
       if (response.status !== 201 && response.status !== 405 && !(await this.anotherOneMadeIt(response.status, at, url))) {
@@ -415,7 +415,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
       // needs asking about. Not so when the server said it was already there
       // (405), which is a directory this writer knows nothing about.
       if (created) this.listings.set(prefix, Promise.resolve({ files: new Map(), spelled: new Map(), dirs: new Set(), about: new Map() }));
-      if (created === 'made') await this.tellOf(applyTargetFolderPrefix(this.config.targetFolderPrefix, prefix));
+      if (typeof created === 'object') await this.tellOf(applyTargetFolderPrefix(this.config.targetFolderPrefix, prefix), created);
     }
   }
 
@@ -1047,8 +1047,8 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     return there;
   }
 
-  /** `made` when this call made the directory (201), and `taken` for another good answer. `false` when it was already there (405), or is by now. */
-  private async createDirectory(path: string): Promise<'made' | 'taken' | false> {
+  /** The server's answer when this call made the directory (201), and `taken` for another good one. `false` when it was already there (405), or is by now. */
+  private async createDirectory(path: string): Promise<HttpResponse | 'taken' | false> {
     const response = await this.requestWithRetry({
       method: 'MKCOL',
       url: this.buildUrl(path),
@@ -1063,7 +1063,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     // read-only share, a 401 — so the failure surfaced only later, on the
     // PUT of every file underneath, as a 404 naming this path.
     if (response.status === 405) return false;
-    if (response.status >= 200 && response.status < 300) return response.status === 201 ? 'made' : 'taken';
+    if (response.status >= 200 && response.status < 300) return response.status === 201 ? response : 'taken';
     if (await this.anotherOneMadeIt(response.status, path, this.buildUrl(path))) return false;
     throw collectionRefused(
       response.status,
@@ -1901,12 +1901,14 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     return { targetId: `/${parts.join('/')}`, name: parts.at(-1) ?? '', depth: parts.length - 1 };
   }
 
-  private async tellOf(fromTheTop: string): Promise<void> {
-    await this.told?.(this.placeAt(fromTheTop));
+  /** A Nextcloud gives each folder a number, and says it where it makes one. Of two that had one path, one after the other, it tells them apart. */
+  private async tellOf(fromTheTop: string, { headers }: HttpResponse): Promise<void> {
+    const madeAs = headers['oc-fileid'];
+    await this.told?.({ ...this.placeAt(fromTheTop), ...(madeAs ? { madeAs } : {}) });
   }
 
   /** Remove a folder while it is empty. `dav-places.ts` says what the DELETE is held to, and where it stays. */
-  async removePlace(targetId: string, options?: { readonly onlyLook?: boolean }): Promise<PlaceRemoval> {
+  async removePlace(targetId: string, options?: Parameters<TargetPlaces['removePlace']>[1]): Promise<PlaceRemoval> {
     const at = {
       url: `${this.buildUrlUnprefixed(assertRemovablePlace(targetId, 'this folder').join('/'))}/`,
       authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
@@ -1919,7 +1921,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     };
     const keptInABin = davDeleteIsRecoverable(at.url);
     const went = await removeWhileEmpty(at, {
-      look: () => lookIntoFolder(at, idOf),
+      look: () => lookIntoFolder(at, idOf, options?.was?.madeAs),
       kind: keptInABin ? 'binned' : 'deleted',
       keptInABin,
       ...(options?.onlyLook ? { onlyLook: true } : {}),

@@ -86,7 +86,7 @@ import type {
   PlaceRemoval,
   TargetPlaces,
 } from '@openmig/shared';
-import { parseRetryAfterMs, log, loggableWords, aboutThese, wouldNotMakeIt } from '@openmig/shared';
+import { parseRetryAfterMs, hasAnotherName, log, loggableWords, aboutThese, wouldNotMakeIt } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import { createHash } from 'node:crypto';
 
@@ -505,9 +505,9 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer, 
   /**
    * Remove an address book while it is empty (`TargetPlaces`, workplan 0190). Never the one that new contacts go into. Every card of the account is listed
    * right before, and the server is told to take none along (`onDestroyRemoveContents: false`, RFC 9610 §2.3), though that is what it would do
-   * without the word.
+   * without the word. One that has another name than was written down stays: in an account that was set up anew its id can be that of somebody's own.
    */
-  async removePlace(targetId: string, options?: { readonly onlyLook?: boolean }): Promise<PlaceRemoval> {
+  async removePlace(targetId: string, options?: Parameters<TargetPlaces['removePlace']>[1]): Promise<PlaceRemoval> {
     assertAPlace(targetId, 'this address book');
     await this.ensureConnected();
     const { list } = await this.apiRequest<AddressBookGetResponse>('AddressBook/get', { accountId: this.accountId, ids: null });
@@ -515,6 +515,7 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer, 
     const its = list.find(({ id }) => id === targetId);
     if (its === undefined) return { stays: 'gone' };
     if (its.isDefault === true) return { stays: 'the_accounts_own' };
+    if (hasAnotherName(its.name, options?.was?.name)) return { stays: 'another_one' };
     for (const { id, addressBookIds } of await this.everyCard('or throw')) {
       if (typeof addressBookIds !== 'object' || addressBookIds === null) throw new Error(`The target did not say which address books card ${String(id)} is in, so none was removed.`);
       if ((addressBookIds as Record<string, unknown>)[targetId]) return { stays: 'not_empty' };

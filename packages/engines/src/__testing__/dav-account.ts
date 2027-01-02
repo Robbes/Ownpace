@@ -12,6 +12,8 @@ interface Thing {
   kind: Kind;
   version: number;
   name?: string;
+  /** What no other one has, also not one that is put in its place. */
+  readonly number: string;
 }
 
 export interface DavAccountOptions {
@@ -20,6 +22,8 @@ export interface DavAccountOptions {
   /** It gives no version, or a weak one. */
   readonly versions?: 'none' | 'weak';
   readonly noSyncToken?: boolean;
+  /** It says the number of a folder, as a Nextcloud does: where it makes one, and where it is asked for it. */
+  readonly saysNumbers?: boolean;
   /** Which calendar the server puts invitations in. */
   readonly defaultCalendar?: string;
   /** Instead of its own answer, by the method, its address and how often that method was asked. Undefined is its own. */
@@ -62,7 +66,7 @@ export function davAccount(root: string, options: DavAccountOptions = {}): DavAc
     sent,
     changing: () => sent.filter(({ method }) => !READS.has(method)).map(({ method, path }) => `${method} ${path}`),
     put: (path, kind, name) => {
-      things.set(path, { kind, version: ++clock, ...(name !== undefined ? { name } : {}) });
+      things.set(path, { kind, version: ++clock, number: `${++clock}ocabc`, ...(name !== undefined ? { name } : {}) });
       touch(path);
     },
     edit: (path) => {
@@ -102,8 +106,9 @@ export function davAccount(root: string, options: DavAccountOptions = {}): DavAc
           if (one !== undefined) return says(405);
           if (parentOf(path) !== root && !things.has(parentOf(path)) && method === 'MKCOL' && !path.includes('/addressbooks/')) return says(409);
           const answer = says(201);
-          if (answer.status === 201) account.put(path, method === 'MKCALENDAR' ? 'calendar' : path.includes('/addressbooks/') ? 'addressbook' : 'folder');
-          return answer;
+          if (answer.status !== 201) return answer;
+          account.put(path, method === 'MKCALENDAR' ? 'calendar' : path.includes('/addressbooks/') ? 'addressbook' : 'folder');
+          return options.saysNumbers ? { ...answer, headers: { ...answer.headers, 'oc-fileid': things.get(path)!.number } } : answer;
         }
         if (method === 'DELETE') {
           if (one === undefined) return says(headers['If-Match'] === undefined ? 404 : 412);
@@ -129,6 +134,7 @@ export function davAccount(root: string, options: DavAccountOptions = {}): DavAc
       `<d:resourcetype>${type}</d:resourcetype>` +
       (one.name !== undefined ? `<d:displayname>${escaped(one.name)}</d:displayname>` : '') +
       (etag !== undefined ? `<d:getetag>${etag.replace(/"/g, '&quot;')}</d:getetag>` : '') +
+      (options.saysNumbers ? `<oc:id xmlns:oc="http://owncloud.org/ns">${one.number}</oc:id>` : '') +
       (one.kind === 'calendar' || one.kind === 'addressbook'
         ? `${options.noSyncToken ? '' : `<d:sync-token>${token(one)}</d:sync-token>`}<d:current-user-principal><d:href>${root}/principal/</d:href></d:current-user-principal>`
         : '')

@@ -6,7 +6,7 @@
  *
  * WHAT HAS TO HOLD, after every pass and every run of the order:
  *  1. what either account held outside its bin is still in one of them outside its bin, but for what its owner threw away or wrote over there themselves;
- *  2. what somebody put or wrote in the new account, and what another migration counts on there, stands where it stood;
+ *  2. what somebody put or wrote in the new account, and what another migration counts on there, stands where it stood. So does a folder that they made or named;
  *  3. a count and a removal without anything in between say the same, and as many go as they say;
  *  4. after a new start all that the old account holds is in the new one, or the books say of it that it is not.
  */
@@ -85,6 +85,8 @@ export class Life {
     const lost = [...this.#owed].filter((word) => !now.has(word) && !this.say.replaced.has(word));
     const there = new Set(this.anew.live());
     const taken = this.anew.theirs().filter((word) => !there.has(word));
+    const places = this.anew.placesTaken?.() ?? [];
+    if (places.length > 0) this.fail(`${when}: folders of their own, and gone: ${places.join(', ')}`);
     if (lost.length > 0 || taken.length > 0) this.fail(`${when}: ${lost.length > 0 ? `nowhere any more: ${lost.join(', ')}. ` : ''}${taken.length > 0 ? `of their own, and gone: ${taken.join(', ')}` : ''}`);
   }
   fail(why: string): never {

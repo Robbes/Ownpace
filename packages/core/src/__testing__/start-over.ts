@@ -4,8 +4,8 @@
  * removes. The real pass copies, and the real order is kept and carried out. What the writers of the real providers do is theirs to prove.
  */
 import {
-  asMappingId, asTenantId, confirmStartOver, fileNaturalKeyHash, orderStartOver, readStartOver, stopStartOver,
-  type DiscoveryDomain, type FileFolder, type FileSource, type FileTargetWriter, type PlaceMade, type PlaceRemoval, type RawFileItem, type RemovalResult,
+  asMappingId, asTenantId, confirmStartOver, fileNaturalKeyHash, hasAnotherName, orderStartOver, readStartOver, stopStartOver,
+  type DiscoveryDomain, type FileFolder, type FileSource, type FileTargetWriter, type PlaceMade, type PlaceRemoval, type RawFileItem, type RemovalResult, type TargetPlaces,
 } from '@openmig/shared';
 import { runFileSync } from '../dav-sync.ts';
 import { carryOutStartOver, type StartOverDeps } from '../start-over.ts';
@@ -35,6 +35,9 @@ export function startingOver({ numbered = true }: { readonly numbered?: boolean 
     guests: new Set<string>(),
     /** What its writer says of a copy that is there and that it leaves, whatever this one would say: `removal` of the real ones has more answers. */
     leaves: new Map<string, RemovalResult>(),
+    /** What its owner calls a folder there by now, and the folders that they threw away and made anew. */
+    called: new Map<string, string>(),
+    anew: new Set<string>(),
   };
   let n = 0;
   const source = {
@@ -76,7 +79,7 @@ export function startingOver({ numbered = true }: { readonly numbered?: boolean 
       for (const [depth, at] of path.split('/').map((_, i, all) => [i, all.slice(0, i + 1).join('/')] as const)) {
         if (at === '' || folders.has(at)) continue;
         folders.add(at);
-        await tell?.({ targetId: at, name: nameOf(at), depth });
+        await tell?.({ targetId: at, name: nameOf(at), depth, madeAs: 'by us' });
       }
       return path;
     },
@@ -89,15 +92,16 @@ export function startingOver({ numbered = true }: { readonly numbered?: boolean 
     findFileByNaturalKey: async (_folder: string, path: string) => (there.has(path) ? path : undefined),
     removeItem: removal,
     tellWhatYouMake: (to: (made: PlaceMade) => Promise<void>) => { tell = to; },
-    removePlace: async (path: string, { onlyLook }: { readonly onlyLook?: boolean } = {}): Promise<PlaceRemoval> => {
+    removePlace: async (path: string, { onlyLook, was }: NonNullable<Parameters<TargetPlaces['removePlace']>[1]> = {}): Promise<PlaceRemoval> => {
       if (!folders.has(path)) return { stays: 'gone' };
+      if (hasAnotherName(state.called.get(path) ?? nameOf(path), was?.name) || (was?.madeAs !== undefined && state.anew.has(path))) return { stays: 'another_one' };
       const inIt = [...folders].filter((one) => dirOf(one) === path && one !== '');
       if ([...there.keys()].some((one) => dirOf(one) === path)) return { stays: 'not_empty' };
       if (inIt.length > 0) return { stays: 'not_empty', onlyPlaces: inIt };
       if (!onlyLook) folders.delete(path);
       return { removed: 'binned' };
     },
-    placesOf: async ({ path }: { readonly path: string }) => path.split('/').map((_, i, all) => all.slice(0, i + 1).join('/')).filter((at) => folders.has(at)).map((at, depth) => ({ targetId: at, name: nameOf(at), depth })),
+    placesOf: async ({ path }: { readonly path: string }) => path.split('/').map((_, i, all) => all.slice(0, i + 1).join('/')).filter((at) => folders.has(at)).map((at, depth) => ({ targetId: at, name: state.called.get(at) ?? nameOf(at), depth })),
   } as unknown as FileTargetWriter;
 
   const cursors = new MemoryCursorStore();

@@ -1135,7 +1135,8 @@ export const shareGrant = pgTable(
  * The folders, calendars, address books and lists of tasks that a migration
  * made in the new account (workplan 0190 T2; migration 0084): one row for each,
  * written as it was made, and none for one that it found. `targetId` is what the
- * writer knows it by, `depth` how many places it lies in.
+ * writer knows it by, `depth` how many places it lies in, and `madeAs` what
+ * tells it from another one under that id later (`PlaceMade`).
  */
 export const placeMade = pgTable(
   'place_made',
@@ -1150,6 +1151,7 @@ export const placeMade = pgTable(
     targetId: text('target_id').notNull(),
     name: text('name').notNull(),
     depth: integer('depth').notNull(),
+    madeAs: text('made_as'),
     madeAt: timestamp('made_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.mappingId, t.domain, t.targetId] }), index('place_made_tenant_idx').on(t.tenantId)],

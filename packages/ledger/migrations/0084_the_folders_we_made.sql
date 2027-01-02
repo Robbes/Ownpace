@@ -17,6 +17,15 @@
 -- its owner calls it there, for the page that lists it. `depth` is how many
 -- places it lies in, 0 at the top.
 --
+-- ## Another one under the same key
+--
+-- Its owner can throw a folder away and make another one of that name, and an
+-- account can be set up anew, where the same small ids are given out again.
+-- Such a one is not ours. So a place goes only while it has the `name` that is
+-- written here, and is the one that was made (`made_as`): what the server says
+-- of it that another one would have otherwise, as the numbering of a mailbox.
+-- Null where a server says nothing like it. Then the name has to do.
+--
 -- ## No row is filled in here
 --
 -- Of what was made before this file nobody knows who made it. The page lists the
@@ -39,6 +48,7 @@ CREATE TABLE public.place_made (
     target_id text NOT NULL,
     name text NOT NULL,
     depth integer NOT NULL,
+    made_as text,
     made_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT place_made_pkey PRIMARY KEY (mapping_id, domain, target_id),
     CONSTRAINT place_made_domain_check
@@ -77,3 +87,6 @@ COMMENT ON COLUMN public.place_made.name IS
 
 COMMENT ON COLUMN public.place_made.depth IS
   'How many places it lies in, 0 at the top, so that the deepest can go first.';
+
+COMMENT ON COLUMN public.place_made.made_as IS
+  'What the server says of this very one, where another one under the same target_id would have something else: the numbering of a mailbox (UIDVALIDITY), the number that a Nextcloud gives a folder, the folder that one in Cirrux was made in. Null where it says nothing like that.';

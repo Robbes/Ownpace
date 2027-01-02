@@ -18,7 +18,7 @@ interface Kept {
 
 interface Folder {
   readonly id: string;
-  readonly name: string;
+  name: string;
   readonly parentId: string | null;
   readonly role: string | null;
 }
@@ -39,6 +39,8 @@ export interface MailAccountOverJmap {
   /** A folder that somebody made, and the ids of all there are. */
   readonly folder: (name: string, parentId?: string) => string;
   readonly folders: () => string[];
+  /** Its owner gives a folder another name. */
+  readonly rename: (id: string, name: string) => void;
   /** A message gets another id, as a real Stalwart gives one when two conversations turn out to be one. */
   readonly renumber: (id: string) => string;
   /** Somebody else puts this very letter there. Gives the server's id for it. */
@@ -280,6 +282,9 @@ export function mailAccountOverJmap(how: {
     },
     folder,
     folders: () => folders.map(({ id }) => id),
+    rename: (id, name) => {
+      folders.find((one) => one.id === id)!.name = name;
+    },
     renumber: (id) => {
       const now = `${id}-again`;
       kept.find((one) => one.id === id)!.id = now;

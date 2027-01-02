@@ -86,7 +86,7 @@ import type {
   PlaceRemoval,
   TargetPlaces,
 } from '@openmig/shared';
-import { parseRetryAfterMs, log, fileContentHash, hashOfFile, hashedOnTheWay, whoHasTheName, streamingFileContentHash, reconstructFileNodePath, fileNodeIndex, markNeedsDecision, STREAMED_REQUEST_INIT, withFailureCategory, withoutEither, loggableWords, aboutThese, aFileHasTheNameOf, aFolderHasTheNameOf, wouldNotMakeIt } from '@openmig/shared';
+import { parseRetryAfterMs, log, fileContentHash, hashOfFile, hashedOnTheWay, whoHasTheName, streamingFileContentHash, reconstructFileNodePath, fileNodeIndex, markNeedsDecision, STREAMED_REQUEST_INIT, withFailureCategory, withoutEither, loggableWords, aboutThese, aFileHasTheNameOf, aFolderHasTheNameOf, hasAnotherName, wouldNotMakeIt } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import { createHash } from 'node:crypto';
 
@@ -1425,9 +1425,10 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
 
   /**
    * Remove a folder while it is empty. The account is listed right before, and the server is told to take nothing along that is in it by then
-   * (`onDestroyRemoveChildren: false`, by the FileNode draft), though that is what it would do without the word.
+   * (`onDestroyRemoveChildren: false`, by the FileNode draft), though that is what it would do without the word. One that has another name than was
+   * written down stays: in an account that was set up anew its id can be that of somebody's own.
    */
-  async removePlace(targetId: string, options?: { readonly onlyLook?: boolean }): Promise<PlaceRemoval> {
+  async removePlace(targetId: string, options?: Parameters<TargetPlaces['removePlace']>[1]): Promise<PlaceRemoval> {
     assertAPlace(targetId, 'this folder');
     await this.ensureConnected();
     const nodes = await this.everyNode(this.wire === TYPED_WIRE ? ['role'] : [], 'or throw');
@@ -1435,6 +1436,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
     if (its === undefined) return { stays: 'gone' };
     if (nodeKind(its, this.wire) !== 'directory') throw new Error(`FileNode ${targetId} is a file and not a folder, so it was not removed as one.`);
     if (its.role) return { stays: 'the_accounts_own' };
+    if (hasAnotherName(its.name, options?.was?.name)) return { stays: 'another_one' };
     const inIt = nodes.filter(({ parentId }) => parentId === targetId);
     if (inIt.length > 0) {
       const onlyPlaces = inIt.every((node) => nodeKind(node, this.wire) === 'directory');

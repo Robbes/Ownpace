@@ -495,7 +495,11 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     // ONLY THE ONE THAT WAS ASKED FOR IS TOLD. A server that is asked for `Trips/2024` makes `Trips` as well (RFC 3501 §6.3.3), and does not say so. That
     // it is there now and was not a moment ago is no proof that it was made for us: a mail program can have made it in between. So whoever starts
     // over is asked about that one (`placesOf`).
-    if (made?.created === true) await this.told?.(asAPlace(mailboxName, separatorOf(existing, client)));
+    if (made?.created === true && this.told) {
+      // A mailbox that is made later under this name has another numbering (RFC 3501 §6.3.3). Where the server does not say it now, the name has to do.
+      const madeAs = await client.status(mailboxName, { uidValidity: true }).then(numberingOf, () => undefined);
+      await this.told({ ...asAPlace(mailboxName, separatorOf(existing, client)), ...(madeAs !== undefined ? { madeAs } : {}) });
+    }
     return mailboxName;
   }
 
@@ -509,11 +513,15 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    *
    * IMAP HAS NO WORD FOR "ONLY WHILE IT IS EMPTY": its DELETE takes along the letters that are in the mailbox (RFC 3501 §6.3.4). So it is asked right before,
    * on the same connection, and what comes in between those two commands goes with it. With `onlyLook` that is all that is done.
+   *
+   * ONLY THE ONE THAT WE MADE (2027-01-02). Its owner can throw it away and make another one of that name, and a whole account can be set up anew. Then the mailbox
+   * has another numbering than was written down (`madeAs`), and it stays.
    */
-  async removePlace(targetId: string, options?: { readonly onlyLook?: boolean }): Promise<PlaceRemoval> {
+  async removePlace(targetId: string, options?: Parameters<TargetPlaces['removePlace']>[1]): Promise<PlaceRemoval> {
     if (targetId.trim() === '') throw new Error('Refusing to remove this mailbox: the books hold no name for it. Nothing was changed.');
     const client = await this.live();
-    const found = await this.lookIntoMailbox(client, targetId);
+    const madeAs = options?.was?.madeAs;
+    const found = await this.lookIntoMailbox(client, targetId, madeAs);
     if (found !== 'empty') return found;
     if (options?.onlyLook) return { removed: 'deleted' };
     try {
@@ -521,7 +529,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     } catch (err) {
       if (!saysNoToThisOne(err)) throw inTheServersWords(err);
       // It said no. That can be for what came into it just now.
-      const now = await this.lookIntoMailbox(client, targetId);
+      const now = await this.lookIntoMailbox(client, targetId, madeAs);
       return now === 'empty' ? { stays: 'refused' } : now;
     } finally {
       this.mailboxKeys.delete(targetId);
@@ -534,7 +542,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
   }
 
   /** What is in a mailbox now. Each that the server lists counts, also one that only holds others. */
-  private async lookIntoMailbox(client: ImapFlow, path: string): Promise<'empty' | Extract<PlaceRemoval, { readonly stays: string }>> {
+  private async lookIntoMailbox(client: ImapFlow, path: string, madeAs: string | undefined): Promise<'empty' | Extract<PlaceRemoval, { readonly stays: string }>> {
     const listed = await client.list();
     if (!Array.isArray(listed)) throw new Error('The mail server did not list its mailboxes, so nothing was removed.');
     const its = listed.find((one) => one.path === path);
@@ -544,10 +552,11 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     if (path.toUpperCase() === 'INBOX' || marked) return { stays: 'the_accounts_own' };
 
     if (isSelectableFolder(its.flags)) {
-      const said = await client.status(path, { messages: true });
+      const said = await client.status(path, { messages: true, ...(madeAs !== undefined ? { uidValidity: true } : {}) });
       if (said === false || typeof said?.messages !== 'number') throw new Error('The mail server did not say how many messages a mailbox has, so it was not removed.');
+      if (madeAs !== undefined && numberingOf(said) !== madeAs) return { stays: 'another_one' };
       if (said.messages > 0) return { stays: 'not_empty' };
-    }
+    } else if (madeAs !== undefined) return { stays: 'another_one' };
     const separator = its.delimiter || '/';
     const below = listed.filter((one) => one.path.startsWith(`${path}${separator}`)).map((one) => one.path);
     if (below.length > 0) {
@@ -1581,6 +1590,10 @@ const knows = ({ capabilities, enabled }: ImapFlow, what: 'MOVE' | 'UIDPLUS'): b
 /** What this server puts between a mailbox and the one it is in. */
 const separatorOf = (listed: ReadonlyArray<ListedMailbox>, client: ImapFlow): string =>
   listed.find(({ separator }) => separator !== undefined)?.separator ?? (client.namespace?.delimiter || '/');
+
+/** The numbering that a mailbox has by now, as a server says it when it is asked. */
+const numberingOf = (said: false | { readonly uidValidity?: bigint | number }): string | undefined =>
+  said === false || said?.uidValidity === undefined ? undefined : String(said.uidValidity);
 
 const asAPlace = (path: string, separator: string): PlaceMade => {
   const names = path.split(separator);

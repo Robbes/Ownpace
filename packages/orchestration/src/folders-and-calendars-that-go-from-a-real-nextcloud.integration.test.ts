@@ -9,7 +9,8 @@
  *  1. it refuses to remove a calendar or an address book that changed since (`If` with its sync token, RFC 6578 §5);
  *  2. what it says to a folder's `If-Match` is written down for whoever reads the log, and whatever that is: a folder with something in it stays, and an
  *     empty one goes to the bin;
- *  3. what was told as made is told once, and nothing else is;
+ *  3. what was told as made is told once, and nothing else is. Of a folder the number that it has there is told with it, which one that is made
+ *     under its name later does not have, so that one stays;
  *  4. what went can be copied again: the same appointment into the same calendar, and a calendar by the same name. A Nextcloud keeps both in a bin for a while;
  *  5. it gives our mark back on each guest and on the organiser, so an appointment that we wrote goes, and one without it stays (`canMailSomebody`).
  */
@@ -93,8 +94,12 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       await writer.ensureDirectory({ path: 'Trips & co/2024', name: '2024' } as never);
       const ids = ['/From the old one', '/From the old one/Trips & co', '/From the old one/Trips & co/2024'];
       expect(told.map(({ targetId }) => targetId)).toEqual(ids);
-      expect(await files().writer.placesOf({ path: 'Trips & co/2024' })).toEqual(told);
+      expect(await files().writer.placesOf({ path: 'Trips & co/2024' })).toEqual(told.map(({ targetId, name, depth }) => ({ targetId, name, depth })));
       const [ours, trips, year] = ids as [string, string, string];
+      // It says the number of a folder where it makes one (`OC-FileId`), and the same one where it is asked.
+      const numberOf = async (id: string): Promise<string | undefined> =>
+        />([^<]+)<\/oc:id>/.exec((await dav('PROPFIND', `/files/${USER}${encodeURI(id)}/`, { Depth: '0', 'Content-Type': 'application/xml' }, '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop><oc:id/></d:prop></d:propfind>')).text)?.[1];
+      for (const { targetId, madeAs } of told) expect([targetId, madeAs]).toEqual([targetId, (await numberOf(targetId)) ?? 'a number']);
 
       const path = 'Trips & co/2024/.plan.txt';
       const file = await writer.upsertFile('', { item: { path, name: '.plan.txt', isDirectory: false, size: 6, modifiedAt: '2026-12-01T10:00:00.000Z', mimeType: 'text/plain', sourceRef: path }, content: new TextEncoder().encode('A plan') } as RawFileItem);
@@ -118,7 +123,13 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       await next.ensureDirectory({ path: 'Trips & co/2024', name: '2024' } as never);
       expect(await next.removePlace(year, { onlyLook: true })).toEqual({ removed: 'binned' });
       expect((await dav('PROPFIND', at, { Depth: '0' })).status).toBe(207);
-      for (const id of [year, trips, ours]) expect(await next.removePlace(id)).toEqual({ removed: 'binned' });
+
+      // Thrown away and made again by its owner, and so another one.
+      await dav('DELETE', at);
+      expect((await dav('MKCOL', at)).status).toBe(201);
+      for (const onlyLook of [true, false]) expect(await next.removePlace(year, { was: told[2]!, onlyLook })).toEqual({ stays: 'another_one' });
+      expect(await next.removePlace(year, { was: { name: '2024' } })).toEqual({ removed: 'binned' });
+      for (const was of [told[1]!, told[0]!]) expect(await next.removePlace(was.targetId, { was })).toEqual({ removed: 'binned' });
       expect(await next.removePlace(ours)).toEqual({ stays: 'gone' });
       expect((await dav('PROPFIND', `/trashbin/${USER}/trash/`, { Depth: '1' })).text).toContain('From%20the%20old%20one');
     });
@@ -147,8 +158,9 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       expect(again).toMatchObject({ created: true });
       await writer.removeItem(again.targetId, { expectedTargetVersion: again.targetVersion! });
 
-      expect(await writer.removePlace(calendar, { onlyLook: true })).toEqual({ removed: 'deleted' });
-      expect(await writer.removePlace(calendar)).toEqual({ removed: 'deleted' });
+      for (const onlyLook of [true, false]) expect(await writer.removePlace(calendar, { was: { name: 'Another name' }, onlyLook })).toEqual({ stays: 'another_one' });
+      expect(await writer.removePlace(calendar, { was: told[0]!, onlyLook: true })).toEqual({ removed: 'deleted' });
+      expect(await writer.removePlace(calendar, { was: told[0]! })).toEqual({ removed: 'deleted' });
       expect(await writer.removePlace(calendar)).toEqual({ stays: 'gone' });
 
       // And a calendar by that name, and the same one in it.
@@ -191,7 +203,8 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       expect((await dav('DELETE', book, { If: `(<${before}>)` })).status).toBe(412);
       expect(await writer.removePlace(book)).toEqual({ stays: 'not_empty' });
       expect(await writer.removeItem(copy.targetId, { expectedTargetVersion: copy.targetVersion! })).toEqual({ kind: 'deleted' });
-      expect(await writer.removePlace(book)).toEqual({ removed: 'deleted' });
+      expect(await writer.removePlace(book, { was: { name: 'Another name' } })).toEqual({ stays: 'another_one' });
+      expect(await writer.removePlace(book, { was: told[0]! })).toEqual({ removed: 'deleted' });
       expect(await writer.removePlace(book)).toEqual({ stays: 'gone' });
     });
   });

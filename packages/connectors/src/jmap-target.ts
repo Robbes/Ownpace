@@ -25,7 +25,7 @@ import type {
   TargetRemover,
 } from "@openmig/shared";
 import { contentHash, dateLineOf, inSeconds, readSentAt, sentAtAnotherMoment } from "@openmig/shared";
-import { aNameForAWriter, inTurn, LOOK_AGAIN_AFTER_MS, messageIdServersGoBy, unfolded } from '@openmig/shared';
+import { aNameForAWriter, hasAnotherName, inTurn, LOOK_AGAIN_AFTER_MS, messageIdServersGoBy, unfolded } from '@openmig/shared';
 import { arrivalTimeOf, inTheLog, isAboutOneFolder, isUsableMessageId, log, normalizeMessageId, saysNothingOfTheRest, withoutNames, wouldNotMakeIt } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
 import { assertAPlace, listAll, mostInOneGet } from './jmap-list-all.ts';
@@ -886,14 +886,18 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
    * Remove a mailbox while it is empty (`TargetPlaces`, workplan 0190). Never one with a role: that is the account's own. What is in it is asked right
    * before, and the server is told to remove no letter with it (RFC 8621 §2.5), though that is what it would do without the word. One that has a
    * mailbox in it it refuses by itself.
+   *
+   * ONLY THE ONE THAT WAS WRITTEN DOWN (2027-01-02). In an account that was set up anew an id from the books can be that of a mailbox that its owner made. So where it
+   * has another name than ours had, it stays.
    */
-  async removePlace(targetId: string, options?: { readonly onlyLook?: boolean }): Promise<PlaceRemoval> {
+  async removePlace(targetId: string, options?: Parameters<TargetPlaces['removePlace']>[1]): Promise<PlaceRemoval> {
     assertAPlace(targetId, 'this mailbox');
     await this.ensureConnected();
     const mailboxes = await this.allMailboxes(true, 'or throw');
     const its = mailboxes.find(({ id }) => id === targetId);
     if (its === undefined) return { stays: 'gone' };
     if (its.role) return { stays: 'the_accounts_own' };
+    if (hasAnotherName(its.name, options?.was?.name)) return { stays: 'another_one' };
     if (typeof its.totalEmails !== 'number') throw new Error(`The target did not say how many messages mailbox ${targetId} has, so it was not removed.`);
     const inIt = mailboxes.filter(({ parentId }) => parentId === targetId).map(({ id }) => id);
     if (its.totalEmails > 0) return { stays: 'not_empty' };

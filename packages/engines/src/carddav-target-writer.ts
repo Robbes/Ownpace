@@ -1091,14 +1091,14 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
    * Remove an address book while it is empty (`TargetPlaces`, workplan 0190). `dav-places.ts` says what the DELETE is held to. Not the one
    * that a Nextcloud makes for each account by itself (`contacts`), nor those that it fills itself: who made it there cannot be told for sure.
    */
-  async removePlace(targetId: string, options?: { readonly onlyLook?: boolean }): Promise<PlaceRemoval> {
+  async removePlace(targetId: string, options?: Parameters<TargetPlaces['removePlace']>[1]): Promise<PlaceRemoval> {
     assertRemovablePlace(targetId, 'this collection');
     if (/[?#]/.test(targetId)) throw new Error('Refusing to remove this collection: its address ends before its name does. Nothing was changed.');
     const path = this.normalizeAddressBookPath(targetId);
     if (path === `${this.assumedHome()}contacts/` || isKeptByNextcloud(path)) return { stays: 'the_accounts_own' };
     const at = { url: this.buildUrl(path), authorization: this.authHeader(), request: (asked: HttpRequestOptions) => this.httpClient.request(asked) };
     return removeWhileEmpty(at, {
-      look: () => lookIntoCollection(at, 'addressbook'),
+      look: () => lookIntoCollection(at, 'addressbook', options?.was?.name),
       kind: 'deleted',
       keptInABin: false,
       ...(options?.onlyLook ? { onlyLook: true } : {}),

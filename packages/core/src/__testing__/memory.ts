@@ -727,7 +727,8 @@ export class MemoryLedger implements Ledger {
 
   /** Mirrors `PgLedger.notePlaceMade`. */
   notePlaceMade(tenantId: LedgerRecord['tenantId'], mappingId: LedgerRecord['mappingId'], domain: LedgerRecord['itemType'], made: PlaceMade): Promise<void> {
-    this.made.set(this.placeKey(tenantId, mappingId, domain, made.targetId), { targetId: made.targetId, name: made.name, depth: made.depth });
+    const { targetId, name, depth, madeAs } = made;
+    this.made.set(this.placeKey(tenantId, mappingId, domain, targetId), { targetId, name, depth, ...(madeAs !== undefined ? { madeAs } : {}) });
     return Promise.resolve();
   }
 

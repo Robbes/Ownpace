@@ -122,6 +122,13 @@ describe('a folder of files over JMAP', () => {
     expect(await new JmapFileTarget(LOGIN).removePlace('t')).toEqual({ stays: 'gone' });
   });
 
+  it('stays where its id is that of another one by now: of an account that was set up anew, or with a name that its owner gave it', async () => {
+    folder('t', 'Invoices 2027');
+    for (const onlyLook of [true, false]) expect(await new JmapFileTarget(LOGIN).removePlace('t', { was: { name: 'Trips' }, onlyLook })).toEqual({ stays: 'another_one' });
+    expect(changing()).toEqual([]);
+    expect(await new JmapFileTarget(LOGIN).removePlace('t', { was: { name: 'Invoices 2027' } })).toEqual({ removed: 'deleted' });
+  });
+
   it('stays with anything in it, by our look and by the server', async () => {
     folder('t', 'Trips');
     folder('y', '2024', 't');
@@ -157,6 +164,13 @@ describe('an address book over JMAP', () => {
     expect(await end.placesOf(OLD)).toEqual(told);
     expect(await end.placesOf(OLD, ['own'])).toMatchObject([{ targetId: 'own' }]);
     expect(await end.placesOf({ path: '/old/work/', name: 'Work' })).toEqual([]);
+  });
+
+  it('stays where its id is that of another one by now, and goes by its own name', async () => {
+    held.AddressBook!.push({ id: 'f', name: 'Choir' });
+    for (const onlyLook of [true, false]) expect(await new JmapContactTarget(LOGIN).removePlace('f', { was: { name: 'Family' }, onlyLook })).toEqual({ stays: 'another_one' });
+    expect(changing()).toEqual([]);
+    expect(await new JmapContactTarget(LOGIN).removePlace('f', { was: { name: 'Choir' } })).toEqual({ removed: 'deleted' });
   });
 
   it('goes while it is empty, and the server is told to take no card along', async () => {

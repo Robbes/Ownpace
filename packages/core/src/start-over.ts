@@ -16,7 +16,7 @@
  */
 
 import {
-  folderOnRow, hasPlaces, inTheLog, log, loggableWords, nameOnRow, noteStartOverCounted, noteStartOverRemoved, bytesToCopyAgain, noteStartedOver,
+  folderOnRow, hasAnotherName, hasPlaces, inTheLog, log, loggableWords, nameOnRow, noteStartOverCounted, noteStartOverRemoved, bytesToCopyAgain, noteStartedOver,
   NAMES_TOLD, PASS_REREAD_EVERY_MS, readStartOver, SIGNS_OF_A_KEY, startOverCounted, startOverOrdered, startOverPlacesToRemove, startOverRemoved, START_OVER_REMOVED_KEY,
   stopStartOver, WHY_IT_STAYS,
   type CollectionOfStartOver, type CursorStore, type DiscoveryDomain, type KindSoFar, type Ledger, type LedgerRecord, type MappingId, type PlaceMade, type RemovalKind,
@@ -481,6 +481,7 @@ class Run {
       await this.mayGoOn();
       await this.#removePlace(domain, target, place);
     }
+    const wasCalled = new Map(ours.map(({ targetId, name }) => [targetId, name]));
     // With those of ours that stayed: one that holds nothing but such a place is empty once that one went.
     const left = new Map((await ledger.placesMade!(tenantId, mappingId, domain)).map((one) => [one.targetId, one]));
     for (const { place, homes } of collections) {
@@ -488,7 +489,8 @@ class Run {
         log.warn(`[start-over] ${domain}: a place could not be looked for, so nobody is asked about it: ${loggableWords(err)}`);
         return [];
       });
-      for (const one of there) left.set(one.targetId, one);
+      // One of ours that its owner gave another name is theirs by now, and nothing in the old account is called that.
+      for (const one of there) if (!hasAnotherName(one.name, wasCalled.get(one.targetId))) left.set(one.targetId, one);
     }
     const asked: Array<Required<StartOverPlace>> = [];
     for (const { targetId, name } of [...left.values()].sort((a, b) => b.depth - a.depth)) {
@@ -525,15 +527,17 @@ class Run {
     await this.#note();
   }
 
-  async #removePlace(domain: DiscoveryDomain, target: TargetPlaces, { targetId, name }: Pick<PlaceMade, 'targetId' | 'name'>): Promise<boolean> {
+  /** One as it was written down when it was made, or as somebody was told of it who said that it may go. What has its id or its path by now and is another one stays. */
+  async #removePlace(domain: DiscoveryDomain, target: TargetPlaces, { targetId, ...was }: Pick<PlaceMade, 'targetId' | 'name' | 'madeAs'>): Promise<boolean> {
     const { ledger, tenantId, mappingId } = this.#deps;
-    const came = await target.removePlace(targetId).catch((err: unknown) => {
-      log.warn(`[start-over] ${domain}: ${inTheLog(name)} could not be removed, so it stays: ${loggableWords(err)}`);
+    const came = await target.removePlace(targetId, { was }).catch((err: unknown) => {
+      log.warn(`[start-over] ${domain}: ${inTheLog(was.name)} could not be removed, so it stays: ${loggableWords(err)}`);
       return undefined;
     });
-    if (came === undefined || ('stays' in came && came.stays !== 'gone')) return false;
+    if (came === undefined || ('stays' in came && came.stays !== 'gone' && came.stays !== 'another_one')) return false;
+    // Ours is not there any more. What is there instead is asked about like any other, where it goes by a name of the old account.
     await ledger.forgetPlaceMade!(tenantId, mappingId, domain, targetId);
-    if (!('removed' in came)) return true;
+    if (!('removed' in came)) return came.stays === 'gone';
     this.#soFar = { ...this.#soFar, places: { ...this.#soFar.places, removed: (this.#soFar.places?.removed ?? 0) + 1 } };
     await this.#note();
     return true;
