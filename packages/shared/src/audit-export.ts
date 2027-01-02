@@ -201,6 +201,8 @@ export const AUDIT_DETAIL_FIELDS = {
   // this list, and stay here.
   kindsRead: 'keep',
   found: 'keep',
+  // The kinds of data that a migration starts over with (workplan 0190 T6), in the product's own words. How many went or go is `count`.
+  kinds: 'keep',
   fromOthers: 'keep',
   apartInTheirs: 'keep',
   notRead: 'keep',

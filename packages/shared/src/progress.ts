@@ -28,6 +28,7 @@ import type { DiscoveryDomain } from './discovery.ts';
 import type { FailureCategory } from './failure-category.ts';
 import type { DomainStatusReport, StatusReport, VerificationRunReport } from './operating-contract.ts';
 import type { DomainState } from './ports.ts';
+import type { StartingOverStep } from './start-over.ts';
 
 /** One data type's progress, as its line reads it. */
 export interface DomainProgress {
@@ -133,6 +134,11 @@ export interface MigrationProgressReport {
    * then. Absent while none has, also while one runs or after one that stopped.
    */
   readonly readBack?: true;
+  /**
+   * It is starting over (workplan 0190), and at which step. It is paused too, but that word would have its owner press *Start*, which is
+   * refused. Absent once that is over.
+   */
+  readonly startingOver?: StartingOverStep;
 }
 
 /** What `GET /api/migrations/progress` answers. */
@@ -217,6 +223,7 @@ export function progressFromStatus(
       check: checkFactsOf(verify, m.mappingId),
       ...(m.window?.recentOnly === true ? { recentOnly: true as const } : {}),
       ...(m.readBack === true ? { readBack: true as const } : {}),
+      ...(m.startingOver !== undefined ? { startingOver: m.startingOver } : {}),
     };
   });
 }

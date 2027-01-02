@@ -40,6 +40,7 @@ import {
   type MappingStatusChangeOptions,
   type MappingStatusVia,
 } from './mapping-status-audit.ts';
+import { askBeforeItRuns } from './nothing-runs-while-it-starts-over.ts';
 
 /** The audit action a data type's own phase change is recorded under (0128 T5, slice 5b). */
 export const PATH_PHASE_ACTION = 'path.phase';
@@ -128,6 +129,7 @@ export async function applyPathStatusChange(
   options: MappingStatusChangeOptions = {},
 ): Promise<void> {
   await withTenant(source, tenantId, async (db) => {
+    await askBeforeItRuns(db, tenantId, change.mappingId, change);
     const store = new PgPathLifecycleStore(db);
     const t = tenantId as TenantId;
     const m = change.mappingId as MappingId;

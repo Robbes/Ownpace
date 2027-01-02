@@ -44,6 +44,7 @@ import type { FailureCategory, FailureSide } from './failure-category.ts';
 import { referenceInFaultOnOurSide } from './fault-on-our-side.ts';
 import type { OldCopiesOrder } from './old-copies.ts';
 import type { PauseReason } from './pause-reason.ts';
+import type { StartingOverStep } from './start-over.ts';
 import { saysOneWasLeftOut } from './unread-collections.ts';
 import type { ConfirmedCounts, ConfirmedRowView, RowState } from './confirmed-list.ts';
 import {
@@ -685,6 +686,8 @@ export interface StatusReport {
     readonly window?: MigrationWindowView;
     /** A read-back of it has finished, as `MigrationProgressReport.readBack` says it. Absent while none has. */
     readonly readBack?: true;
+    /** It is starting over (workplan 0190), as `MigrationProgressReport.startingOver` says it. Absent while it is not. */
+    readonly startingOver?: StartingOverStep;
     /**
      * THE MIGRATION'S TEST MARKER (workplan 0162 T1; ADR-0053), when it is a
      * test: the text an item's own title must contain to be copied

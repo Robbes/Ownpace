@@ -67,3 +67,5 @@ export * from './an-ending-per-data-type.ts';
 export * from './failing-until-somebody-acts.ts';
 export * from './address-change-store.ts';
 export * from './correspondent-store.ts';
+export * from './nothing-runs-while-it-starts-over.ts';
+export * from './a-migration-that-starts-over.ts';
