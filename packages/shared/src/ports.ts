@@ -145,6 +145,11 @@ export const START_OVER_COUNTED_KEY = '\u0001start-over-counted';
 /** And how far the removal is. */
 export const START_OVER_REMOVED_KEY = '\u0001start-over-removed';
 /**
+ * What those two know by name: what stays, which folders the old account has, and which are asked about at the end. Under a key of its own, for the hosted edition's
+ * tick reads the three above for every organisation, and it has no business with what is in somebody's account. Gone once the migration runs again.
+ */
+export const START_OVER_NAMES_KEY = '\u0001start-over-names';
+/**
  * Under which a migration keeps that it started over once, and how many bytes of each kind it has to copy again that were counted as a
  * first copy before (ADR-0014: nobody pays twice for one item). From then on what lies in the new account's bin is not there for it:
  * we put it there ourselves, and its provider empties that by itself.
@@ -170,6 +175,7 @@ export const STAYS_WHEN_ALL_STARTS_OVER: ReadonlyArray<string> = [
   START_OVER_ORDERED_KEY,
   START_OVER_COUNTED_KEY,
   START_OVER_REMOVED_KEY,
+  START_OVER_NAMES_KEY,
   STARTED_OVER_KEY,
   CHECKS_TAKEN_BACK_KEY,
 ];

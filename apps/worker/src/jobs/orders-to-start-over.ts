@@ -10,6 +10,9 @@
  * WHAT IT COSTS. One probe of the cursors' unique key (organisation, migration, key) for each migration, and two more at most for one that
  * has an order. No cursor of a folder is read: with three thousand migrations of a hundred folders each that is some fifteen milliseconds. Of an order that waits, its count is parsed each minute, which lists the copies that stay.
  *
+ * IT READS A VIEW, and not the cursors (managed 0085): the role of the tick reads past row security, and this has the three entries of an order and no others.
+ * In those nothing is called by its name.
+ *
  * WHAT CANNOT BE READ IS NO ORDER (`pg_input_is_valid`, asked before each cast): a value that some other build wrote is passed by, as the
  * function passes it by, and never an error that stops every organisation's passes.
  *
@@ -53,7 +56,7 @@ export const ORDERS_TO_START_OVER_SQL = `WITH ordered AS (
            FROM mailbox_mapping m
            -- OFFSET 0 keeps each of these a probe for one migration. Without it the planner turns the two around once there are many
            -- cursors, and reads every one of them for the few that have this key.
-           CROSS JOIN LATERAL (SELECT ${asJson('e.cursor_value')} AS said FROM cursor e
+           CROSS JOIN LATERAL (SELECT ${asJson('e.cursor_value')} AS said FROM order_to_start_over e
                                 WHERE e.tenant_id = m.tenant_id AND e.mapping_id = m.id AND e.folder_path = $1 OFFSET 0) o
           WHERE ${AN_OPEN_ORGANISATION_WHERE}
        ), told AS (
@@ -61,10 +64,10 @@ export const ORDERS_TO_START_OVER_SQL = `WITH ordered AS (
                 CASE WHEN ${ofTheStep('c.said', "o.said ->> 'at'")} THEN c.said END AS counted,
                 CASE WHEN ${ofTheStep('r.said', "o.said -> 'confirmed' ->> 'at'")} THEN r.said END AS removed
            FROM ordered o
-           LEFT JOIN LATERAL (SELECT ${asJson('e.cursor_value')} AS said FROM cursor e
+           LEFT JOIN LATERAL (SELECT ${asJson('e.cursor_value')} AS said FROM order_to_start_over e
                                WHERE e.tenant_id = o.tenant_id AND e.mapping_id = o.id AND e.folder_path = $2
                                  AND NOT o.said ? 'confirmed' AND NOT o.said ? 'stoppedAt' OFFSET 0) c ON true
-           LEFT JOIN LATERAL (SELECT ${asJson('e.cursor_value')} AS said FROM cursor e
+           LEFT JOIN LATERAL (SELECT ${asJson('e.cursor_value')} AS said FROM order_to_start_over e
                                WHERE e.tenant_id = o.tenant_id AND e.mapping_id = o.id AND e.folder_path = $3
                                  AND o.said ? 'confirmed' OFFSET 0) r ON true
           WHERE jsonb_typeof(o.said -> 'at') = 'string' AND jsonb_typeof(o.said -> 'kinds') = 'array'

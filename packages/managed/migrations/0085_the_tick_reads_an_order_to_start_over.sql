@@ -7,14 +7,44 @@
 -- cursors, and the tick runs as `ownpace_system` (managed 0033), which reads of
 -- that table only the column that the purge picks rows with, `tenant_id`.
 --
--- It now reads, of the rows, which migration each is of, under which key it
--- stands, and what it says. The tick asks for three keys by their name, and for
--- no folder's cursor (`orders-to-start-over.ts`). A column grant cannot say
--- that, so the role could read where each folder's listing ended, and the
--- folder's path. It reads each account's own rows already (0033), and it still
--- writes nothing here.
+-- ## Three rows of a migration, and no others
 --
--- Added to the grant of 0033; nothing is taken away. Granted again whatever was
--- there, so running this twice changes nothing.
+-- A grant on the table would be on every row of it, for the role reads past row
+-- security: where each folder's listing ended, and the folders' paths with it.
+-- So the role gets this view, and the table's own grant stays as 0033 made it.
+-- A view reads with the rights of its owner, as every support view does (0009).
+--
+-- ## What the role reads there
+--
+-- Of each migration that has an order: which organisation and which migration,
+-- and in `cursor_value`
+--
+--  - what was ordered: when, for which kinds of data, when it was confirmed and
+--    with what number, with how many people something is shared there, when it
+--    was stopped and why, and which of the places at its end may go, by their
+--    place in the list that the page asked about;
+--  - what was counted, and how far the removal is: of each kind how many go, are
+--    gone or stay and for which reason, how many bytes those were, how often it
+--    was tried and where it is, and when and why it ended.
+--
+-- An item is in there by its key alone, which is a hash: the last one that was
+-- asked about, the one that is being removed, and the first signs of those that
+-- stay or were gone. NO NAME, NO SUBJECT, NO PATH AND NO ADDRESS: those are kept
+-- under another key (`START_OVER_NAMES_KEY`), which is not in the view.
+--
+-- It writes nothing: SELECT and nothing else. And the view is nobody else's. The
+-- schema's default privileges (ledger 0001) hand `app_user` all four on any view
+-- that is created here, and this one reads past row security. So they are taken
+-- back. `security_barrier`, so that no condition of a query is asked of a row
+-- that the view leaves out.
 
-GRANT SELECT (tenant_id, mapping_id, folder_path, cursor_value) ON TABLE public.cursor TO ownpace_system;
+CREATE VIEW public.order_to_start_over WITH (security_barrier = true) AS
+  SELECT c.tenant_id, c.mapping_id, c.folder_path, c.cursor_value
+    FROM public.cursor c
+   WHERE c.folder_path IN (E'\x01start-over-ordered', E'\x01start-over-counted', E'\x01start-over-removed');
+
+REVOKE ALL ON public.order_to_start_over FROM PUBLIC, app_user;
+GRANT SELECT ON public.order_to_start_over TO ownpace_system;
+
+COMMENT ON VIEW public.order_to_start_over IS
+  'What the sync tick reads of an order to start over (workplan 0190 T5): of each migration that has one, what was ordered, what was counted and how far the removal is, in numbers, kinds, moments and the hashes of items. No name, no subject, no path and no address. Read by ownpace_system and by nobody else.';

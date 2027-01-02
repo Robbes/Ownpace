@@ -133,7 +133,7 @@ describe('an order to start over', () => {
 
     const order = (await startOverOrdered(of))!;
     const todo = startOverPlacesToRemove(order, await nowRemoved(of));
-    expect(todo?.which).toEqual([asked[1]]);
+    expect(todo?.which).toEqual([1]);
     await noteStartOverRemoved(of, { ...(await nowRemoved(of)), places: { removed: 3, asked, answeredAt: todo!.at } });
     expect(startOverPlacesToRemove(order, await nowRemoved(of))).toBeUndefined();
     expect(await readStartOver(of)).toMatchObject({ state: 'ended', endedAt: COUNTED_AT, removed: { places: 3 } });

@@ -8,7 +8,7 @@
  * of them moves by itself, in the transaction of that change. So a door that forgets to ask cannot start anything.
  */
 
-import { START_OVER_STANDS, startOverStands, stopStartOver, type MappingId, type StartOverOf, type TenantId } from '@openmig/shared';
+import { forgetStartOverNames, START_OVER_STANDS, startOverStands, stopStartOver, type MappingId, type StartOverOf, type TenantId } from '@openmig/shared';
 import type { PgDatabase } from './db.ts';
 import { PgCursorStore } from './cursor-store.ts';
 import { PgLedger } from './ledger.ts';
@@ -51,4 +51,6 @@ export async function askBeforeItRuns(
   if (from === null || from === to || !RUNNING.includes(to)) return;
   if (SWITCHED_OVER.includes(from)) return void (await stopStartOver(startOverOf(db, tenantId, mappingId), new Date(), 'after_cutover'));
   await refuseWhileStartingOver(db, tenantId, mappingId);
+  // It runs from here on, so what its last order knew by name is told by no page any more.
+  await forgetStartOverNames(startOverOf(db, tenantId, mappingId));
 }

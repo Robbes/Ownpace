@@ -233,8 +233,10 @@ const EXPECTED: Record<string, readonly string[]> = {
   billing_party: PURGED_ONLY('name,tenant_id'),
   item: PURGED_ONLY(),
   sync_checkpoint: PURGED_ONLY(),
-  // And which migration has an order to start over, which the tick reads by its key (workplan 0190 T5, managed 0085). It writes none.
-  cursor: PURGED_ONLY('cursor_value,folder_path,mapping_id,tenant_id'),
+  cursor: PURGED_ONLY(),
+  // Of the cursors, an order to start over and how far it is, which the tick reads (workplan 0190 T5, managed 0085): a view of three rows of a
+  // migration, and no name or path in them. It writes none.
+  order_to_start_over: ['SELECT'],
   collection_mapping: PURGED_ONLY(),
   verification_run: PURGED_ONLY(),
   verification: PURGED_ONLY(),

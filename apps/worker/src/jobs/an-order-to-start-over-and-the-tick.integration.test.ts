@@ -198,7 +198,7 @@ async function removed(how: object): Promise<void> {
   await confirmed();
   await noteStartOverRemoved(of(), { of: (await startOverOrdered(of()))!.confirmed!.at, kinds: { email: { goes: 1, alreadyGone: 0, stays: {} } }, ...how });
 }
-async function answered(which: readonly object[] = places): Promise<void> {
+async function answered(which: readonly number[] = [0]): Promise<void> {
   await setRaw(START_OVER_ORDERED_KEY, JSON.stringify({ ...(await startOverOrdered(of()))!, places: { at: ENDED, which } }));
 }
 
@@ -363,12 +363,12 @@ describe('the tick', () => {
 
   it('starts nothing at all where it cannot read the orders, and the next tick asks again', async () => {
     await orderStartOver(of(), { kinds: ['email'] }, NOW);
-    await owner.query('REVOKE SELECT (cursor_value) ON cursor FROM ownpace_system');
+    await owner.query('REVOKE SELECT ON order_to_start_over FROM ownpace_system');
     try {
       await expect(aTick()).rejects.toThrow(/managed-sync-tick failed/);
       expect(started).toEqual([]);
     } finally {
-      await owner.query('GRANT SELECT (cursor_value) ON cursor TO ownpace_system');
+      await owner.query('GRANT SELECT ON order_to_start_over TO ownpace_system');
     }
     expect((await aTick()).started).toEqual([{ mappingId: MAPPING }]);
   });

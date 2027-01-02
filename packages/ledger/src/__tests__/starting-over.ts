@@ -27,6 +27,7 @@ import {
   ownCursorKey,
   sharedPlaceKey,
   STARTED_OVER_KEY,
+  START_OVER_NAMES_KEY,
   START_OVER_ORDERED_KEY,
   START_OVER_REMOVED_KEY,
   windowCursorKey,
@@ -41,7 +42,7 @@ import { PgCursorStore } from '../cursor-store.ts';
 import { CutoverStore } from '../cutover-store.ts';
 import type { PgDatabase } from '../db-types.ts';
 import { PgLedger } from '../ledger.ts';
-import { startOverOf } from '../nothing-runs-while-it-starts-over.ts';
+import { askBeforeItRuns, startOverOf } from '../nothing-runs-while-it-starts-over.ts';
 
 const P = '0190b00c-e29b-41d4-a716-4466554400';
 export const ORGANISATION = asTenantId(`${P}01`);
@@ -90,8 +91,6 @@ const WHAT_BECOMES_OF: Readonly<Record<string, string>> = {
   migration_visit: 'stays: when somebody last looked',
   person_migration: 'stays: whose migration it is',
 };
-/** Views of the managed chain have a migration in them, and no rows of their own. */
-const isATable = (name: string): boolean => !name.startsWith('support_');
 
 const ALL: readonly DiscoveryDomain[] = DISCOVERY_DOMAINS;
 const REMOVED_AT = '2026-12-01T10:00:00.000Z';
@@ -127,10 +126,10 @@ export function startingOver({ sql, as, managedToo = false }: BooksUnderTest): v
   const count = async (table: string, mapping: MappingId = MINE): Promise<number> =>
     Number((await sql(`SELECT count(*)::int AS n FROM ${table} WHERE mapping_id = $1`, [mapping]))[0]!.n);
 
+  /** Not the views of the managed chain: they have a migration in them, and no rows of their own. */
   const tables = async (): Promise<string[]> =>
-    (await sql(`SELECT DISTINCT table_name AS t FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'mapping_id' ORDER BY 1`))
-      .map(({ t }) => t as string)
-      .filter(isATable);
+    (await sql(`SELECT c.table_name AS t FROM information_schema.columns c JOIN information_schema.tables t USING (table_schema, table_name)
+                 WHERE c.table_schema = 'public' AND c.column_name = 'mapping_id' AND t.table_type = 'BASE TABLE' ORDER BY 1`)).map(({ t }) => t as string);
   /** Everything that is written of the other two migrations, in every table. */
   const ofTheOthers = async (): Promise<Record<string, unknown>> => {
     const all: Record<string, unknown> = {};
@@ -344,6 +343,17 @@ export function startingOver({ sql, as, managedToo = false }: BooksUnderTest): v
       await setCursor(BESIDE, 'INBOX');
       await as(ORGANISATION, (db) => new PgCursorStore(db).clear(ORGANISATION, MINE));
       expect([await cursorKeys(), await cursorKeys(BESIDE)]).toEqual([[STARTED_OVER_KEY], ['INBOX']]);
+    });
+
+    it('and what its last order knew by name goes once it runs again, and not before', async () => {
+      const named = async () => (await cursorKeys()).includes(START_OVER_NAMES_KEY) && (await sql(`SELECT cursor_value <> '' AS v FROM cursor WHERE mapping_id = $1 AND folder_path = $2`, [MINE, START_OVER_NAMES_KEY]))[0]!.v;
+      for (const mapping of [MINE, BESIDE]) await setCursor(mapping, START_OVER_NAMES_KEY, '{"x":{"stays":{"email":{"only_copy":["Invoice"]}}}}');
+      const goes = (to: string) => as(ORGANISATION, (db) => askBeforeItRuns(db, ORGANISATION, MINE, { from: 'paused', to }));
+      for (const to of ['paused', 'done']) await goes(to);
+      expect(await named()).toBe(true);
+      await goes('active');
+      expect(await named()).toBe(false);
+      expect(await sql(`SELECT cursor_value <> '' AS v FROM cursor WHERE mapping_id = $1`, [BESIDE])).toEqual([{ v: true }]);
     });
 
     it('of no kind at all, nothing', async () => {

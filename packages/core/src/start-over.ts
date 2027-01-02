@@ -18,7 +18,7 @@
 
 import {
   folderOnRow, forgetTheOneUnderWay, hasPlaces, inTheLog, log, loggableWords, nameOnRow, noteStartOverCounted, noteStartOverRemoved, bytesToCopyAgain, noteStartedOver,
-  NAMES_TOLD, PASS_REREAD_EVERY_MS, readStartOver, SIGNS_OF_A_KEY, startOverCounted, startOverOrdered, startOverPlacesToRemove, startOverRemoved, START_OVER_REMOVED_KEY,
+  NAMES_TOLD, PASS_REREAD_EVERY_MS, readStartOver, SIGNS_OF_A_KEY, startOverCounted, startOverInNumbers, startOverOrdered, startOverPlacesToRemove, startOverRemoved, START_OVER_REMOVED_KEY,
   stopStartOver, wentBefore, WHY_IT_STAYS,
   type CollectionOfStartOver, type CursorStore, type DiscoveryDomain, type KindSoFar, type Ledger, type LedgerRecord, type MappingId, type PlaceMade, type RemovalKind,
   type StartOverOf, type StartOverOrdered, type StartOverPlace, type StartOverSoFar, type TargetPlaces, type TenantId, type WhyItEnded, type WhyItStays,
@@ -125,7 +125,7 @@ class Ends extends Error {
  */
 export async function carryOutStartOver(deps: StartOverDeps, until: number): Promise<StartOverInThisPass | 'waits_for_its_owner' | undefined> {
   const of: StartOverOf = { cursors: deps.cursors, tenantId: deps.tenantId, mappingId: deps.mappingId, ledger: deps.ledger };
-  const [order, told] = [await startOverOrdered(of), await readStartOver(of)];
+  const [order, told] = [await startOverOrdered(of), await readStartOver(of, { names: false })];
   if (order === undefined || told === undefined || told.state === 'ended') return undefined;
   const step = told.placesGoing !== undefined ? 'places' : order.confirmed === undefined ? 'count' : 'removal';
   const run = new Run(deps, of, order, until, step);
@@ -159,6 +159,8 @@ class Run {
   #silent = 0;
   /** What was read of the kind that is the first to go, until it does (`remove`). */
   #inHand: { readonly domain: DiscoveryDomain; readonly reading: AReading } | undefined;
+  /** Something was added to what is kept by name, or taken off it, and was not written yet. */
+  #hasNewNames = false;
   /** The kind that this run read first, with a whole run's share of the time. */
   #readFirst: DiscoveryDomain | undefined;
   /** Of which kinds one of the accounts said no, or nothing, to a question of this run. */
@@ -181,7 +183,7 @@ class Run {
     const order = await startOverOrdered(this.#of);
     return (
       order?.at === this.#order.at && order.confirmed?.at === this.#order.confirmed?.at &&
-      (this.#step === 'places' ? startOverPlacesToRemove(order, await startOverRemoved(this.#of, order))?.at === this.#order.places?.at : order.stoppedAt === undefined)
+      (this.#step === 'places' ? startOverPlacesToRemove(order, await startOverRemoved(this.#of, order, { names: false }))?.at === this.#order.places?.at : order.stoppedAt === undefined)
     );
   }
   /** Whether this goes on, asked before each copy. What ends it is thrown. */
@@ -210,8 +212,11 @@ class Run {
   #with(domain: DiscoveryDomain, kind: KindSoFar): StartOverSoFar {
     return { ...this.#soFar, kinds: { ...this.#soFar.kinds, [domain]: kind } };
   }
-  #note(): Promise<void> {
-    return (this.#order.confirmed === undefined ? noteStartOverCounted : noteStartOverRemoved)(this.#of, this.#soFar);
+  /** Written with each copy. So what it knows by name goes along only where there is something new of that. */
+  async #note(): Promise<void> {
+    const names = this.#hasNewNames;
+    this.#hasNewNames = false;
+    await (this.#order.confirmed === undefined ? noteStartOverCounted : noteStartOverRemoved)(this.#of, this.#soFar, { names });
   }
   /** The order is over before its end, and the page says why. */
   async #end(because: WhyItEnded): Promise<never> {
@@ -224,6 +229,8 @@ class Run {
     throw new Ends('stopped', because);
   }
   #withAnswer(): StartOverSoFar {
+    // What was asked about is asked no more.
+    this.#hasNewNames = true;
     return { ...this.#soFar, places: { removed: this.#soFar.places?.removed ?? 0, answeredAt: this.#order.places!.at } };
   }
   /** An account did not answer. The next run tries again, so many times. */
@@ -290,7 +297,10 @@ class Run {
 
   /** STEP ONE: how many go, how many stay and why. Nothing is sent that changes anything. */
   async count(): Promise<void> {
-    this.#soFar = (await startOverCounted(this.#of, this.#order)) ?? { of: this.#order.at, kinds: {} };
+    const begun = await startOverCounted(this.#of, this.#order);
+    // What an order before this one knew by name goes as this one begins.
+    if (begun === undefined) this.#hasNewNames = true;
+    this.#soFar = begun ?? { of: this.#order.at, kinds: {} };
     const before = await wentBefore(this.#of, this.#order);
     for (const domain of this.#order.kinds) {
       if (this.#kind(domain).done) continue;
@@ -304,6 +314,7 @@ class Run {
         const collections = await this.#collectionsOf(domain, holds);
         await this.#countOne(domain, { ledger: this.#deps.ledger, target: opened.target, holds, ...(opened.targetFolderPrefix !== undefined ? { targetFolderPrefix: opened.targetFolderPrefix } : {}) });
         this.#soFar = { ...this.#with(domain, { ...this.#kind(domain), done: true }), collections: { ...this.#soFar.collections, [domain]: collections } };
+        this.#hasNewNames = true;
         await this.#note();
       });
     }
@@ -345,7 +356,7 @@ class Run {
           gone.ends();
         } else {
           const why = 'unknown' in one ? 'no_answer' : one.stays;
-          kind = andStays(kind, why, row);
+          kind = this.#andStays(kind, why, row);
           if (why !== 'theirs') staying[why] = `${staying[why] ?? ''}${row.naturalKeyHash.slice(0, SIGNS_OF_A_KEY)}`;
           this.stayed += 1;
         }
@@ -473,6 +484,7 @@ class Run {
     const { passedOver, after: _after, ...kind } = this.#kind(domain);
     // In the next round each that is left is asked about once more, so which of them stay is told anew.
     const wasItsTurn = this.#readFirst === domain || this.#refused.has(domain);
+    if (passedOver && Object.keys(kind.stays).length > 0) this.#hasNewNames = true;
     this.#soFar = this.#with(domain, passedOver ? { ...kind, stays: {}, round: (kind.round ?? 1) + (wasItsTurn ? 1 : 0) } : { ...this.#kind(domain), done: true });
     await this.#note();
   }
@@ -545,7 +557,7 @@ class Run {
     const counted: KindSoFar = as === 'went' ? { ...kind, goes: kind.goes + 1, bytes } : { ...kind, alreadyGone: kind.alreadyGone + 1, bytes };
     const { sending, ...more } = this.#with(domain, counted);
     const rest: StartOverSoFar = { ...more, ...(isStillSending && sending !== undefined ? { sending } : {}) };
-    const written = await forgetWhatWent(this.#deps.ledger, row, { key: START_OVER_REMOVED_KEY, value: JSON.stringify(rest) });
+    const written = await forgetWhatWent(this.#deps.ledger, row, { key: START_OVER_REMOVED_KEY, value: JSON.stringify(startOverInNumbers(rest)) });
     if (written === 'row_changed' && !(await this.#stillStands())) {
       // Somebody pressed Stop while this one went, and the door took its row off the books. So it is written down here alone.
       const { sending: _over, ...over } = rest;
@@ -577,10 +589,17 @@ class Run {
   }
 
   async #stays(domain: DiscoveryDomain, row: LedgerRecord, why: WhyItStays): Promise<void> {
-    const { sending: _sent, ...rest } = this.#with(domain, { ...andStays(this.#kind(domain), why, row), after: this.#further(domain, row) });
+    const { sending: _sent, ...rest } = this.#with(domain, { ...this.#andStays(this.#kind(domain), why, row), after: this.#further(domain, row) });
     this.#soFar = rest;
     this.stayed += 1;
     await this.#note();
+  }
+  /** One more that stays for this reason, and its name while there is room for it. */
+  #andStays(kind: KindSoFar, why: WhyItStays, row: LedgerRecord): KindSoFar {
+    const { count, names = [] } = kind.stays[why] ?? { count: 0 };
+    const name = names.length < NAMES_TOLD ? nameOf(row) : '';
+    if (name !== '') this.#hasNewNames = true;
+    return { ...kind, stays: { ...kind.stays, [why]: { count: count + 1, names: name === '' ? names : [...names, name] } } };
   }
   /** One that was being removed when a run was killed comes before the others, and can lie past where that run was. */
   #further(domain: DiscoveryDomain, { naturalKeyHash }: LedgerRecord): string {
@@ -618,13 +637,15 @@ class Run {
     if (asked.length === 0) return;
     const before = this.#soFar.places;
     this.#soFar = { ...this.#soFar, places: { removed: before?.removed ?? 0, asked: [...(before?.asked ?? []).filter((one) => !asked.some(({ id }) => one.domain === domain && one.id === id)), ...asked] } };
+    this.#hasNewNames = true;
     await this.#note();
   }
 
   /** AND AFTER ITS END: of the places that were asked about, those that somebody ticked. Each goes only while it is empty, as the others did. */
   async removeWhatTheyTicked(): Promise<void> {
     this.#soFar = (await startOverRemoved(this.#of, this.#order))!;
-    const { which } = this.#order.places!;
+    const asked = this.#soFar.places?.asked ?? [];
+    const which = this.#order.places!.which.flatMap((n) => asked[n] ?? []);
     for (const domain of this.#order.kinds) {
       const its = which.filter((one) => one.domain === domain);
       if (its.length === 0) continue;
@@ -632,7 +653,7 @@ class Run {
         if (!hasPlaces(target)) return;
         for (const { id, name } of its) {
           await this.mayGoOn();
-          if (await this.#removePlace(domain, target, { targetId: id, name: name ?? id })) this.went += 1;
+          if (await this.#removePlace(domain, target, { targetId: id, name })) this.went += 1;
           else this.stayed += 1;
         }
       });
@@ -679,12 +700,6 @@ function nameOf(row: LedgerRecord): string {
   // Without a name of its own, the folder says at least where it is.
   const folder = folderOnRow({ domain: row.itemType, collection: row.collection ?? '', naturalKey: row.naturalKey });
   return [folder, name].filter((one) => one !== undefined && one !== '').join(' / ');
-}
-
-function andStays(kind: KindSoFar, why: WhyItStays, row: LedgerRecord): KindSoFar {
-  const before = kind.stays[why] ?? { count: 0, names: [] };
-  const name = before.names.length < NAMES_TOLD ? nameOf(row) : '';
-  return { ...kind, stays: { ...kind.stays, [why]: { count: before.count + 1, names: name === '' ? before.names : [...before.names, name] } } };
 }
 
 /** Which were counted as staying, and why, by the first signs of their keys. */

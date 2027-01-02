@@ -64,7 +64,7 @@ export const openedAsItsPass = (domain: DiscoveryDomain, deps: OfAPass): OpenedF
 /** How far the step is that a run is about, of each kind that was asked about: counts, and no names. */
 async function soFar(of: StartOverOf, step: RanForAnOrder['step']) {
   const order = await startOverOrdered(of);
-  const entry = order === undefined ? undefined : await (step === 'count' || step === 'waits' ? startOverCounted : startOverRemoved)(of, order);
+  const entry = order === undefined ? undefined : await (step === 'count' || step === 'waits' ? startOverCounted : startOverRemoved)(of, order, { names: false });
   return DISCOVERY_DOMAINS.flatMap((domain) => {
     const kind = entry?.kinds[domain];
     const stays = Object.values(kind?.stays ?? {}).reduce((all, one) => all + (one?.count ?? 0), 0);
