@@ -70,7 +70,7 @@ import {
   failureGroupEffect,
   manyToKeep,
   OLD_COPIES_NOT_RUNNING,
-  START_OVER_STANDS,
+  CHECKS_TAKEN_BACK_KEY, START_OVER_STANDS,
   oldCopiesAsked,
   readOldCopiesOrder,
   sourceStillDecides,
@@ -2350,7 +2350,12 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         return sendJson(res, outcome.started ? 202 : 200, outcome);
       }
       if (req.method === 'GET' && req.url === '/verify/report') {
-        return sendJson(res, 200, verifyRunner.current() satisfies VerificationRunReport);
+        // One check is of all of them, so it counts for none once one of them started over.
+        const takenBack = (await Promise.all(mappings.map(({ config, mailboxMappingId }) => cursorStore.get(config.tenantId as TenantId, mailboxMappingId as MappingId, CHECKS_TAKEN_BACK_KEY))))
+          .flatMap((one) => (one ? [one.value] : []))
+          .sort()
+          .at(-1);
+        return sendJson(res, 200, verifyRunner.current(takenBack) satisfies VerificationRunReport);
       }
       /**
        * THE CONFIRMED LIST, AND THE BUTTON THAT FILLS IT (workplan 0117 T2,
