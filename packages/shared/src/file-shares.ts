@@ -65,3 +65,22 @@ export function fileShareIn(role: string): { readonly word: string; readonly mar
     ? { word: role, marks: [] }
     : { word, marks: marks as FileMark[] };
 }
+
+/**
+ * The right, and who has it, without what it says of the folder: that somebody had a part of it, or one of two of that name. Those two words
+ * go when the rest of it is cleared out of the old account. Whose right it is does not.
+ */
+export function rightOfWhom(role: string): string {
+  const { word, marks } = fileShareIn(role);
+  return fileRole(word, ...marks.filter((mark) => mark !== 'partly' && mark !== 'twins'));
+}
+
+/** A row of Google Drive that alpha.60 or an earlier release read: it has the bare name of a file, and since 2027-01-01 there is the path. */
+export function hasABareName(raw: string): boolean {
+  try {
+    const { fileId, path } = (JSON.parse(raw) ?? {}) as { readonly fileId?: unknown; readonly path?: unknown };
+    return typeof fileId === 'string' && path === undefined;
+  } catch {
+    return false;
+  }
+}

@@ -176,6 +176,20 @@ describe('the copy of a shared folder', () => {
     for (const name of ['Clients', 'Clients 20', 'Choir', 'clients 2026']) expect(await where(folder(name))).toBeUndefined();
   });
 
+  it('and it is said which of the two it is: none of that name, or one that holds other files', async () => {
+    const holdsOthers = (one: SharedPath) =>
+      withTenant(driver, TENANT, async (db) => {
+        const at = await readFilesAtTarget(db, TENANT, MAPPING, [one]);
+        return [at(one), at.holdsOtherFiles(one)];
+      });
+    await row('Choir/Songs.pdf');
+    expect(await holdsOthers(folder('Choir'))).toEqual(['Choir', false]);
+    expect(await holdsOthers(folder('Attic'))).toEqual([undefined, false]);
+    await row('Board/Minutes.pdf', { at: 'Choir/Minutes.pdf' });
+    expect(await holdsOthers(folder('Choir'))).toEqual([undefined, true]);
+    expect(await holdsOthers(file('Choir'))).toEqual([undefined, false]);
+  });
+
   it('is nowhere where it was renamed after the switch: its copies stand under the old name, and that can be another folder’s by now', async () => {
     await row('Choir 2027/Songs.pdf', { at: 'Choir/Songs.pdf' });
     for (const name of ['Choir 2027', 'Choir']) expect(await where(folder(name))).toBeUndefined();
@@ -265,7 +279,7 @@ describe('the list that a reading takes the place of', () => {
     expect(await list()).toEqual([]);
   });
 
-  it('loses none of a data type that has switched by the time it is written, and refreshes and adds as before', async () => {
+  it('loses none of a data type that has switched by the time it is written: each stays as it was called, and what is new is added', async () => {
     await query(`INSERT INTO scope_selection (tenant_id, mapping_id, domain, included) VALUES ($1, $2, 'file', true), ($1, $2, 'calendar', true)`, [TENANT, MAPPING]);
     await query(
       `INSERT INTO path_lifecycle (tenant_id, mapping_id, domain, state, first_activated_at) VALUES ($1, $2, 'file', 'cutover', now()), ($1, $2, 'calendar', 'active', now())`,
@@ -275,10 +289,10 @@ describe('the list that a reading takes the place of', () => {
       await reading([grant('Choir'), grant('Plan.pdf', { itemKey: 'd-1' }), grant('Work', { subject: 'calendar' }), grant('Home', { subject: 'calendar' })]);
       // The old account is being cleared out: one file left, under another name, and one that is new on the list.
       await reading([grant('Old/Plan.pdf', { itemKey: 'd-1' }), grant('Will.pdf'), grant('Work', { subject: 'calendar' })], ['drive_item', 'calendar']);
-      expect(await list()).toEqual(['Choir: open', 'Old/Plan.pdf: open', 'Will.pdf: open', 'Work: open']);
+      expect(await list()).toEqual(['Choir: open', 'Plan.pdf: open', 'Will.pdf: open', 'Work: open']);
       // What the migration does not copy has no switch. It goes at any time.
       await reading([], [], MAPPING, ['calendar']);
-      expect(await list()).toEqual(['Choir: open', 'Old/Plan.pdf: open', 'Will.pdf: open']);
+      expect(await list()).toEqual(['Choir: open', 'Plan.pdf: open', 'Will.pdf: open']);
     } finally {
       await query('DELETE FROM path_lifecycle');
       await query('DELETE FROM scope_selection');
