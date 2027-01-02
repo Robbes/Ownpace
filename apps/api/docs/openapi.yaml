@@ -15213,6 +15213,15 @@ components:
                 answered, and for an account that a person granted through their
                 own link.
               items: { $ref: '#/components/schemas/StartOverPlace' }
+            morePlaces:
+              type: integer
+              minimum: 1
+              description: |
+                At its end, how many more empty ones there are that it does not
+                ask about: beyond the first five hundred of a kind, or all of
+                them for an account that a person granted through their own
+                link. They stay, also once the question was answered. Absent
+                where there are none.
             placesGoing: { type: integer, minimum: 1, description: 'How many of those somebody said may go, while a pass is removing them.' }
             endedAt: { type: string, format: date-time }
             because:

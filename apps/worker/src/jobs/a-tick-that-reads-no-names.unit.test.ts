@@ -12,7 +12,7 @@ import { pgliteDriver, runMigrations, startOverOf, withTenant, type LedgerDriver
 import { runManagedMigrations } from '@openmig/managed';
 import {
   answerStartOverPlaces, confirmStartOver, noteStartOverCounted, noteStartOverRemoved, orderStartOver, readStartOver, START_OVER_COUNTED_KEY, START_OVER_NAMES_KEY, START_OVER_ORDERED_KEY,
-  START_OVER_REMOVED_KEY, startOverOrdered, type StartOverOf,
+  START_OVER_REMOVED_KEY, startOverOrdered, startOverRemoved, type StartOverOf,
 } from '@openmig/shared';
 import { ordersToStartOver } from './orders-to-start-over.ts';
 
@@ -64,6 +64,9 @@ async function anOrder(): Promise<void> {
       of: (await startOverOrdered(of))!.confirmed!.at, endedAt: '2027-01-02T10:20:00.000Z',
       kinds: { email: { goes: 2, alreadyGone: 0, stays: { changed_there: { count: 1, names: ['Ontslag van jan@example.org'] } } } },
       places: { removed: 1, asked: [{ domain: 'file', id: '/Werk', name: 'Werk' }, { domain: 'file', id: '/Psychiater', name: 'Psychiater' }] },
+      // What it knows halfway, when the tick asks most.
+      witness: { email: { itemType: 'email', naturalKeyHash: 'cd'.repeat(32), collection: 'INBOX/Psychiater' } },
+      looking: { domain: 'file', stayed: 0, asked: 1, there: [{ targetId: '/Psychiater', name: 'Psychiater', depth: 0 }], looked: 1, empty: ['/Psychiater'] },
     });
     await answerStartOverPlaces(of, [{ domain: 'file', id: '/Psychiater' }], new Date('2027-01-02T10:30:00.000Z'));
   });
@@ -80,6 +83,9 @@ describe('the role of the jobs that span organisations', () => {
     const [names] = await as<{ v: string }>(undefined, 'SELECT cursor_value AS v FROM cursor WHERE folder_path = $1', [START_OVER_NAMES_KEY]);
     for (const word of THEIRS) expect(names!.v).toContain(word);
     expect(JSON.stringify(await asItsOrganisation(readStartOver))).toContain('bloedonderzoek');
+    // And the pass has all of it back.
+    const whole = await asItsOrganisation(async (of) => startOverRemoved(of, (await startOverOrdered(of))!));
+    expect(whole).toMatchObject({ witness: { email: { collection: 'INBOX/Psychiater' } }, looking: { empty: ['/Psychiater'] }, places: { asked: [{ name: 'Werk' }, { name: 'Psychiater' }] } });
   });
 
   it('reads no cursor itself, of whatever key', async () => {

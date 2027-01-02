@@ -111,6 +111,24 @@ describe('an order to start over', () => {
     expect(JSON.stringify(startOverWithoutNames((await readStartOver(of))!))).not.toMatch(/"name|Invoice|Photos/);
   });
 
+  it('says how many more of them there are than it asks about, and where no name may be told, how many in all', async () => {
+    const of = await countedOrder();
+    await confirmStartOver(of, { countedAt: COUNTED_AT, goes: 3 }, NOW);
+    const asked = [{ domain: 'file' as const, id: 'Photos', name: 'Photos' }];
+    const one = { goes: 0, alreadyGone: 0, stays: {} };
+    const soFar = { of: (await startOverOrdered(of))!.confirmed!.at, kinds: { email: { ...one, morePlaces: 4 }, file: { ...one, morePlaces: 0 } }, places: { removed: 0, asked } };
+    // Not before its end: then nobody knows yet.
+    await noteStartOverRemoved(of, soFar);
+    expect(await readStartOver(of)).not.toHaveProperty('morePlaces');
+    await noteStartOverRemoved(of, { ...soFar, endedAt: COUNTED_AT });
+    const told = (await readStartOver(of))!;
+    expect([told.morePlaces, startOverWithoutNames(told).morePlaces]).toEqual([4, 5]);
+    expect(startOverWithoutNames({ ...told, morePlaces: undefined })).toMatchObject({ morePlaces: 1 });
+    // And none is no number.
+    await noteStartOverRemoved(of, { of: soFar.of, kinds: { file: { ...one, morePlaces: 0 } }, endedAt: COUNTED_AT });
+    for (const order of [(await readStartOver(of))!, startOverWithoutNames((await readStartOver(of))!)]) expect(order).not.toHaveProperty('morePlaces');
+  });
+
   /** One that came to its end, and asks about two places. */
   async function askingAboutPlaces() {
     const of = await countedOrder();

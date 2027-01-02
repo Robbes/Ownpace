@@ -31,7 +31,9 @@
 import { DISCOVERY_DOMAINS, type DiscoveryDomain } from './discovery.ts';
 import type { MappingId, TenantId } from './ids.ts';
 import { dataTypesPastCutover, type PassPhases } from './path-phase.ts';
-import { START_OVER_COUNTED_KEY, START_OVER_NAMES_KEY, START_OVER_ORDERED_KEY, START_OVER_REMOVED_KEY, STARTED_OVER_KEY, type CursorStore, type Ledger, type LedgerRecord } from './ports.ts';
+import {
+  START_OVER_COUNTED_KEY, START_OVER_NAMES_KEY, START_OVER_ORDERED_KEY, START_OVER_REMOVED_KEY, STARTED_OVER_KEY, type CursorStore, type Ledger, type LedgerRecord, type PlaceMade,
+} from './ports.ts';
 
 /** Why a copy stays. One word for each thing that a person can do something with, and a sentence for each on the page. */
 export type WhyItStays =
@@ -126,6 +128,11 @@ export interface StartOver {
    * is every one of them. The page lists them and asks. Nothing waits for the answer.
    */
   readonly places?: readonly StartOverPlace[];
+  /**
+   * At its end: how many more of those there are that nobody is asked about, for there are too many to name, or because whoever reads this may not know what they
+   * are called. They stay, also once the question was answered.
+   */
+  readonly morePlaces?: number;
   /** Somebody said of so many of those that they may go, and a pass is removing them: `removing` once more, and without `endedAt`. */
   readonly placesGoing?: number;
   readonly endedAt?: string;
@@ -240,6 +247,11 @@ export interface KindSoFar {
    */
   readonly round?: number;
   readonly passedOver?: true;
+  /**
+   * The removal alone, and there once its folders, calendars, address books or lists were all looked into: how many of them are empty beside those that
+   * `places.asked` has (`StartOver.morePlaces`).
+   */
+  readonly morePlaces?: number;
 }
 
 /** How much of a key says which one it is, in `staying` and in `gone`. */
@@ -293,8 +305,26 @@ export interface StartOverSoFar {
   readonly places?: {
     readonly removed: number;
     readonly asked?: readonly Required<StartOverPlace>[];
+    /** Of those that somebody ticked, how many were tried by now, in the order of their kinds. */
+    readonly tried?: number;
     /** Which answer about those was carried out to its end: the order's `places.at`. While it is another one, a pass has that to do. */
     readonly answeredAt?: string;
+  };
+  /**
+   * The removal alone, at its last step: how far it is with the places of one kind. A large account has more of them than a run has time for, and a run that began with
+   * them anew would never come to their end. Kept with the names.
+   */
+  readonly looking?: {
+    readonly domain: DiscoveryDomain;
+    /** How many of those that we made were to go and stay. They are the first of those that are left (`Ledger.placesMade`). */
+    readonly stayed: number;
+    /** How many of the old account's collections were looked for in the new one. */
+    readonly asked: number;
+    /** What was found of them, with those that stayed. */
+    readonly there: readonly PlaceMade[];
+    /** How many of those were looked into, the deepest first, and which are empty, by their ids. */
+    readonly looked: number;
+    readonly empty: readonly string[];
   };
   readonly endedAt?: string;
   readonly because?: WhyItEnded;
@@ -354,6 +384,7 @@ interface Names {
   readonly stays: Readonly<Partial<Record<DiscoveryDomain, Readonly<Partial<Record<WhyItStays, readonly string[]>>>>>>;
   readonly collections?: StartOverSoFar['collections'];
   readonly witness?: StartOverSoFar['witness'];
+  readonly looking?: StartOverSoFar['looking'];
   readonly asked?: NonNullable<StartOverSoFar['places']>['asked'];
 }
 const namesKept = async (of: StartOverOf): Promise<Readonly<Record<string, Names>>> => (await kept<Record<string, Names>>(of, START_OVER_NAMES_KEY, () => true)) ?? {};
@@ -372,27 +403,29 @@ const withStays = (kinds: StartOverSoFar['kinds'], what: (domain: DiscoveryDomai
  * What is kept of a step under its own key: how many, how far and which, by their keys, and nothing by name. For who writes one in the transaction in
  * which a copy's row goes (`Ledger.forgetCopy`).
  */
-export function startOverInNumbers({ collections: _paths, witness: _item, kinds, places, ...soFar }: StartOverSoFar): StartOverSoFar {
+export function startOverInNumbers({ collections: _paths, witness: _item, looking: _folders, kinds, places, ...soFar }: StartOverSoFar): StartOverSoFar {
   const { asked: _asked, ...numbers } = places ?? { removed: 0 };
   return { ...soFar, kinds: withStays(kinds, () => ({})), ...(places !== undefined ? { places: numbers } : {}) };
 }
-function inNames({ kinds, collections, witness, places }: StartOverSoFar): Names {
+function inNames({ kinds, collections, witness, looking, places }: StartOverSoFar): Names {
   const named = (domain: DiscoveryDomain) => Object.entries(kinds[domain]?.stays ?? {}).flatMap(([why, { names = [] }]) => (names.length > 0 ? [[why, names]] : []));
   return {
     stays: Object.fromEntries(DISCOVERY_DOMAINS.flatMap((domain) => (named(domain).length > 0 ? [[domain, Object.fromEntries(named(domain))]] : []))),
     ...(collections !== undefined ? { collections } : {}),
     ...(witness !== undefined ? { witness } : {}),
+    ...(looking !== undefined ? { looking } : {}),
     ...(places?.asked !== undefined ? { asked: places.asked } : {}),
   };
 }
 /** And the two put together, as one step knows them. */
 async function named(of: StartOverOf, soFar: StartOverSoFar): Promise<StartOverSoFar> {
-  const { stays = {}, collections, witness, asked } = (await namesKept(of))[soFar.of] ?? {};
+  const { stays = {}, collections, witness, looking, asked } = (await namesKept(of))[soFar.of] ?? {};
   return {
     ...soFar,
     kinds: withStays(soFar.kinds, (domain, why) => ({ names: stays[domain]?.[why] ?? [] })),
     ...(collections !== undefined ? { collections } : {}),
     ...(witness !== undefined ? { witness } : {}),
+    ...(looking !== undefined ? { looking } : {}),
     ...(asked !== undefined ? { places: { removed: 0, ...soFar.places, asked } } : {}),
   };
 }
@@ -456,6 +489,7 @@ export async function readStartOver(of: StartOverOf, names: WithNames = {}): Pro
   const endedAt = places !== undefined ? undefined : stoppedLast ? order.stoppedAt : (ended?.endedAt ?? order.stoppedAt);
   const because = places !== undefined ? undefined : ended !== undefined && !stoppedLast ? ended.because : order.stoppedAt !== undefined ? (order.because ?? 'stopped_by_hand') : undefined;
   const [told, went] = [counted && countedWhole ? kindsTold(counted, order) : undefined, removed ? kindsTold(removed, order, counted) : undefined];
+  const more = order.kinds.reduce((sum, domain) => sum + (removed?.kinds[domain]?.morePlaces ?? 0), 0);
   return {
     state: endedAt !== undefined ? 'ended' : order.confirmed !== undefined ? 'removing' : countedWhole ? 'counted' : 'counting',
     orderedAt: order.at,
@@ -464,6 +498,7 @@ export async function readStartOver(of: StartOverOf, names: WithNames = {}): Pro
     ...(order.shared !== undefined && order.shared.things > 0 ? { shared: order.shared } : {}),
     ...(went ? { removed: { goes: allThatGo(went), kinds: went, places: removed?.places?.removed ?? 0 } } : {}),
     ...(endedAt !== undefined && order.places === undefined && (removed?.places?.asked?.length ?? 0) > 0 ? { places: removed!.places!.asked! } : {}),
+    ...(endedAt !== undefined && more > 0 ? { morePlaces: more } : {}),
     ...(places !== undefined ? { placesGoing: places.which.length } : {}),
     ...(endedAt !== undefined ? { endedAt } : {}),
     ...(because !== undefined ? { because } : {}),
@@ -562,13 +597,14 @@ export const beforeEverySwitch = (phases: PassPhases): boolean => phases !== nul
 
 /**
  * Without the name of anything, for an account that is another person's. And without the places that it would ask about: what a writer
- * knows a folder by is its path, and nobody can say of a folder without a name whether it may go. So those stay.
+ * knows a folder by is its path, and nobody can say of a folder without a name whether it may go. So those stay, and it says how many.
  */
-export function startOverWithoutNames({ places: _unnamed, ...order }: StartOver): StartOver {
+export function startOverWithoutNames({ places = [], ...order }: StartOver): StartOver {
   const bare = (kinds: readonly StartOverKind[]): StartOverKind[] =>
     kinds.map((kind) => ({ ...kind, stays: kind.stays.map(({ why, count }) => ({ why, count })) }));
   return {
     ...order,
+    ...(places.length > 0 ? { morePlaces: places.length + (order.morePlaces ?? 0) } : {}),
     ...(order.counted ? { counted: { ...order.counted, kinds: bare(order.counted.kinds) } } : {}),
     ...(order.removed ? { removed: { ...order.removed, kinds: bare(order.removed.kinds) } } : {}),
   };

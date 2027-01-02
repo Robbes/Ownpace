@@ -24,7 +24,7 @@ import {
   noteStartedOver, withoutNames, NAMES_TOLD, PASS_REREAD_EVERY_MS, readStartOver, SIGNS_OF_A_KEY, startOverCounted, startOverInNumbers, startOverOrdered, startOverPlacesToRemove, startOverRemoved, START_OVER_REMOVED_KEY,
   stopStartOver, wentBefore, WHY_IT_STAYS,
   type CollectionOfStartOver, type CursorStore, type DiscoveryDomain, type KindSoFar, type Ledger, type LedgerRecord, type MappingId, type PlaceMade, type RemovalKind,
-  type StartOverOf, type StartOverOrdered, type StartOverPlace, type StartOverSoFar, type TargetPlaces, type TenantId, type WhichItem, type WhyItEnded, type WhyItStays,
+  type StartOverOf, type StartOverOrdered, type StartOverSoFar, type TargetPlaces, type TenantId, type WhichItem, type WhyItEnded, type WhyItStays,
 } from '@openmig/shared';
 import { forgetWhatWent, MASS_DELETION_FRACTION, MASS_DELETION_MIN_ITEMS, removeForAStartOver, whatBecomesOf, type CopyOfAStartOver, type GoesOrStays } from './apply-deletion.ts';
 import type { ReadingStops } from './what-the-old-account-holds.ts';
@@ -112,8 +112,10 @@ export const SILENT_IN_A_ROW_STARTING_OVER = 25;
 export const TRIES_OF_A_START_OVER = 10;
 /** How often a count is written down: nothing is lost with what was counted since but the time. */
 const NOTE_A_COUNT_EVERY_MS = 15_000;
-/** How many places are asked about at most. */
+/** Of each kind so many places are asked about at most. How many more there are is told (`StartOver.morePlaces`). */
 const PLACES_ASKED_AT_MOST = 500;
+/** And how far it is with those: a large account has very many, and all of them are in what is written. It is written down as well where a run has no more time. */
+const NOTE_THE_PLACES_EVERY_MS = 5 * 60_000;
 
 /** What was read of the old account, and until when a removal goes by it. */
 interface AReading {
@@ -432,7 +434,9 @@ class Run {
     const waiting = left.filter((domain) => !this.#kind(domain).done);
     if (waiting.length > 0) throw new Ends('goes_on', waiting.some((domain) => this.#refused.has(domain)) ? 'no_answer' : undefined);
 
-    for (const domain of this.#order.kinds) await this.#opened(domain, ({ target }) => this.#removePlaces(domain, target, counted.collections?.[domain] ?? []));
+    for (const domain of this.#order.kinds) {
+      if (this.#kind(domain).morePlaces === undefined) await this.#opened(domain, ({ target }) => this.#removePlaces(domain, target, counted.collections?.[domain] ?? []));
+    }
     await this.mayGoOn();
     await ledger.draftAgain!(tenantId, mappingId, this.#order.kinds);
     this.#soFar = { ...this.#soFar, endedAt: new Date().toISOString() };
@@ -681,54 +685,86 @@ class Run {
     return after !== undefined && after > naturalKeyHash ? after : naturalKeyHash;
   }
 
-  /** The folders, calendars, address books and lists: those that we made go while they are empty, and of the others that are, somebody is asked. */
+  /**
+   * The folders, calendars, address books and lists: those that we made go while they are empty, and of the others that are, somebody is asked. Each costs a question or
+   * two, and a large account has more of them than a run has time for. So the next run goes on where this one was (`StartOverSoFar.looking`).
+   */
   async #removePlaces(domain: DiscoveryDomain, target: unknown, collections: readonly CollectionOfStartOver[]): Promise<void> {
     if (!hasPlaces(target)) return;
     const { ledger, tenantId, mappingId } = this.#deps;
-    const ours = await ledger.placesMade!(tenantId, mappingId, domain);
-    for (const place of ours) {
+    const ours = () => ledger.placesMade!(tenantId, mappingId, domain);
+    const begun = this.#soFar.looking?.domain === domain ? this.#soFar.looking : undefined;
+    let { stayed, asked, looked } = begun ?? { stayed: 0, asked: 0, looked: 0 };
+    const there = new Map(begun?.there.map((one) => [one.targetId, one]));
+    const empty = new Set(begun?.empty);
+    let notedAt = Date.now();
+    const noteHowFar = async (): Promise<void> => {
+      this.#soFar = { ...this.#soFar, looking: { domain, stayed, asked, there: [...there.values()], looked, empty: [...empty] } };
+      this.#hasNewNames = true;
+      await this.#note();
+      notedAt = Date.now();
+    };
+    const mayGoOn = async (): Promise<void> => {
+      if (Date.now() >= this.#until || Date.now() - notedAt >= NOTE_THE_PLACES_EVERY_MS) await noteHowFar();
       await this.mayGoOn();
-      await this.#removePlace(domain, target, place);
+    };
+
+    for (const place of (await ours()).slice(stayed)) {
+      await mayGoOn();
+      if (!(await this.#removePlace(domain, target, place))) stayed += 1;
     }
     // With those of ours that stayed: one that holds nothing but such a place is empty once that one went.
-    const left = new Map((await ledger.placesMade!(tenantId, mappingId, domain)).map((one) => [one.targetId, one]));
-    for (const { place, homes } of collections) {
-      const there = await target.placesOf(place, homes).catch((err: unknown) => {
+    if (asked === 0) for (const one of await ours()) there.set(one.targetId, one);
+    for (const { place, homes } of collections.slice(asked)) {
+      await mayGoOn();
+      const found = await target.placesOf(place, homes).catch((err: unknown) => {
         log.warn(`[start-over] ${domain}: a place could not be looked for, so nobody is asked about it: ${withoutWhatIsTheirs(err, [place.path, place.name, ...(homes ?? [])])}`);
         return [];
       });
-      for (const one of there) left.set(one.targetId, one);
+      for (const one of found) there.set(one.targetId, one);
+      asked += 1;
     }
-    const asked: Array<Required<StartOverPlace>> = [];
-    for (const { targetId, name } of [...left.values()].sort((a, b) => b.depth - a.depth)) {
-      if (asked.length >= PLACES_ASKED_AT_MOST) break;
-      await this.mayGoOn();
-      const look = await target.removePlace(targetId, { onlyLook: true }).catch(() => undefined);
-      if (look === undefined) continue;
-      const isEmptyOnceThoseWent = 'stays' in look && look.stays === 'not_empty' && look.onlyPlaces !== undefined && look.onlyPlaces.every((id) => asked.some((one) => one.id === id));
-      if ('removed' in look || isEmptyOnceThoseWent) asked.push({ domain, id: targetId, name });
+    const deepestFirst = [...there.values()].sort((a, b) => b.depth - a.depth);
+    for (const { targetId, name } of deepestFirst.slice(looked)) {
+      await mayGoOn();
+      const look = await target.removePlace(targetId, { onlyLook: true }).catch((err: unknown) => {
+        log.warn(`[start-over] ${domain}: nobody could look into ${inTheLog(name)}, so nobody is asked about it: ${withoutWhatIsTheirs(err, [targetId, name])}`);
+        return undefined;
+      });
+      looked += 1;
+      const isEmptyOnceThoseWent = look !== undefined && 'stays' in look && look.stays === 'not_empty' && look.onlyPlaces?.every((id) => empty.has(id)) === true;
+      if (isEmptyOnceThoseWent || (look !== undefined && 'removed' in look)) empty.add(targetId);
     }
-    if (asked.length === 0) return;
-    const before = this.#soFar.places;
-    this.#soFar = { ...this.#soFar, places: { removed: before?.removed ?? 0, asked: [...(before?.asked ?? []).filter((one) => !asked.some(({ id }) => one.domain === domain && one.id === id)), ...asked] } };
+
+    // The deepest of them first here as well: so each that is asked about has all in it asked about before it, and can go once those went.
+    const its = deepestFirst.filter(({ targetId }) => empty.has(targetId)).map(({ targetId, name }) => ({ domain, id: targetId, name }));
+    const { removed = 0, asked: ofOthers = [] } = this.#soFar.places ?? {};
+    this.#soFar = { ...this.#soFar, places: { removed, asked: [...ofOthers.filter((one) => one.domain !== domain), ...its.slice(0, PLACES_ASKED_AT_MOST)] } };
+    await noteHowFar();
+    // Only then is this kind through. A run that is killed in between says the same once more.
+    const { looking: _through, ...rest } = this.#with(domain, { ...this.#kind(domain), morePlaces: Math.max(0, its.length - PLACES_ASKED_AT_MOST) });
+    this.#soFar = rest;
     this.#hasNewNames = true;
     await this.#note();
   }
 
-  /** AND AFTER ITS END: of the places that were asked about, those that somebody ticked. Each goes only while it is empty, as the others did. */
+  /** AND AFTER ITS END: of the places that were asked about, those that somebody ticked. Each goes only while it is empty, as the others did. And each is tried once. */
   async removeWhatTheyTicked(): Promise<void> {
     this.#soFar = (await startOverRemoved(this.#of, this.#order))!;
     const asked = this.#soFar.places?.asked ?? [];
     const which = this.#order.places!.which.flatMap((n) => asked[n] ?? []);
+    const before = this.#soFar.places?.tried ?? 0;
+    const left = this.#order.kinds.flatMap((domain) => which.filter((one) => one.domain === domain)).slice(before);
     for (const domain of this.#order.kinds) {
-      const its = which.filter((one) => one.domain === domain);
+      const its = left.filter((one) => one.domain === domain);
       if (its.length === 0) continue;
       await this.#opened(domain, async ({ target }) => {
-        if (!hasPlaces(target)) return;
         for (const { id, name } of its) {
           await this.mayGoOn();
-          if (await this.#removePlace(domain, target, { targetId: id, name })) this.went += 1;
+          if (hasPlaces(target) && (await this.#removePlace(domain, target, { targetId: id, name }))) this.went += 1;
           else this.stayed += 1;
+          this.#soFar = { ...this.#soFar, places: { removed: 0, ...this.#soFar.places, tried: before + this.went + this.stayed } };
+          await this.#note();
         }
       });
     }
