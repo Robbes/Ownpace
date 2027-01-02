@@ -48,13 +48,15 @@ export type WhyItStays =
   | 'another_migrations_too'
   /** No version was written down for it, or none that proves anything, so nobody knows whether it was changed. */
   | 'no_version'
+  /** Its mail server cannot take out one letter alone: what else is marked as deleted there would go with it. */
+  | 'others_go_too'
   /** It is not where we put it, and its provider does not say where it went: mail that was moved at an IMAP server. */
   | 'moved_there'
   /** The new account gave no answer that says what became of it. */
   | 'no_answer';
 
 export const WHY_IT_STAYS: readonly WhyItStays[] = [
-  'theirs', 'changed_there', 'only_copy', 'not_read', 'cannot_tell', 'guests', 'another_migrations_too', 'no_version', 'moved_there', 'no_answer',
+  'theirs', 'changed_there', 'only_copy', 'not_read', 'cannot_tell', 'guests', 'another_migrations_too', 'no_version', 'others_go_too', 'moved_there', 'no_answer',
 ];
 
 /** Why an order ended before its end. */

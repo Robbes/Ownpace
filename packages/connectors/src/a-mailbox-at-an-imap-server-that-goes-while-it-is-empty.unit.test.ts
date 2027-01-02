@@ -115,11 +115,13 @@ describe('a look at a letter', () => {
     await expect(target().removeItem('1', { ...OURS, writtenIn: 'Renamed' })).rejects.toThrow();
   });
 
-  it('meets the refusal that the removal meets, where there is no bin and no UIDPLUS', async () => {
-    boxes.delete('Trash');
+  it('meets the refusal that the removal meets, at a server that cannot take out one alone', async () => {
     uidPlus = false;
-    await expect(target().removeItem('1', { ...OURS, onlyLook: true })).rejects.toThrow('UIDPLUS');
-    await expect(target().removeItem('1', OURS)).rejects.toThrow('UIDPLUS');
+    for (const withBin of [true, false]) {
+      if (!withBin) boxes.delete('Trash');
+      for (const onlyLook of [true, false]) expect(await target().removeItem('1', { ...OURS, onlyLook })).toEqual({ othersWouldGo: true });
+    }
+    expect(changes).toEqual([]);
   });
 });
 

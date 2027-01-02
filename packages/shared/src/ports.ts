@@ -1395,6 +1395,11 @@ export interface RemovalResult {
    */
   readonly unversioned?: boolean;
   /**
+   * The server cannot take out this one alone, so nothing was removed: whatever somebody marked as deleted beside it would go with it. An IMAP server
+   * with neither MOVE nor UIDPLUS (RFC 6851, RFC 4315; workplan 0190, 2027-01-02).
+   */
+  readonly othersWouldGo?: true;
+  /**
    * With `onlyLook`: the copy is not there any more, or lies in the bin already. Then there is nothing to remove, and nothing of it
    * left (workplan 0190).
    */

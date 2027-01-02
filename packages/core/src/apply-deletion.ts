@@ -114,6 +114,7 @@ import {
   type LedgerRecord,
   type MappingId,
   type RemovalKind,
+  type RemovalResult,
   type StandsAs,
   type TargetRemover,
   type TenantId,
@@ -181,6 +182,17 @@ function keptForGuests(): ApplyDeletionOutcome {
       'This event still lists its guests in the new account, and that provider can email each guest a ' +
       'cancellation when such an event is deleted. So it was left as it is, and nobody was ' +
       'emailed. If it should go even so, delete it in the new account yourself, then choose `keep`.',
+  };
+}
+
+/** The target cannot take out one item without others that somebody marked as deleted (workplan 0190): the writer removed nothing. */
+function othersWouldGo(): ApplyDeletionOutcome {
+  return {
+    ok: false,
+    code: 'target_cannot_remove',
+    reason:
+      'The mail server of the new account cannot remove one email by itself: every other one that is marked as deleted in ' +
+      'that folder would go with it. So nothing was removed. Delete it in the new account yourself, then choose `keep`.',
   };
 }
 
@@ -618,6 +630,7 @@ export async function applyDeletion(
   // Read before `!removal.kind`, or a copy left alone for want of a version
   // would read as a target that cannot remove (workplan 0149 T3).
   if (removal.unversioned) return versionUnknown();
+  if (removal.othersWouldGo) return othersWouldGo();
   if (!removal.kind) {
     return {
       ok: false,
@@ -958,6 +971,7 @@ export async function applyRelocation(
   // Read before `!removal.kind`, or a copy left alone for want of a version
   // would read as a target that cannot remove (workplan 0149 T3).
   if (removal.unversioned) return versionUnknown();
+  if (removal.othersWouldGo) return othersWouldGo();
   if (!removal.kind) {
     return {
       ok: false,
@@ -1577,7 +1591,7 @@ export async function whatBecomesOf(deps: CopyOfAStartOver, row: LedgerRecord, {
   // First of all: whatever the old account says by now, one that is gone is not one that stays.
   if (wasSending) {
     const now = await look();
-    if (now.gone || (!now.kind && !now.conflicted && !now.keptForGuests && !now.unversioned)) return { gone: true };
+    if (now.gone || (!now.kind && whyItStaysThere(now) === undefined)) return { gone: true };
   }
   const told = toldToStay?.(row);
   if (told !== undefined) return { stays: told };
@@ -1601,12 +1615,19 @@ export async function whatBecomesOf(deps: CopyOfAStartOver, row: LedgerRecord, {
   if (await copyIsAnotherMigrationsToo(ledger, row, { whoeverHasIt: true })) return { stays: 'another_migrations_too' };
 
   const looked = await look();
-  // Read before "gone" and before no answer at all: these are about a copy that is there.
-  if (looked.conflicted) return { stays: 'changed_there' };
-  if (looked.keptForGuests) return { stays: 'guests' };
-  if (looked.unversioned) return { stays: 'no_version' };
+  // Read before "gone" and before no answer at all.
+  const why = whyItStaysThere(looked);
+  if (why !== undefined) return { stays: why };
   if (looked.gone) return { gone: true };
   return looked.kind ? { goes: looked.kind, with: sharing } : { stays: 'moved_there' };
+}
+
+/** Why a copy stays that is there, as its writer says it. Undefined where it says none of this: then the copy goes, or is not where we put it. */
+function whyItStaysThere(answer: RemovalResult): WhyItStays | undefined {
+  if (answer.conflicted) return 'changed_there';
+  if (answer.keptForGuests) return 'guests';
+  if (answer.unversioned) return 'no_version';
+  return answer.othersWouldGo ? 'others_go_too' : undefined;
 }
 
 /** What the writer is told of a copy, the same for the look and for the removal. */
@@ -1639,9 +1660,8 @@ export async function removeForAStartOver(deps: CopyOfAStartOver, row: LedgerRec
   try {
     const how = await howToRemove(deps, row);
     const removal = await askingAbout(namesOf(row), () => target.removeItem(row.targetId, { ...how, goneCounts: true, comesAgain: true }));
-    if (removal.conflicted) return { stays: 'changed_there' };
-    if (removal.keptForGuests) return { stays: 'guests' };
-    if (removal.unversioned) return { stays: 'no_version' };
+    const why = whyItStaysThere(removal);
+    if (why !== undefined) return { stays: why };
     return removal.kind ? { removed: removal.kind } : { stays: 'moved_there' };
   } catch (err) {
     return { unknown: err };

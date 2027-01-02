@@ -550,6 +550,19 @@ describe('the write order: target first, ledger second', () => {
     expect(row?.status).toBe('copied');
   });
 
+  it('says so where the mail server cannot take out one email without others, and records nothing (workplan 0190)', async () => {
+    const ledger = new MemoryLedger();
+    await ledger.recordIfAbsent(baseRow({ itemType: 'email', deletionReportedAt: new Date().toISOString() }));
+
+    const outcome = await applyDeletion(
+      { tenantId: TENANT, mappingId: MAPPING, domain: 'email', ledger, target: fakeRemover({ othersWouldGo: true }), stillTheAuthority: BEFORE_CUTOVER },
+      'nk-1',
+    );
+
+    expect(outcome).toEqual({ ok: false, code: 'target_cannot_remove', reason: expect.stringContaining('marked as deleted in that folder would go with it') });
+    expect((await ledger.find(TENANT, MAPPING, 'email', 'nk-1'))?.status).toBe('copied');
+  });
+
   it('does NOT report success when the copy is gone but the ledger refused to record it', async () => {
     // The worst state this function can end in, and the only one it cannot
     // undo: the target copy is deleted, and the row still says the item is

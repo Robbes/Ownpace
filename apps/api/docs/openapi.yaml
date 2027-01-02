@@ -15165,7 +15165,7 @@ components:
               properties:
                 why:
                   type: string
-                  enum: [theirs, changed_there, only_copy, not_read, cannot_tell, guests, another_migrations_too, no_version, moved_there, no_answer]
+                  enum: [theirs, changed_there, only_copy, not_read, cannot_tell, guests, another_migrations_too, no_version, others_go_too, moved_there, no_answer]
                   description: |
                     `theirs`: it was there before us, or its owner changed it
                     and a pass saw that. `changed_there`: changed there since
@@ -15177,6 +15177,8 @@ components:
                     `another_migrations_too`: another migration of theirs
                     brought it there as well.
                     `no_version`: nobody knows whether it was changed.
+                    `others_go_too`: the mail server cannot take out one email
+                    without others that are marked as deleted there.
                     `moved_there`: it is not where we put it. `no_answer`: the
                     new account did not say what became of it.
                 count: { type: integer, minimum: 1 }

@@ -33,6 +33,8 @@ export function startingOver({ numbered = true }: { readonly numbered?: boolean 
     /** What the new account does before it answers about a path, and what it throws. */
     before: undefined as ((what: 'look' | 'remove', path: string) => void | Promise<void>) | undefined,
     guests: new Set<string>(),
+    /** What its writer says of a copy that is there and that it leaves, whatever this one would say: `removal` of the real ones has more answers. */
+    leaves: new Map<string, RemovalResult>(),
   };
   let n = 0;
   const source = {
@@ -61,6 +63,7 @@ export function startingOver({ numbered = true }: { readonly numbered?: boolean 
     if (!file) return options.onlyLook ? { gone: true } : { kind: 'binned' };
     if (file.version !== options.expectedTargetVersion) return { conflicted: true };
     if (state.guests.has(path)) return { keptForGuests: true };
+    if (state.leaves.has(path)) return state.leaves.get(path)!;
     if (!options.onlyLook) {
       changes.push(path);
       there.delete(path);

@@ -202,6 +202,22 @@ describe('what stays', () => {
     expect(all.there.get('Photos/9.txt')?.text).toBe('worked on a moment ago');
   });
 
+  it.each([
+    [{ conflicted: true }, 'changed_there'],
+    [{ keptForGuests: true }, 'guests'],
+    [{ unversioned: true }, 'no_version'],
+    [{ othersWouldGo: true }, 'others_go_too'],
+    [{}, 'moved_there'],
+  ] as const)('a copy that its writer leaves, for the reason that it says: %j', async (answer, why) => {
+    for (const since of ['the count', 'the removal']) {
+      const all = await copied();
+      if (since === 'the count') all.state.leaves.set('Photos/9.txt', answer);
+      const told = await all.startsOver(() => void all.state.leaves.set('Photos/9.txt', answer));
+      expect([since, told.counted?.goes, staysOf(told, 'removed')]).toEqual([since, since === 'the count' ? 29 : 30, { [why]: 1 }]);
+      expect([...all.there.keys()]).toEqual(['Photos/9.txt']);
+    }
+  });
+
   it('a copy that is gone already is no removal, and nothing that stays', async () => {
     const all = await copied();
     all.there.delete('Photos/9.txt');
@@ -426,6 +442,26 @@ describe('a run that is cut off', () => {
     all.old.delete(`id:${all.changes[0]!}`);
     await all.carryOut();
     expect(await all.told()).toMatchObject({ removed: { goes: 30, kinds: [{ alreadyGone: 0, stays: [] }] } });
+  });
+
+  it.each([[{ othersWouldGo: true }, 'others_go_too'], [{ keptForGuests: true }, 'guests']] as const)('right before it: a copy that its writer leaves by then is not the one that went: %j', async (answer, why) => {
+    const all = await copied();
+    await all.press();
+    await all.carryOut();
+    await all.confirm();
+    let on = '';
+    all.state.before = (what, path) => {
+      if (what !== 'remove') return undefined;
+      on = path;
+      return new Promise(() => undefined);
+    };
+    void all.carryOut();
+    await vi.waitFor(() => expect(on).not.toBe(''));
+    all.state.before = undefined;
+    all.state.leaves.set(on, answer);
+    await all.carryOut();
+    expect(staysOf(await all.told(), 'removed')).toEqual({ [why]: 1 });
+    expect([...all.there.keys()]).toEqual([on]);
   });
 
   it('a removal that cannot be written down ends the run', async () => {

@@ -31,6 +31,13 @@
  * server without UIDPLUS gets a refusal rather than a broader deletion than was
  * asked for.
  *
+ * `messageMove` DOES THE SAME (2027-01-02, workplan 0190): on a server without
+ * MOVE it copies, and then calls `messageDelete`. So at a server with a bin and
+ * with neither of the two a move to it took others along. Both are asked about
+ * in one place, before either call (`removeItem`). No other call in this file
+ * expunges: `mailboxDelete` can send a CLOSE, which does, and only for the
+ * mailbox that it removes, where no message was a moment before.
+ *
  * **2. `messageDelete` and `messageMove` report failure by RETURN VALUE.**
  * imapflow's expunge command catches its own error, logs a warning and returns
  * `false`. A caller that ignores the result records a removal the server
@@ -1167,6 +1174,9 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    * And a UID that is no longer in its mailbox was removed or moved, and
    * nothing here says which. So it counts as removed only when the caller says
    * so (`goneCounts`, 2026-12-24): when an earlier try sent this very removal.
+   *
+   * ONE MESSAGE, AND NEVER ANOTHER WITH IT. A server that has neither MOVE nor UIDPLUS cannot take out one alone, and then the answer is that
+   * (`othersWouldGo`), to a look as well as to a removal.
    */
   async removeItem(
     targetId: string,
@@ -1258,7 +1268,28 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       return {};
     }
 
-    if (bin && bin !== mailbox) {
+    // **THE CAPABILITY CHECK IS HERE, NOT DELEGATED**, and this is the single
+    // most important line in the file. imapflow's `messageDelete` computes
+    // `byUid = options.uid && hasCapability(connection, 'UIDPLUS')` and falls
+    // back to a BARE EXPUNGE when the capability is missing — which removes
+    // every message in the mailbox that anyone has flagged `\Deleted`,
+    // including ones another client flagged and has not committed. That is data
+    // nobody in this product ever looked at, and hard rule 2 forbids touching
+    // it. Passing `{uid: true}` and trusting it would be a silent widening of
+    // the one destructive operation this product has. And its `messageMove`
+    // ends in that same call where the server has no MOVE (2027-01-02).
+    const toTheBin = bin !== undefined && bin !== mailbox;
+    if (!knows(client, 'UIDPLUS') && !(toTheBin && knows(client, 'MOVE'))) {
+      if (!onlyLook) {
+        log.warn(
+          `[imapflow-dav-target] UID ${uid} in folder ${inTheLog(mailbox)} stays: this server has no ${toTheBin ? 'MOVE and no ' : ''}UIDPLUS, ` +
+            'so to take it out would take out every message there that anyone has flagged \\Deleted. Nothing was changed.',
+        );
+      }
+      return { othersWouldGo: true };
+    }
+
+    if (toTheBin) {
       if (onlyLook) return { kind: 'binned' };
       const lock = await client.getMailboxLock(mailbox);
       try {
@@ -1274,27 +1305,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       return { kind: 'binned' };
     }
 
-    // No bin, or the copy is already in it — expunge.
-    //
-    // **THE CAPABILITY CHECK IS HERE, NOT DELEGATED**, and this is the single
-    // most important line in the file. imapflow's `messageDelete` computes
-    // `byUid = options.uid && hasCapability(connection, 'UIDPLUS')` and falls
-    // back to a BARE EXPUNGE when the capability is missing — which removes
-    // every message in the mailbox that anyone has flagged `\Deleted`,
-    // including ones another client flagged and has not committed. That is data
-    // nobody in this product ever looked at, and hard rule 2 forbids touching
-    // it. Passing `{uid: true}` and trusting it would be a silent widening of
-    // the one destructive operation this product has.
-    if (!client.capabilities.has('UIDPLUS')) {
-      throw new Error(
-        `Refusing to remove UID ${uid} from ${mailbox}: the server has no ${bin ? '' : '`\\Trash` '}` +
-          `mailbox to move it to and does not support UIDPLUS, so the only way to delete it ` +
-          `would be a bare EXPUNGE — which also removes every other message in the mailbox ` +
-          `that anyone has flagged \\Deleted. Nothing was changed. Remove the item in the ` +
-          `target system yourself, then choose \`keep\`.`,
-      );
-    }
-
+    // No bin, or the copy is already in it — expunge, by its number alone (above).
     if (onlyLook) return { kind: 'deleted' };
     const lock = await client.getMailboxLock(mailbox);
     try {
@@ -1548,6 +1559,13 @@ function inTheServersWords(err: unknown): unknown {
   if (parts.providerWords === undefined) return err;
   return new RemoteRefusal(`The IMAP server refused: ${parts.providerWords}`, parts, { cause: err });
 }
+
+/**
+ * Whether this server can do it, by the rule that imapflow itself goes by (its `hasCapability`): it says so, or it speaks IMAP4rev2, which has both of
+ * these in it (RFC 9051, Appendix E). By another rule than the library's, this would say of a server what the library then does not do.
+ */
+const knows = ({ capabilities, enabled }: ImapFlow, what: 'MOVE' | 'UIDPLUS'): boolean =>
+  capabilities.has(what) || enabled?.has('IMAP4REV2') || (capabilities.has('IMAP4rev2') && !capabilities.has('IMAP4rev1'));
 
 /** What this server puts between a mailbox and the one it is in. */
 const separatorOf = (listed: ReadonlyArray<ListedMailbox>, client: ImapFlow): string =>
