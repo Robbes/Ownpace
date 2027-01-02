@@ -193,7 +193,7 @@ Stated here rather than discovered:
 
 - **No incremental delta.** Every pass lists every folder. The second pass still copies nothing that is already there — it costs a listing, not a re-copy.
 - **Deletions are never taken from Drive's removed signal.** Google sets it for losing access and for sharing changes, which are not deletions. What a pass DOES read is the owner's **bin**: a file found trashed is a deletion the owner performed, reported at once with positive evidence, and the Deletions queue may offer removing the copy in the new account on it. An emptied bin falls back to absence-counting.
-- **A moved or renamed file leaves the old copy in the new account.** It is detected and reported; making the new account follow it is an action you approve per file, from the Moves queue. Every file is recognised by its Drive id, so renaming one is reported as a move, never as a deletion, also when it changed meanwhile.
+- **A moved or renamed file leaves the old copy in the new account.** It is detected and reported; making the new account follow it is an action you approve per file, from the Moves queue. Leaving all the old copies where they are takes one press there. Every file is recognised by its Drive id, so renaming one is reported as a move, never as a deletion, also when it changed meanwhile.
 
 ### Google Photos, and the device backups {#photos}
 

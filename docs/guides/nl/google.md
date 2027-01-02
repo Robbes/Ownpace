@@ -195,7 +195,7 @@ Hier gezegd, zodat u het niet zelf hoeft te ontdekken:
 
 - **Geen lijst van alleen de wijzigingen.** Elke ronde loopt elke map langs. De tweede ronde kopieert niets wat er al staat: het kost een lijst, geen nieuwe kopie.
 - **Verwijderingen worden nooit uit het verwijdersignaal van Drive gehaald.** Google zet dat ook bij verloren toegang en bij gewijzigd delen, en dat zijn geen verwijderingen. Wat een ronde WEL leest, is de **prullenbak** van de eigenaar: een bestand in de prullenbak is een verwijdering door de eigenaar, meteen gemeld met echt bewijs, en de wachtrij **Verwijderingen** kan dan aanbieden om de kopie in het nieuwe account weg te halen. Is de prullenbak geleegd, dan valt het terug op tellen wat ontbreekt.
-- **Een verplaatst of hernoemd bestand laat de oude kopie in het nieuwe account staan.** Het wordt herkend en gemeld; het nieuwe account laten volgen is iets wat u per bestand goedkeurt, in de wachtrij **Verplaatsingen**. Elk bestand wordt herkend aan de Drive-ID, dus hernoemen wordt als verplaatsing gemeld en nooit als verwijdering, ook als het intussen is gewijzigd.
+- **Een verplaatst of hernoemd bestand laat de oude kopie in het nieuwe account staan.** Het wordt herkend en gemeld; het nieuwe account laten volgen is iets wat u per bestand goedkeurt, in de wachtrij **Verplaatsingen**. Alle oude kopieën laten staan kan daar in één keer. Elk bestand wordt herkend aan de Drive-ID, dus hernoemen wordt als verplaatsing gemeld en nooit als verwijdering, ook als het intussen is gewijzigd.
 
 ### Google Foto's, en de back-ups van apparaten {#photos}
 

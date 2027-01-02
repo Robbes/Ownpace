@@ -59,6 +59,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   Without it Dropbox refuses the whole sign-in of whoever does (`docs/managed-bring-up.md`).
 - **API** (0055 T6, 0052 T7): `POST /api/migrations/dropbox/authorize` takes `readSharing`, and a sharing rescan answers with `notRead`
   and `kindsRead` as well. `blindSpots` and `blindSpotsNl` stay as they were.
+- **A whole list of moved or deleted items can be left as it is with one press** (0164 T6). Give one folder in your old account
+  another name, and every file in it is on *Moved in the old account*. There you had to answer them one at a time. Now *Leave them
+  all where they are* stands above the list. It removes nothing: of each file the old copy and the new one both stay. *Keep all
+  copies* on *Deleted in the old account* was there already, but on a list of thousands most of it was refused, because we
+  asked too much at once. Now it gets to the end. And where something stops it, you read that once, with the reason, and what
+  is left keeps its buttons.
 
 ## [0.2.0-alpha.60] - 2027-01-01
 

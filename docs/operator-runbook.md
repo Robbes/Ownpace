@@ -3117,6 +3117,17 @@ Three answers, the same set for both kinds of positive evidence:
   new system to keep its copy. This is the usual answer, and it is what the
   architecture expects: the target becoming a fuller archive than the shrinking
   source is a feature, not a fault.
+
+  **Many at once** (workplan 0164 T6): `POST /mappings/{id}/deletions` with
+  `{"action":"keep","naturalKeyHashes":["…"]}`, 1 to 500 keys as the queue lists
+  them. That is what *Keep all copies* on the page sends, 500 at a time and one
+  after the other. Each item is closed by the rule of its own *keep*: what was
+  decided already, or came back, is passed over, and `matched` says how many
+  were closed. `keep` is the only action it takes, so nothing is removed by it.
+  A piece that is refused or gets no answer ends the press. The page says so
+  once and gives the rows that are left their buttons back. Pressing again is
+  safe. Where the API's limit of 1,200 requests a minute from one address is the
+  reason (`rate_limited`), wait a minute first.
 - **apply** (`POST /mappings/{id}/deletions/{hash}/apply`) — remove the
   target's copy too, following the source. See below: this is the one
   destructive action anywhere in this product, and it is off by default.
@@ -3453,7 +3464,11 @@ Two answers for every move, and a third that exists only for one kind:
 
 - **keep** (`POST /mappings/{id}/moves/{hash}/keep`) — the target's layout is
   fine; stop reporting this one. If you want the target to match, move the item
-  yourself in the target system first, then keep.
+  yourself in the target system first, then keep. Many at once, as on
+  *Deleted in the old account* (workplan 0164 T6): `POST /mappings/{id}/moves`
+  with up to 500 keys, which is *Leave them all where they are* on the page. One
+  folder that got another name is an entry here for each file in it, and for a
+  file *keep* leaves both copies, the old one and the new one.
 - **nothing** — a move that is undone on the source drops off the list by itself,
   on the next pass that can tell. An event or a contact put back under the address
   it had before is listed there as one that never left, so its entry stays until its
@@ -3483,8 +3498,8 @@ Two answers for every move, and a third that exists only for one kind:
   is refused while it is true. A relocation whose old copy was already removed
   through Deletions is not open: it reads *Old copy removed* under *Already
   decided*, and is not counted (workplan 0164). If the reorganisation is real (you moved a big
-  folder), close the entries with `keep` and tidy the old copies in the target
-  system yourself.
+  folder), press *Leave them all where they are*, which closes the entries with
+  `keep`, and remove the old copies in the target system yourself.
 
 Three things worth knowing. For **files** the item is keyed by its path, so the
 pass that first sees the move has already copied the file to its new path — the
