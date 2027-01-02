@@ -183,7 +183,7 @@ describe('after Yes, stop', () => {
     expect(withdrawAccountMock).toHaveBeenCalledWith('p.abc.def', 'acct-1');
     expect(await screen.findByRole('heading', { name: 'Copying has stopped' })).toBeInTheDocument();
     expect(screen.getByText('Google confirmed it. Ownpace can no longer reach this account.')).toBeInTheDocument();
-    expect(screen.getByText('Nothing was deleted at Google. What was copied is still at Soverin and Nextcloud.')).toBeInTheDocument();
+    expect(screen.getByText('Nothing was deleted at Google. What is at Soverin and Nextcloud already stays there.')).toBeInTheDocument();
     expect(screen.getByText('You do not have to do anything.')).toBeInTheDocument();
     expect(screen.getByText('Stopping is allowed.')).toBeInTheDocument();
     expect(screen.getByText('Want to continue later? Ask Example family.')).toBeInTheDocument();

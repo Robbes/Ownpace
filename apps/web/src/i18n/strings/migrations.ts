@@ -287,8 +287,9 @@ export const en = {
   'view.stopped.confirmed': '{provider} confirmed it. Ownpace can no longer reach this account.',
   'view.stopped.notConfirmed':
     'The permission is deleted here, so Ownpace cannot use it. {provider} did not confirm. To be sure, remove Ownpace yourself from the list of apps at {provider}:',
-  'view.stopped.nothingDeleted': 'Nothing was deleted at {provider}. What was copied is still at {destination}.',
-  'view.stopped.nothingDeleted.anywhere': 'Nothing was deleted at {provider}. What was copied is still where it was copied to.',
+  // Not that all that was copied is still there: the migration can have started over before (workplan 0190 T10).
+  'view.stopped.nothingDeleted': 'Nothing was deleted at {provider}. What is at {destination} already stays there.',
+  'view.stopped.nothingDeleted.anywhere': 'Nothing was deleted at {provider}. What was copied already stays where it is now.',
   'view.stopped.nothingToDo': 'You do not have to do anything.',
   'view.stopped.allowed': 'Stopping is allowed.',
   'view.stopped.later': 'Want to continue later? Ask {who}.',
@@ -860,8 +861,8 @@ export const nl: Record<keyof typeof en, string> = {
   'view.stopped.confirmed': '{provider} heeft het bevestigd. Ownpace kan niet meer bij dit account.',
   'view.stopped.notConfirmed':
     'De toestemming is hier verwijderd, dus Ownpace kan die niet gebruiken. {provider} heeft het niet bevestigd. Verwijder Ownpace voor de zekerheid zelf uit de lijst van apps bij {provider}:',
-  'view.stopped.nothingDeleted': 'Bij {provider} is niets verwijderd. Wat gekopieerd is, staat nog bij {destination}.',
-  'view.stopped.nothingDeleted.anywhere': 'Bij {provider} is niets verwijderd. Wat gekopieerd is, staat nog waar het naartoe is gekopieerd.',
+  'view.stopped.nothingDeleted': 'Bij {provider} is niets verwijderd. Wat al bij {destination} staat, blijft daar staan.',
+  'view.stopped.nothingDeleted.anywhere': 'Bij {provider} is niets verwijderd. Wat al gekopieerd is, blijft staan waar het nu staat.',
   'view.stopped.nothingToDo': 'U hoeft niets te doen.',
   'view.stopped.allowed': 'Stoppen mag.',
   'view.stopped.later': 'Later toch verder? Vraag het {who}.',

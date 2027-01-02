@@ -19,6 +19,8 @@ import {
   DELETION_CONFIRMATIONS,
   MAPPING_LIFECYCLES,
   MAX_ITEM_ATTEMPTS,
+  DELETE_BY_HAND_WARNING,
+  DELETE_BY_HAND_WARNING_NL,
   DELETION_GUIDANCE,
   MOVE_GUIDANCE,
   DELETIONS_MEANING,
@@ -117,7 +119,14 @@ describe('the shared prose', () => {
   });
 
   it('warns that apply is destructive wherever it is shown', () => {
-    expect(DELETION_GUIDANCE.apply).toContain('THE ONLY DESTRUCTIVE ACTION');
+    expect(DELETION_GUIDANCE.apply).toContain('A DESTRUCTIVE ACTION');
+  });
+
+  it('calls no removal the only one: starting over takes copies out as well (workplan 0190)', () => {
+    expect(DELETION_GUIDANCE.apply).toMatch(/Moves.*start-over.*one of the three/);
+    expect(DELETION_GUIDANCE.byHand).not.toMatch(/without the explicit apply/);
+    expect(DELETE_BY_HAND_WARNING).toContain('The only other way in which Ownpace deletes anything is Start over');
+    expect(DELETE_BY_HAND_WARNING_NL).toContain('De enige andere manier waarop Ownpace iets verwijdert, is Begin opnieuw');
   });
 
   it('never sends a managed customer to do by hand what the Apply beside it does', () => {

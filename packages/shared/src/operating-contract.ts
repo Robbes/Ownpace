@@ -1213,8 +1213,9 @@ export interface ApplyDeletionsFlag {
 export const DELETE_BY_HAND_WARNING =
   'Here you can delete copies in the new account, one by one or as a list: the ' +
   'copy of something deleted in the old account, or the old copy of a file ' +
-  'moved there. It is the only way Ownpace ever deletes anything, and every ' +
-  'delete asks you to confirm it first. Every removal ' +
+  'moved there. Every delete asks you to confirm it first. The only other way ' +
+  'in which Ownpace deletes anything is Start over, on the page of a ' +
+  'migration. Every removal here ' +
   'still has to pass every gate: Ownpace must know for certain that the item ' +
   'was deleted or moved in the old account (only missing is never enough), ' +
   'Ownpace must have written the copy itself, and nothing is removed while an ' +
@@ -1234,9 +1235,10 @@ export const DELETE_BY_HAND_WARNING =
 export const DELETE_BY_HAND_WARNING_NL =
   'Hier kunt u kopieën in het nieuwe account verwijderen, een voor een of als ' +
   'lijst: de kopie van iets dat in het oude account is verwijderd, of de oude ' +
-  'kopie van een bestand dat daar is verplaatst. Alleen zo verwijdert Ownpace ' +
-  'ooit iets, en elke verwijdering vraagt u eerst om een bevestiging. Elke ' +
-  'verwijdering moet nog steeds elke controle ' +
+  'kopie van een bestand dat daar is verplaatst. Elke verwijdering vraagt u ' +
+  'eerst om een bevestiging. De enige andere manier waarop Ownpace iets ' +
+  'verwijdert, is Begin opnieuw, op de pagina van een migratie. Elke ' +
+  'verwijdering hier moet nog steeds elke controle ' +
   'doorstaan: Ownpace moet zeker weten dat het item in het oude account is ' +
   'verwijderd of verplaatst (alleen ontbreken is nooit genoeg), Ownpace moet ' +
   'de kopie zelf hebben geschreven, en er wordt niets verwijderd zolang een ' +
@@ -1383,8 +1385,9 @@ export const DELETION_GUIDANCE: DeletionGuidance = {
     `is a feature, not a fault.`,
   apply:
     `POST /mappings/{mappingId}/deletions/{naturalKeyHash}/apply — remove the ` +
-    `target's copy too, following the source. THE ONLY DESTRUCTIVE ACTION IN THIS ` +
-    `PRODUCT, and nothing has to be turned on for it: refused for "inferred" ` +
+    `target's copy too, following the source. A DESTRUCTIVE ACTION: with the old ` +
+    `copy of a file that moved (Moves) and starting over (…/start-over) one of the ` +
+    `three that remove anything from a target. Nothing has to be turned on for it: refused for "inferred" ` +
     `evidence (an absence is never enough, however many passes it repeats), refused for a file, calendar entry or contact ` +
     `somebody has since edited on the target, or whose version cannot be checked ` +
     `(mail is not checked for edits), refused altogether while an unusual share of the domain looks ` +
@@ -1393,8 +1396,8 @@ export const DELETION_GUIDANCE: DeletionGuidance = {
     `a rollback). See the runbook before using this.`,
   byHand:
     'To remove it from the target yourself instead, delete it there, then keep. ' +
-    'This tool never deletes on a target without the explicit apply action above ' +
-    '(hard rule 2).',
+    'This tool never deletes on a target unless its owner had it do so, with one ' +
+    'of those three (hard rule 2).',
   doNothing:
     'An item that reappears on the source drops off this list by itself: its ' +
     'count resets — a run of absences has to be consecutive to mean anything — and ' +
