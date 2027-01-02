@@ -387,15 +387,18 @@ describe('the tick applies it', () => {
     // and the caps choose among the due ones last. Moved anywhere else, the
     // floor would start passes the box was never sized for.
     const running = at('if (m.running) {');
-    const facts = at(
-      'const facts = { firstCopyUnfinished: m.first_copy_unfinished, leastMinutesBetweenPasses: leastMinutes };',
+    // And the same for an order for old copies that goes on (0058 T32).
+    const sooner = at(
+      'const sooner = { firstCopyUnfinished: m.first_copy_unfinished, oldCopiesGoOn: goesOnAtOnce(ofOldCopies.get(m.id), m.last_started) };',
     );
+    const facts = at('const facts = { ...sooner, leastMinutesBetweenPasses: leastMinutes };');
     const asked = at('isDue = isSyncDue(schedule, m.last_started, now, facts);');
     const fallback = at('readable = defaultScheduleFor(m.id);');
     const heldBack = at('heldBackByFailures(');
     const pushed = at('due.push(m);');
     const choose = at('const capacity = withinCapacity(toPlace, inFlight, caps);');
-    expect(running).toBeLessThan(facts);
+    expect(running).toBeLessThan(sooner);
+    expect(sooner).toBeLessThan(facts);
     expect(facts).toBeLessThan(asked);
     expect(asked).toBeLessThan(fallback);
     expect(fallback).toBeLessThan(heldBack);
@@ -411,7 +414,7 @@ describe('the tick applies it', () => {
     expect(count('isDue = isSyncDue(readable, m.last_started, now, facts);')).toBe(1);
     expect(count('isSyncDue(')).toBe(3);
     expect(TICK).toMatch(
-      /isSyncDue\(readable, m\.last_started, now, \{ firstCopyUnfinished: m\.first_copy_unfinished \}\)\s*\)\s*\{\s*heldByPace\+\+;\s*\}\s*continue;/,
+      /isSyncDue\(readable, m\.last_started, now, sooner\)\s*\)\s*\{\s*heldByPace\+\+;\s*\}\s*continue;/,
     );
     // And the tick says how many it ran that way.
     expect(TICK).toMatch(/^\s+firstCopies: rows\.filter\(\(m\) => m\.first_copy_unfinished\)\.length,$/m);
