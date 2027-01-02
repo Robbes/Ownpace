@@ -16,7 +16,13 @@ interface Kept {
   receivedAt: number;
 }
 
-/** The folders it has, each by its role, which is its id as well. */
+interface Folder {
+  readonly id: string;
+  readonly name: string;
+  readonly parentId: string | null;
+  readonly role: string | null;
+}
+/** The folders it has from the start, each by its role, which is its id as well. A program can make others. */
 const FOLDERS = ['inbox', 'sent', 'trash', 'junk'];
 
 /** A refusal of the method itself, or of the whole request. */
@@ -26,8 +32,11 @@ export interface MailAccountOverJmap {
   /** Somebody else puts a message there, one without a date. Gives the server's id for it. */
   readonly put: (messageId: string, ...mailboxes: string[]) => string;
   readonly destroy: (id: string) => void;
-  /** Its owner files a message elsewhere. */
-  readonly file: (id: string, mailbox: string) => void;
+  /** Its owner files a message elsewhere, in one or in several. */
+  readonly file: (id: string, ...mailboxes: string[]) => void;
+  /** A folder that somebody made, and the ids of all there are. */
+  readonly folder: (name: string, parentId?: string) => string;
+  readonly folders: () => string[];
   /** A message gets another id, as a real Stalwart gives one when two conversations turn out to be one. */
   readonly renumber: (id: string) => string;
   /** The Message-IDs it holds, of one mailbox or of all, in the order of the alphabet. */
@@ -54,12 +63,23 @@ export function mailAccountOverJmap(how: {
   readonly onTheWay?: (method?: string) => Promise<unknown>;
   /** Its search by header finds what it has. */
   readonly findsByHeader?: boolean;
+  /** It keeps one message for each Message-ID, and says so to a second one (RFC 8621 §4.8). */
+  readonly onePerMessageId?: 'and names it' | 'and does not say which';
+  /** It has no folder with the role of a bin. */
+  readonly hasNoBin?: boolean;
   /** How many more messages it says it holds than it has here, for an account that is too large to list. */
   readonly holdsBesides?: number;
   /** In how many of its folders each of those is. Without this: in one. */
   readonly inFolders?: number;
 }): MailAccountOverJmap {
   const kept: Kept[] = [];
+  const folders: Folder[] = FOLDERS.filter((role) => role !== 'trash' || !how.hasNoBin).map((role) => ({ id: role, name: role, parentId: null, role }));
+  let foldersMade = 0;
+  const folder = (name: string, parentId: string | null = null): string => {
+    const id = `M${++foldersMade}`;
+    folders.push({ id, name, parentId, role: null });
+    return id;
+  };
   const log: Array<{ readonly created?: string; readonly destroyed?: string }> = [];
   const asked: Array<{ readonly method: string; readonly args: Record<string, unknown> }> = [];
   const blobs = new Map<string, Uint8Array>();
@@ -96,7 +116,23 @@ export function mailAccountOverJmap(how: {
   const answer = (method: string, args: Record<string, unknown>): unknown => {
     switch (method) {
       case 'Mailbox/get':
-        return { list: FOLDERS.map((role, n) => ({ id: role, name: role, parentId: null, role, totalEmails: (n < (how.inFolders ?? 1) ? (how.holdsBesides ?? 0) : 0) + kept.filter(({ mailboxIds }) => mailboxIds[role]).length })) };
+        return { list: folders.map((one, n) => ({ ...one, totalEmails: (n < (how.inFolders ?? 1) ? (how.holdsBesides ?? 0) : 0) + kept.filter(({ mailboxIds }) => mailboxIds[one.id]).length })) };
+      case 'Mailbox/set': {
+        const created = Object.entries((args.create ?? {}) as Record<string, { name: string; parentId: string | null }>).map(([key, { name, parentId }]) => [key, { id: folder(name, parentId) }]);
+        const destroyed: string[] = [];
+        const notDestroyed: Record<string, { type: string }> = {};
+        for (const id of (args.destroy ?? []) as string[]) {
+          const inIt = kept.filter(({ mailboxIds }) => mailboxIds[id]);
+          const why = !folders.some((one) => one.id === id) ? 'notFound' : folders.some(({ parentId }) => parentId === id) ? 'mailboxHasChild' : inIt.length > 0 && args.onDestroyRemoveEmails !== true ? 'mailboxHasEmail' : undefined;
+          if (why !== undefined) notDestroyed[id] = { type: why };
+          else {
+            for (const one of inIt) destroy(one.id);
+            folders.splice(folders.findIndex((one) => one.id === id), 1);
+            destroyed.push(id);
+          }
+        }
+        return { created: Object.fromEntries(created), destroyed, notDestroyed };
+      }
       case 'Email/query': {
         const { header, inMailbox, minSize = 0, maxSize = Infinity, after, before } = (args.filter ?? {}) as {
           header?: readonly [string, string];
@@ -120,6 +156,7 @@ export function mailAccountOverJmap(how: {
         const wanted = new Set(args.ids as string[]);
         return {
           state: `s${log.length}`,
+          notFound: [...wanted].filter((id) => !kept.some((one) => one.id === id)),
           list: kept
             .filter((one) => wanted.has(one.id))
             .map((one) => ({
@@ -148,6 +185,8 @@ export function mailAccountOverJmap(how: {
           args.emails as Record<string, { blobId: string; mailboxIds: Record<string, true>; keywords?: Record<string, true>; receivedAt: string }>
         )['0']!;
         const messageId = /^Message-ID:\s*(\S+)/im.exec(new TextDecoder().decode(blobs.get(blobId)))![1]!;
+        const before = kept.find((one) => one.messageId === messageId);
+        if (how.onePerMessageId && before) return { notCreated: { '0': { type: 'alreadyExists', ...(how.onePerMessageId === 'and names it' ? { existingId: before.id } : {}) } } };
         return { created: { '0': { id: create(messageId, Object.keys(mailboxIds), { ...keywords }, blobId, Date.parse(receivedAt)) } } };
       }
       case 'Email/set': {
@@ -201,9 +240,11 @@ export function mailAccountOverJmap(how: {
   return {
     put: (messageId, ...mailboxes) => create(messageId, mailboxes, {}, keep(new TextEncoder().encode(`Message-ID: ${messageId}\r\n\r\n`))),
     destroy,
-    file: (id, mailbox) => {
-      kept.find((one) => one.id === id)!.mailboxIds = { [mailbox]: true };
+    file: (id, ...mailboxes) => {
+      kept.find((one) => one.id === id)!.mailboxIds = Object.fromEntries(mailboxes.map((box) => [box, true])) as Record<string, true>;
     },
+    folder,
+    folders: () => folders.map(({ id }) => id),
     renumber: (id) => {
       const now = `${id}-again`;
       kept.find((one) => one.id === id)!.id = now;

@@ -18,12 +18,16 @@ import type {
   KeywordsPatched,
   UpsertResult,
   RemovalResult,
+  LooksBeforeItRemoves,
+  PlaceMade,
+  PlaceRemoval,
+  TargetPlaces,
 } from "@openmig/shared";
 import { contentHash, dateLineOf, inSeconds, readSentAt, sentAtAnotherMoment } from "@openmig/shared";
 import { aNameForAWriter, inTurn, LOOK_AGAIN_AFTER_MS, messageIdServersGoBy, unfolded } from '@openmig/shared';
 import { arrivalTimeOf, inTheLog, isAboutOneFolder, isUsableMessageId, log, normalizeMessageId, saysNothingOfTheRest, withoutNames, wouldNotMakeIt } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
-import { listAll, mostInOneGet } from './jmap-list-all.ts';
+import { assertAPlace, listAll, mostInOneGet } from './jmap-list-all.ts';
 import { jmapPool, jmapQuotaAnnounced, readJmapCapacity } from './jmap-quota.ts';
 
 /**
@@ -281,7 +285,10 @@ function namesTheLogin(account: { readonly name?: string; readonly email?: strin
 /**
  * JMAP target writer implementation.
  */
-export class JmapTargetWriter implements TargetWriter, TargetReindexer {
+export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBeforeItRemoves, TargetPlaces {
+  readonly looksBeforeItRemoves = true as const;
+  /** Who is told of each mailbox that this writer makes (`tellWhatYouMake`). */
+  private told: ((made: PlaceMade) => Promise<void>) | undefined;
   private readonly config: JmapTargetConfig;
   private client: JamClient | null = null;
   private accountId: string | null = null;
@@ -616,14 +623,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    */
   async ensureMailbox(folder: MailFolder): Promise<string> {
     await this.ensureConnected();
-
-    const byItsPath = targetSegments(folder);
-    const place = (folder.place ?? []).map((name) => name.trim()).filter((name) => name !== '');
-    const segments = place.length > 0 && (await this.find(byItsPath)) === undefined ? place : byItsPath;
-    const role = segments.length === 1 ? SPECIAL_USE_ROLE_MAP[folder.specialUse] : await this.roleAround(segments, folder.underRole);
-    const ways: Array<[names: ReadonlyArray<string>, atTheTop: string | undefined]> = [[segments, role]];
-    if (role !== undefined) ways.push([segments, undefined]);
-    if (byItsPath.join('/') !== segments.join('/')) ways.push([byItsPath, undefined]);
+    const ways = await this.waysTo(folder);
     let refusal: unknown;
     for (const [names, atTheTop] of ways) {
       try {
@@ -634,6 +634,18 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       }
     }
     throw refusal;
+  }
+
+  /** Where a folder goes, name by name from the top and by which role there, and the other ways for where the server refuses that one. Makes nothing. */
+  private async waysTo(folder: MailFolder): Promise<Array<[names: ReadonlyArray<string>, atTheTop: string | undefined]>> {
+    const byItsPath = targetSegments(folder);
+    const place = (folder.place ?? []).map((name) => name.trim()).filter((name) => name !== '');
+    const segments = place.length > 0 && (await this.find(byItsPath)) === undefined ? place : byItsPath;
+    const role = segments.length === 1 ? SPECIAL_USE_ROLE_MAP[folder.specialUse] : await this.roleAround(segments, folder.underRole);
+    const ways: Array<[names: ReadonlyArray<string>, atTheTop: string | undefined]> = [[segments, role]];
+    if (role !== undefined) ways.push([segments, undefined]);
+    if (byItsPath.join('/') !== segments.join('/')) ways.push([byItsPath, undefined]);
+    return ways;
   }
 
   /** The role of the mailbox that a folder in one goes into, or undefined where it goes by its own names. */
@@ -721,13 +733,14 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    * costs nothing, because `createMailbox` re-reads on either collision the
    * server can report.
    */
-  private async allMailboxes(refresh = false): Promise<Mailbox[]> {
+  private async allMailboxes(refresh = false, orThrow?: 'or throw'): Promise<Mailbox[]> {
     if (!refresh && this.mailboxes) return this.mailboxes;
     const list = await listAll<Mailbox>(
       (method, args) => this.apiRequest(method, args),
       'Mailbox',
       { accountId: this.accountId!, mostInOneGet: this.mostInOneGet },
       MAILBOX_PROPERTIES,
+      orThrow,
     );
     this.mailboxes = [...list];
     return this.mailboxes;
@@ -839,8 +852,95 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
         { id: createdId, name, parentId, ...(role ? { role } : {}), totalEmails: 0 },
       ];
     }
+    // The one way out of here with a mailbox that the server made for us. One that was there already, by any of its words for that, left above.
+    await this.told?.({ targetId: createdId, name, depth: this.depthOf(parentId) });
 
     return createdId;
+  }
+
+  tellWhatYouMake(tell: (made: PlaceMade) => Promise<void>): void {
+    this.told = tell;
+  }
+
+  /** In how many mailboxes one lies whose parent this is. */
+  private depthOf(parentId: string | null | undefined): number {
+    const above = new Set<string>();
+    for (let at = parentId ?? null; at !== null && !above.has(at); ) {
+      above.add(at);
+      at = (this.mailboxes ?? []).find(({ id }) => id === at)?.parentId ?? null;
+    }
+    return above.size;
+  }
+
+  /**
+   * Remove a mailbox while it is empty (`TargetPlaces`, workplan 0190). Never one with a role: that is the account's own. What is in it is asked right
+   * before, and the server is told to remove no letter with it (RFC 8621 §2.5), though that is what it would do without the word. One that has a
+   * mailbox in it it refuses by itself.
+   */
+  async removePlace(targetId: string, options?: { readonly onlyLook?: boolean }): Promise<PlaceRemoval> {
+    assertAPlace(targetId, 'this mailbox');
+    await this.ensureConnected();
+    const mailboxes = await this.allMailboxes(true, 'or throw');
+    const its = mailboxes.find(({ id }) => id === targetId);
+    if (its === undefined) return { stays: 'gone' };
+    if (its.role) return { stays: 'the_accounts_own' };
+    if (typeof its.totalEmails !== 'number') throw new Error(`The target did not say how many messages mailbox ${targetId} has, so it was not removed.`);
+    const inIt = mailboxes.filter(({ parentId }) => parentId === targetId).map(({ id }) => id);
+    if (its.totalEmails > 0) return { stays: 'not_empty' };
+    if (inIt.length > 0) return { stays: 'not_empty', onlyPlaces: inIt };
+    if (options?.onlyLook) return { removed: 'deleted' };
+
+    let response: { destroyed?: ReadonlyArray<string> | null; notDestroyed?: Record<string, { type: string; description?: string | null }> | null };
+    try {
+      response = await this.apiRequest('Mailbox/set', { accountId: this.accountId, destroy: [targetId], onDestroyRemoveEmails: false });
+    } catch (err) {
+      // It does not know the word that it is to be held to.
+      if (err instanceof JmapMethodError && err.type === 'invalidArguments') return { stays: 'refused' };
+      throw err;
+    }
+    const why = response.notDestroyed?.[targetId]?.type;
+    if (why === undefined && !response.destroyed?.includes(targetId)) throw new Error(`JMAP Mailbox/set did not confirm that mailbox ${targetId} is gone.`);
+    this.mailboxes = null;
+    if (why === undefined) return { removed: 'deleted' };
+    return { stays: why === 'notFound' ? 'gone' : why === 'mailboxHasEmail' || why === 'mailboxHasChild' ? 'not_empty' : 'refused' };
+  }
+
+  /**
+   * The mailbox that a folder's mail went to, and those that it lies in. By the ways of `ensureMailbox`, and each that is there whole counts: a role that
+   * the server took on later can have its mail of before in the one that goes by the name.
+   */
+  async placesOf(folder: { readonly path: string; readonly name?: string }, homes: ReadonlyArray<string> = []): Promise<ReadonlyArray<PlaceMade>> {
+    await this.ensureConnected();
+    const mailboxes = await this.allMailboxes(true, 'or throw');
+    const from = (leaf: Mailbox | undefined): Mailbox[] => {
+      const chain: Mailbox[] = [];
+      for (let at = leaf; at !== undefined && !chain.includes(at); ) {
+        chain.unshift(at);
+        const { parentId } = at;
+        at = mailboxes.find(({ id }) => id === parentId);
+      }
+      return chain;
+    };
+    const its = mailboxes.filter(({ id }) => homes.includes(id));
+    if (its.length === 0) {
+      let partly: Mailbox | undefined;
+      for (const [names, atTheTop] of await this.waysTo({ specialUse: 'normal', ...folder, name: folder.name ?? '' })) {
+        let there: Mailbox | undefined;
+        for (const [at, name] of names.entries()) {
+          const byRole = at === 0 && atTheTop ? mailboxes.find(({ role }) => role?.toLowerCase() === atTheTop) : undefined;
+          const next = byRole ?? matchChild(mailboxes, name, there?.id ?? null, at === 0 ? atTheTop : undefined);
+          if (next === undefined) break;
+          there = next;
+          if (at === names.length - 1) its.push(next);
+        }
+        partly ??= there;
+      }
+      if (its.length === 0 && partly !== undefined) its.push(partly);
+    }
+    const places = new Map(its.flatMap(from).map((one) => [one.id, one]));
+    return [...places.values()]
+      .map(({ id, name, parentId }) => ({ targetId: id, name, depth: this.depthOf(parentId) }))
+      .sort((a, b) => a.depth - b.depth);
   }
 
   /**
@@ -1181,7 +1281,12 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
   async findByNaturalKey(
     mailboxId: string,
     naturalKey: string,
-    options?: { readonly inThisMailbox?: boolean; readonly sentAt?: number | undefined },
+    options?: {
+      readonly inThisMailbox?: boolean;
+      readonly sentAt?: number | undefined;
+      /** One that lies in this mailbox and in no other does not count (`notFromTheBin`). */
+      readonly notOnlyIn?: string | undefined;
+    },
   ): Promise<string | undefined> {
     await this.ensureConnected();
 
@@ -1222,9 +1327,11 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
           properties: ['id', 'headers'],
         });
         // Of several with this id, the one that was sent when this one was (0092 T17).
-        const same = (found.list ?? []).find(
+        const these = (found.list ?? []).filter(
           ({ headers }) => normalizeMessageId(messageIdOf(headers)) === wanted && !sentAtAnotherMoment(sentAtOf(headers), options?.sentAt),
         );
+        const lies = options?.notOnlyIn === undefined ? undefined : await this.liesIn(these.map(({ id }) => id));
+        const same = lies === undefined ? these[0] : these.find((_, at) => lies[at]?.some((id) => id !== options?.notOnlyIn));
         if (same) return same.id;
         if (found.list === undefined || found.list.some((email) => messageIdOf(email.headers) === '')) {
           throw new Error('the server found a letter and did not say its Message-ID');
@@ -1480,7 +1587,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     mailboxId: string,
     raw: RawMessage,
     keywords: ReadonlyArray<MailKeyword>,
-    options?: { readonly ownCopyHere?: boolean },
+    options?: { readonly ownCopyHere?: boolean; readonly notFromTheBin?: boolean },
   ): Promise<UpsertResult> {
     const messageId = messageIdServersGoBy(raw.rfc822);
     if (!messageId) return this.upsertInItsTurn(mailboxId, raw, keywords, options, undefined, false);
@@ -1493,7 +1600,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     mailboxId: string,
     raw: RawMessage,
     keywords: ReadonlyArray<MailKeyword>,
-    options: { readonly ownCopyHere?: boolean } | undefined,
+    options: { readonly ownCopyHere?: boolean; readonly notFromTheBin?: boolean } | undefined,
     messageId: string | undefined,
     othersWrite: boolean,
   ): Promise<UpsertResult> {
@@ -1515,6 +1622,23 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     // server put a forwarded one in its junk.
     const ownCopyHere = options?.ownCopyHere === true;
     const sentAt = readSentAt(raw.rfc822);
+    // WHAT WE PUT IN THE BIN OURSELVES IS NOT THERE (workplan 0190, 2027-01-02). This migration started over, and its copies of before lie in the
+    // bin. The server empties that by itself, so a message that was found there and called there already would be gone for good. So one
+    // that lies there and nowhere else does not count, wherever it is looked for below. But for mail that goes to the bin: there it is in its place.
+    const bin = options?.notFromTheBin ? (await this.allMailboxes()).find(({ role }) => role?.toLowerCase() === 'trash')?.id : undefined;
+    const binned = bin === mailboxId ? undefined : bin;
+    let someIdsAreOld = false;
+    const outsideTheBin = async (kept: ReadonlyArray<KeptAs>): Promise<ReadonlyArray<KeptAs>> => {
+      if (binned === undefined || kept.length === 0) return kept;
+      const lies = await this.liesIn(kept.map(({ id }) => id));
+      // And one that the server has no more is not there either, or got another id meanwhile (`updateKeywords`): then it is asked what changed.
+      if (lies.includes(undefined)) someIdsAreOld = true;
+      return kept.flatMap((one, at) => {
+        const now = lies[at]?.filter((id) => id !== binned) ?? [];
+        // By where it is now: the list says one mailbox of it, which can be the bin.
+        return now.length === 0 ? [] : [{ ...one, mailboxId: now.includes(mailboxId) ? mailboxId : now[0]! }];
+      });
+    };
     if (messageId) {
       let unsure = false;
       const keptNow = async (): Promise<ReadonlyArray<KeptAs>> => {
@@ -1526,7 +1650,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
         const under = keys.get(keyOf(messageId)) ?? NONE;
         const kept = under.every(isThisOne) ? under : under.filter(isThisOne);
         const others = (arrived?.found ?? NONE).filter((one) => isThisOne(one) && !kept.some(({ id }) => id === one.id));
-        return others.length > 0 ? [...kept, ...others] : kept;
+        return outsideTheBin(others.length > 0 ? [...kept, ...others] : kept);
       };
       const whereItIs = async (kept: ReadonlyArray<KeptAs>): Promise<string | undefined> => {
         const here = kept.find((one) => one.mailboxId === mailboxId)?.id;
@@ -1537,14 +1661,14 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       await this.lookAgain(false);
       let kept = await keptNow();
       let existingId = await whereItIs(kept);
-      if (!existingId && othersWrite) {
+      if (!existingId && (othersWrite || someIdsAreOld)) {
         await this.lookAgain(true);
         const before = kept;
         kept = await keptNow();
         if (kept !== before) existingId = await whereItIs(kept);
       }
       if (!existingId && !(await this.keptMail()).all) {
-        const anywhere = ownCopyHere ? undefined : await this.findByNaturalKey(mailboxId, messageId, { sentAt });
+        const anywhere = ownCopyHere ? undefined : await this.findByNaturalKey(mailboxId, messageId, { sentAt, notOnlyIn: binned });
         const here = ownCopyHere || kept.some(({ id, cameIn }) => id === anywhere && cameIn === true);
         existingId = here ? await this.findByNaturalKey(mailboxId, messageId, { inThisMailbox: true, sentAt }) : anywhere;
         if (!existingId && unsure && !(await this.findsByHeader())) {
@@ -1627,10 +1751,20 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       if (error?.type === 'alreadyExists') {
         const existingId =
           error.existingId ??
+          (messageId && binned !== undefined ? await this.findByNaturalKey(mailboxId, messageId, { sentAt, notOnlyIn: binned }) : undefined) ??
           (messageId ? ((await this.findByNaturalKey(mailboxId, messageId, { sentAt })) ?? (await this.findByNaturalKey(mailboxId, messageId))) : undefined);
         // A server that keeps one message for each Message-ID has another one under it, and takes no second (0092 T17).
         if (existingId !== undefined && sentAtAnotherMoment((await this.sentAtOfCopies([{ mailboxId, targetId: existingId }]))[0], sentAt)) {
           throw new Error('The new account keeps one email for each Message-ID, and has another email under the one of this. So it did not take this one.');
+        }
+        // The one that it has lies in the bin. It takes no second beside that, so that one comes out.
+        if (existingId && binned !== undefined) {
+          const [lies] = await this.liesIn([existingId]);
+          if (lies?.every((id) => id === binned)) {
+            await this.alsoShowIn(mailboxId, existingId, binned);
+            if (messageId) remember(await this.keptMail(), messageId, { id: existingId, mailboxId, sentAt });
+            return { targetId: existingId, created: true };
+          }
         }
         if (existingId && ownCopyHere) {
           // This server keeps a message once (RFC 8621 §4.8 lets it), and shows it in
@@ -1702,15 +1836,15 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     return copies.map(({ targetId }) => sent.get(targetId));
   }
 
-  /** Put a message in this mailbox too, and leave it in every other it is in (0092 T13). */
-  private async alsoShowIn(mailboxId: string, targetId: string): Promise<void> {
+  /** Put a message in this mailbox too, and leave it in every other it is in (0092 T13), but for `andNotIn`. */
+  private async alsoShowIn(mailboxId: string, targetId: string, andNotIn?: string): Promise<void> {
     interface EmailSetUpdateResponse {
       updated?: Record<string, unknown> | null;
       notUpdated?: Record<string, { type: string; description?: string }> | null;
     }
     const response = await this.apiRequest<EmailSetUpdateResponse>('Email/set', {
       accountId: this.accountId,
-      update: { [targetId]: { [`mailboxIds/${mailboxId}`]: true } },
+      update: { [targetId]: { [`mailboxIds/${mailboxId}`]: true, ...(andNotIn !== undefined ? { [`mailboxIds/${andNotIn}`]: null } : {}) } },
     });
     const failure = response.notUpdated?.[targetId];
     if (failure || !response.updated || !(targetId in response.updated)) {
@@ -1880,10 +2014,12 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       readonly sizeBytes?: number;
       readonly otherCopies?: ReadonlyArray<string>;
       readonly sentAt?: number;
+      readonly onlyLook?: boolean;
     },
   ): Promise<RemovalResult> {
     await this.ensureConnected();
-    const removed = await this.removeById(targetId);
+    const gone = options?.onlyLook ? { gone: true as const } : {};
+    const removed = await this.removeById(targetId, options?.onlyLook === true);
     if (removed) return removed;
 
     const trashId = await this.trashMailboxId();
@@ -1895,14 +2031,46 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       );
       return {};
     }
-    if (left.length > 0) return { kind: 'binned' };
-    if (options?.goneCounts === true) return { kind: 'deleted' };
+    if (left.length > 0) return { kind: 'binned', ...gone };
+    if (options?.goneCounts === true) return { kind: 'deleted', ...gone };
+    // Asked and not pressed: then there is no refusal to pass on. There is nothing to remove.
+    if (options?.onlyLook) return gone;
     throw new Error(`JMAP Email/set could not remove ${targetId}: notFound`);
   }
 
+  /**
+   * The mailboxes that each of these messages is in, by the server's own word of now, and undefined for one that it does not have. An answer
+   * that leaves either unsaid throws: whether a message lies in the bin alone is what decides about it.
+   */
+  private async liesIn(ids: ReadonlyArray<string>): Promise<ReadonlyArray<ReadonlyArray<string> | undefined>> {
+    const lies = new Map<string, ReadonlyArray<string> | undefined>();
+    const AT_ONCE = 100;
+    const unique = [...new Set(ids)];
+    for (let from = 0; from < unique.length; from += AT_ONCE) {
+      const asked = unique.slice(from, from + AT_ONCE);
+      const { list, notFound } = await this.apiRequest<EmailGetResponse>('Email/get', { accountId: this.accountId, ids: asked, properties: ['id', 'mailboxIds'] });
+      for (const id of asked) {
+        const email = list?.find((one) => one.id === id);
+        const itsOwn = Object.entries(email?.mailboxIds ?? {}).flatMap(([mailboxId, isIn]) => (isIn ? [mailboxId] : []));
+        if (email === undefined ? !notFound?.includes(id) : itsOwn.length === 0) {
+          throw new Error(`the target did not say which mailboxes message ${id} is in, so nobody knows whether it lies in the bin`);
+        }
+        lies.set(id, email === undefined ? undefined : itsOwn);
+      }
+    }
+    return ids.map((id) => lies.get(id));
+  }
+
   /** What came of removing the message with this id, or undefined where the server knows none. */
-  private async removeById(targetId: string): Promise<RemovalResult | undefined> {
+  private async removeById(targetId: string, onlyLook = false): Promise<RemovalResult | undefined> {
     const trashId = await this.trashMailboxId();
+    if (onlyLook) {
+      // In the place of what is sent below, and with its answers: where it lies now, as the server says it.
+      const [lies] = await this.liesIn([targetId]);
+      if (lies === undefined) return undefined;
+      if (trashId === undefined) return { kind: 'deleted' };
+      return { kind: 'binned', ...(lies.length === 1 && lies[0] === trashId ? { gone: true as const } : {}) };
+    }
     if (trashId) {
       // `mailboxIds` PATCHED per-key (`mailboxIds/<id>`: true|null) rather than
       // assigned as one whole-map value.
