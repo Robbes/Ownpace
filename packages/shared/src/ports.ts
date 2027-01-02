@@ -138,6 +138,19 @@ export const OLD_COPIES_LISTED_KEY = '\u0001old-copies-listed';
 /** And how many of them a pass removed, which stay, and where it goes on. */
 export const OLD_COPIES_REMOVED_KEY = '\u0001old-copies-removed';
 
+/** Under which a migration keeps that somebody has it start over (workplan 0190, 2027-01-02): what was ordered, and confirmed. */
+export const START_OVER_ORDERED_KEY = '\u0001start-over-ordered';
+/** What a pass counted for it: how many go, how many stay and why, and which those are. */
+export const START_OVER_COUNTED_KEY = '\u0001start-over-counted';
+/** And how far the removal is. */
+export const START_OVER_REMOVED_KEY = '\u0001start-over-removed';
+/**
+ * Under which a migration keeps that it started over once, and how many bytes of each kind it has to copy again that were counted as a
+ * first copy before (ADR-0014: nobody pays twice for one item). From then on what lies in the new account's bin is not there for it:
+ * we put it there ourselves, and its provider empties that by itself.
+ */
+export const STARTED_OVER_KEY = '\u0001started-over';
+
 /** What stands with the cursors and is no place that was reached, so it stays when all is listed from the beginning (`CursorStore.startOver`). */
 export const STAYS_WHEN_ALL_STARTS_OVER: ReadonlyArray<string> = [
   MESSAGE_IDS_OF_SEVERAL_KEY,
@@ -146,6 +159,10 @@ export const STAYS_WHEN_ALL_STARTS_OVER: ReadonlyArray<string> = [
   OLD_COPIES_ORDERED_KEY,
   OLD_COPIES_LISTED_KEY,
   OLD_COPIES_REMOVED_KEY,
+  START_OVER_ORDERED_KEY,
+  START_OVER_COUNTED_KEY,
+  START_OVER_REMOVED_KEY,
+  STARTED_OVER_KEY,
 ];
 
 /**
@@ -1080,12 +1097,15 @@ export interface TargetWriter {
    * `ownCopyHere`: another folder of the old account holds this message too, and has its
    * copy (0092 T13). So only what THIS mailbox holds says that it is there already, for a
    * writer that otherwise asks the whole account.
+   *
+   * `notFromTheBin`: this migration started over (workplan 0190), and its own copies lie in the bin. One that is there and
+   * nowhere else does not count as there.
    */
   upsertEmail(
     mailboxId: string,
     raw: RawMessage,
     keywords: ReadonlyArray<MailKeyword>,
-    options?: { readonly ownCopyHere?: boolean },
+    options?: { readonly ownCopyHere?: boolean; readonly notFromTheBin?: boolean },
   ): Promise<UpsertResult>;
   /**
    * Existence check for create-if-absent (ADR-0020): return the target id of an item already
@@ -1332,6 +1352,11 @@ export interface RemovalResult {
    * never says it.
    */
   readonly unversioned?: boolean;
+  /**
+   * With `onlyLook`: the copy is not there any more, or lies in the bin already. Then there is nothing to remove, and nothing of it
+   * left (workplan 0190).
+   */
+  readonly gone?: true;
 }
 
 /**
@@ -1395,9 +1420,64 @@ export interface TargetRemover {
       readonly otherCopies?: ReadonlyArray<string>;
       /** And when it was sent, where another one has that id as well (0092 T17). */
       readonly sentAt?: number;
+      /**
+       * Look at everything that is looked at before a removal, answer what would come of it, and remove nothing (workplan 0190).
+       * What somebody confirms is counted this way, so the count and the removal are one path through one writer. A writer that
+       * does not know this option would remove. So it says that it does (`LooksBeforeItRemoves`), and no other is asked.
+       */
+      readonly onlyLook?: boolean;
     },
   ): Promise<RemovalResult>;
 }
+
+/** A writer whose `removeItem` takes `onlyLook`. Asked before anything is counted: without it, nothing is, and nothing is removed. */
+export interface LooksBeforeItRemoves extends TargetRemover {
+  readonly looksBeforeItRemoves: true;
+}
+export const canOnlyLook = (target: unknown): target is LooksBeforeItRemoves =>
+  canRemove(target) && (target as Partial<LooksBeforeItRemoves>).looksBeforeItRemoves === true;
+
+/** A folder, a calendar, an address book or a list of tasks that a writer MADE in the new account (workplan 0190). Never one that it found. */
+export interface PlaceMade {
+  /** What the writer knows it by: a path under this migration's own folder, or the id that the server gave it. */
+  readonly targetId: string;
+  /** What its owner calls it there. */
+  readonly name: string;
+  /** How many places it lies in, for the deepest to go first. 0 at the top. */
+  readonly depth: number;
+}
+
+/** What became of a place that may go. */
+export type PlaceRemoval =
+  | { readonly removed: RemovalKind }
+  /** It is not there any more. */
+  | { readonly stays: 'gone' }
+  /** Something lies in it, which can be a folder as well. */
+  | { readonly stays: 'not_empty' }
+  /** It is one that an account has by itself: its inbox, its bin, its own calendar. */
+  | { readonly stays: 'the_accounts_own' }
+  /** The server cannot be held to "only while it is empty", or said no. */
+  | { readonly stays: 'refused' };
+
+/**
+ * A writer that says which places it makes, and removes one while it is empty (workplan 0190). ONLY WHILE IT IS EMPTY: the server is asked
+ * right before, and the removal itself says so where the protocol has a word for it. A DELETE of a WebDAV folder takes all that is in it.
+ * So where that word is not understood, a place goes only if its server keeps what it removes in a bin. It THROWS when it cannot be asked.
+ */
+export interface TargetPlaces {
+  /** Who is told of each place, right after the server said that it is made. Set by the pass, before it has one made. */
+  tellWhatYouMake(tell: (made: PlaceMade) => Promise<void>): void;
+  removePlace(targetId: string, options?: { readonly onlyLook?: boolean }): Promise<PlaceRemoval>;
+  /**
+   * Where a collection of the old account went, and what it lies in, from the top down. Makes nothing. Nothing of it where it is not
+   * there. For what was made before anybody wrote that down.
+   */
+  placesOf(folder: { readonly path: string; readonly name?: string }, homes?: ReadonlyArray<string>): Promise<ReadonlyArray<PlaceMade>>;
+}
+export const hasPlaces = (target: unknown): target is TargetPlaces => {
+  const { tellWhatYouMake, removePlace, placesOf } = (target ?? {}) as Partial<TargetPlaces>;
+  return typeof tellWhatYouMake === 'function' && typeof removePlace === 'function' && typeof placesOf === 'function';
+};
 
 /** Does this object implement {@link TargetRemover}? */
 export function canRemove(target: unknown): target is TargetRemover {
@@ -3047,6 +3127,44 @@ export interface Ledger {
     domain: DiscoveryDomain,
     naturalKeyHash: string,
   ): Promise<boolean>;
+  /**
+   * STARTING OVER (workplan 0190). All seven are of one feature, and OPTIONAL as `findMany` is: with a ledger that lacks one, nothing is
+   * counted and nothing is removed.
+   *
+   * The rows of a kind, whatever became of each, in the order of their keys, after this one, at most so many.
+   */
+  rowsAfter?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, after: string | undefined, most: number): Promise<ReadonlyArray<LedgerRecord>>;
+  /**
+   * Before the first copy goes: this migration's new account is no longer what its books say. Each collection is listed from its beginning
+   * by the next pass, the check before the switch has to be run again, and no kind of these is called finished. One transaction, and it can
+   * be asked twice.
+   */
+  aboutToStartOver?(tenantId: TenantId, mappingId: MappingId, domains: ReadonlyArray<DiscoveryDomain>): Promise<void>;
+  /**
+   * The copy of this row is gone from the new account, so the row goes, with what was written down of its removals. And in THE SAME transaction
+   * what the pass keeps of its step is written (`note`), so a count is right whenever a worker is killed. Only while the row has the copy
+   * that was removed (`targetId`, `targetVersion`), and false where it has another one by now: then nothing was written.
+   */
+  forgetCopy?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    naturalKeyHash: string,
+    was: Pick<LedgerRecord, 'targetId' | 'targetVersion'>,
+    note: { readonly key: string; readonly value: string },
+  ): Promise<boolean>;
+  /**
+   * At its end: a draft again. What is left of these kinds goes from the books, and nothing from the new account. What stays there is
+   * found there by the next start, as anything that somebody has there. ONE KIND OF ROW STAYS: the copy that its owner had us remove, or threw
+   * away there. It can have been somebody's to have erased, and starting over is no answer to that.
+   */
+  draftAgain?(tenantId: TenantId, mappingId: MappingId, domains: ReadonlyArray<DiscoveryDomain>): Promise<void>;
+  /** Write down that a place was made in the new account. Again is no second one. */
+  notePlaceMade?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, made: PlaceMade): Promise<void>;
+  /** Those that this migration made, the deepest first. */
+  placesMade?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<ReadonlyArray<PlaceMade>>;
+  /** It is not there any more, or it is not ours to remove any more. */
+  forgetPlaceMade?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, targetId: string): Promise<void>;
 }
 
 /** What an owner can do about an item that would not migrate (§11.2). */
