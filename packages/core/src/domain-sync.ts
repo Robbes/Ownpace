@@ -37,6 +37,7 @@ import {
   isGeneratedMessageId,
   namesAskedUntilKey,
   oldMovesAskedKey,
+  hasPlaces,
   ownCursorKey,
   sharedPlaceKey,
   FILES_WERE_SWITCHED_BACK_KEY,
@@ -1710,6 +1711,25 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   } = withSides(deps);
 
   const phases = startPhaseTiming();
+
+  // WHAT THIS PASS MAKES IN THE NEW ACCOUNT IS WRITTEN DOWN (workplan 0190 T2, 2027-01-02): each folder, calendar, address book and list that
+  // the writer makes, and none that it finds. By it alone starting over knows which empty folder is ours to take away. Here, before anything
+  // is made, for every data type goes through this loop and nothing else in the product makes one.
+  //
+  // One that cannot be written down stops nothing. The folder is there by then, and the mail for it is worth more than the note. It is said,
+  // without its name, and is one that nobody wrote down: the page lists it and asks.
+  if (hasPlaces(deps.target) && ledger.notePlaceMade) {
+    deps.target.tellWhatYouMake(async (made) => {
+      try {
+        await ledger.notePlaceMade!(tenantId, mappingId, domain, made);
+      } catch (err) {
+        log.warn(
+          `[sync] ${domain}: made a place in the new account and could not write down that it is ours, so starting over will ask about it: ` +
+            loggableWords(aboutThese(err, [made.targetId, made.name])),
+        );
+      }
+    });
+  }
 
   let scanned = 0;
   let created = 0;
