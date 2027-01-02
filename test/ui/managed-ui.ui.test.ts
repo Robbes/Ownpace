@@ -12228,9 +12228,9 @@ describe('Deletions and Failures, rows first, on a phone, in Dutch (0189 T14, F1
       at: '2027-01-02T10:05:00.000Z',
       goes: 1204,
       kinds: [
-        { domain: 'email', goes: 1180, alreadyGone: 2, stays: [{ why: 'only_copy', count: 102, names: ['Offerte dak', 'Foto’s van zaterdag'] }] },
-        { domain: 'calendar', goes: 20, alreadyGone: 0, stays: [{ why: 'guests', count: 3, names: ['Overleg bestuur'] }] },
-        { domain: 'file', goes: 4, alreadyGone: 0, stays: [{ why: 'changed_there', count: 1, names: [long] }] },
+        { domain: 'email', goes: 1180, forGood: 0, alreadyGone: 2, stays: [{ why: 'only_copy', count: 102, names: ['Offerte dak', 'Foto’s van zaterdag'] }] },
+        { domain: 'calendar', goes: 20, forGood: 20, alreadyGone: 0, stays: [{ why: 'guests', count: 3, names: ['Overleg bestuur'] }] },
+        { domain: 'file', goes: 4, forGood: 0, alreadyGone: 0, stays: [{ why: 'changed_there', count: 1, names: [long] }] },
       ],
     };
     const says = (startOver: object, more: object = {}) => ({ startOver: { ...ordered, ...startOver }, offered, ...more });
@@ -12270,7 +12270,7 @@ describe('Deletions and Failures, rows first, on a phone, in Dutch (0189 T14, F1
       await button('Tel wat er weg kan').focus(); // startOver.choose.count
       await page.keyboard.press('Enter');
 
-      await page.getByText('Ownpace leest het oude account en telt wat er weg kan.').waitFor({ timeout: 10_000 }); // startOver.counting
+      await panel.getByText('De telling is nog niet klaar.').waitFor({ timeout: 10_000 }); // startOver.counting
       await hasTheFocus('the line that says it is counting', line);
       // The page's own way to start went, and says why.
       await page.getByText('Deze migratie begint opnieuw en kopieert nu niets.').waitFor({ timeout: 10_000 }); // startOver.stands
@@ -12280,6 +12280,7 @@ describe('Deletions and Failures, rows first, on a phone, in Dutch (0189 T14, F1
       await panel.getByText('Er kunnen 1.204 items weg uit het nieuwe account.').waitFor({ timeout: 10_000 }); // startOver.counted.many
       for (const fold of await panel.locator('summary').all()) await fold.click();
       await panel.getByText('en nog 100').waitFor({ timeout: 5_000 }); // startOver.names.more
+      expect(await panel.getByRole('rowheader').allInnerTexts()).toEqual(['E-mail\nnaar de prullenbak', 'Agenda\nvoorgoed weg', 'Bestanden\nnaar de prullenbak']); // startOver.toTheBin, .forGood
       await expectItFitsAPhone(page, 'the count of a migration that starts over, with its names');
       await button('Verwijder 1.204 items').focus(); // startOver.remove.many
       await page.keyboard.press('Enter');
@@ -12295,18 +12296,20 @@ describe('Deletions and Failures, rows first, on a phone, in Dutch (0189 T14, F1
       await yes.focus();
       await page.keyboard.press('Enter');
 
-      await panel.getByText('Ownpace verwijdert de kopieën. U kunt deze pagina sluiten.').waitFor({ timeout: 10_000 }); // startOver.removing
+      await panel.getByText('Het is bevestigd. De kopieën gaan een voor een weg. U kunt deze pagina sluiten.').waitFor({ timeout: 10_000 }); // startOver.removing
       await hasTheFocus('the line that says it is removing', line);
       now(says({ state: 'removing', counted, removed: { goes: 310, places: 0, kinds: [] } }));
       await panel.getByText('310 van 1.204 weg.').waitFor({ timeout: 10_000 }); // startOver.removing.soFar
       await button('Stoppen').waitFor({ timeout: 5_000 });
       await expectItFitsAPhone(page, 'a migration while its copies are removed');
 
-      now(says({ state: 'ended', counted, removed: gone, places, endedAt: '2027-01-02T11:00:00.000Z' }, { isADraft: true }));
+      now(says({ state: 'ended', counted, removed: gone, places, moreUnnamed: { file: 1200 }, endedAt: '2027-01-02T11:00:00.000Z' }, { isADraft: true }));
       await panel.getByText('Er zijn 1.203 items verwijderd uit het nieuwe account.').waitFor({ timeout: 10_000 }); // startOver.removed.many
-      expect(await line.innerText()).toContain('Deze migratie is weer een concept.'); // startOver.draft
-      const asked = panel.getByRole('group', { name: 'Mogen deze ook weg?' }); // startOver.places.question
-      expect(await asked.getByRole('checkbox').evaluateAll((boxes) => boxes.map((box) => (box as HTMLInputElement).checked))).toEqual([false, false]);
+      expect(await line.innerText()).toContain('De migratie staat weer aan het begin.'); // startOver.draft
+      const asked = panel.getByRole('group', { name: "Mogen deze lege agenda's en mappen ook weg?" }); // startOver.places.question
+      // The first one is for all of them.
+      expect(await asked.getByRole('checkbox').evaluateAll((boxes) => boxes.map((box) => (box as HTMLInputElement).checked))).toEqual([false, false, false]);
+      expect(await asked.innerText()).toContain('Er zijn er nog meer, die niet in deze lijst staan: Bestanden (1.200).'); // startOver.places.more
       await expectItFitsAPhone(page, 'what came of starting over, and the folders it asks about');
       await asked.getByRole('checkbox', { name: /^Werk/ }).focus();
       await page.keyboard.press('Space');

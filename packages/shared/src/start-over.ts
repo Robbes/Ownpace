@@ -76,7 +76,9 @@ export type WhyItEnded =
   /** What was counted is lost, so nobody knows what was confirmed. */
   | 'count_lost'
   /** The person whose account it is took their permission back. */
-  | 'grant_withdrawn';
+  | 'grant_withdrawn'
+  /** An appliance's mapping file has switched off one of the chosen kinds since, so nobody can open it. */
+  | 'switched_off';
 
 /** Names on the page for each reason and kind, at most. The number beside them is always the whole one. */
 export const NAMES_TOLD = 100;
@@ -149,48 +151,53 @@ export interface StartOverResponse {
   readonly startOver?: StartOver;
   /** Whether the button stands there, and why not. */
   readonly offered: { readonly ok: true; readonly kinds: readonly DiscoveryDomain[] } | { readonly ok: false; readonly why: WhyNotOffered };
+  /** Of which kinds there are copies too, and an appliance's mapping file has switched them off. They are named, and not offered: nobody can open them. */
+  readonly switchedOff?: readonly DiscoveryDomain[];
   /** Whether the migration is a draft after what was removed, for the page to say so. Not once it was started again. */
   readonly isADraft?: true;
 }
 
-/** What the doors refuse with, beside `after_cutover`. */
+/**
+ * What the doors refuse with, beside `after_cutover`. Each stands on a page beside how far it is by then, for the page reads that again. So none of
+ * them says that nothing was removed where something can have gone: by an order before, or by the press of somebody else a moment ago.
+ */
 export const START_OVER_STANDS = {
   error: 'starting_over',
-  message: 'This migration is starting over, so it copies nothing now. Press Stop there first, or wait until it is a draft again.',
-  messageNl: 'Deze migratie begint opnieuw en kopieert nu niets. Druk daar eerst op Stoppen, of wacht tot de migratie weer een concept is.',
+  message: 'This migration is starting over, so this cannot be done now. Wait until that is done, or press Stop under Start over, on the page of the migration.',
+  messageNl: 'Deze migratie begint opnieuw, dus dit kan nu niet. Wacht tot dat klaar is, of kies Stoppen onder Begin opnieuw, op de pagina van de migratie.',
 } as const;
 export const START_OVER_AFTER_CUTOVER = {
   error: 'after_cutover',
-  message: 'You have switched over, so what is in the new account is in use. Nothing was removed. What you do not need there you can delete yourself.',
-  messageNl: 'U bent overgestapt, dus wat in het nieuwe account staat, is in gebruik. Er is niets verwijderd. Wat u daar niet nodig hebt, kunt u zelf verwijderen.',
+  message: 'You have switched over, so what is in the new account is in use. This migration can no longer start over. What you do not need there you can delete yourself.',
+  messageNl: 'U bent overgestapt, dus wat in het nieuwe account staat, is in gebruik. Deze migratie kan niet meer opnieuw beginnen. Wat u daar niet nodig hebt, kunt u zelf verwijderen.',
 } as const;
 export const START_OVER_KINDS_REQUIRED = {
   error: 'kinds_required',
-  message: 'Choose at least one kind of data that this migration copied. Nothing was removed.',
-  messageNl: 'Kies minstens één soort gegevens die deze migratie heeft gekopieerd. Er is niets verwijderd.',
+  message: 'Choose at least one kind of data that this migration copied.',
+  messageNl: 'Kies minstens één soort gegevens die deze migratie heeft gekopieerd.',
 } as const;
 export const START_OVER_COUNT_CHANGED = {
   error: 'count_changed',
-  message: 'The count changed since you opened this page, so nothing was removed. Look at it again, and confirm once more.',
-  messageNl: 'De telling is veranderd sinds u deze pagina opende, dus er is niets verwijderd. Bekijk haar opnieuw en bevestig nog een keer.',
+  message: 'It was counted again since you opened this page, or it was stopped. So this confirmation does not count. Look at how it stands now.',
+  messageNl: 'Er is opnieuw geteld sinds u deze pagina opende, of het is gestopt. Deze bevestiging geldt dus niet. Kijk hoe het er nu voor staat.',
 } as const;
 /** What a press gets while somebody is switching over. */
 export const START_OVER_SWITCH_UNDER_WAY = {
   error: 'switch_under_way',
-  message: 'A switch is being prepared for this migration, so it cannot start over now. Nothing was removed.',
-  messageNl: 'Voor deze migratie wordt een overstap voorbereid, dus opnieuw beginnen kan nu niet. Er is niets verwijderd.',
+  message: 'A switch is being prepared for this migration, so it cannot start over now. If you do not want to switch over, contact us.',
+  messageNl: 'Voor deze migratie wordt een overstap voorbereid, dus opnieuw beginnen kan nu niet. Wilt u toch niet overstappen, neem dan contact met ons op.',
 } as const;
 /** And where the migration is finished. */
 export const START_OVER_FINISHED = {
   error: 'finished',
-  message: 'This migration is finished, so it cannot start over. Nothing was removed.',
-  messageNl: 'Deze migratie is afgerond en kan niet opnieuw beginnen. Er is niets verwijderd.',
+  message: 'This migration is finished, so it cannot start over. What you do not need in the new account you can delete there yourself.',
+  messageNl: 'Deze migratie is afgerond, dus ze kan niet opnieuw beginnen. Wat u in het nieuwe account niet nodig hebt, kunt u daar zelf verwijderen.',
 } as const;
 /** An answer about the places at the end that no longer fits: others are asked about, or the migration was started again. */
 export const START_OVER_PLACES_CHANGED = {
   error: 'places_changed',
-  message: 'This question is no longer open, so nothing was removed. Load the page again to see what is asked now.',
-  messageNl: 'Deze vraag staat niet meer open, dus er is niets verwijderd. Laad de pagina opnieuw om te zien wat er nu wordt gevraagd.',
+  message: 'This question was answered already, or the migration was started again. So nothing was done with this answer. Look at how it stands now.',
+  messageNl: 'Deze vraag is al beantwoord, of de migratie is weer gestart. Met dit antwoord is dus niets gedaan. Kijk hoe het er nu voor staat.',
 } as const;
 /** And one that cannot be read. */
 export const START_OVER_PLACES_REQUIRED = {
