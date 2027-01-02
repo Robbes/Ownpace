@@ -686,6 +686,9 @@ export class MemoryLedger implements Ledger {
       if (isOfIt && r.status === 'tombstoned' && !byThePress && !removed.has(r.naturalKeyHash)) this.rows.delete(key);
     }
     return true;
+    // Nor did anybody decide about the item by having its copy of one folder removed, while this one stood in another.
+    const first = row.placeOf === undefined ? undefined : this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash: row.placeOf });
+    if (first !== undefined && this.rows.get(first)?.status === 'tombstoned') this.rows.delete(first);
   }
 
   /** Mirrors `PgLedger.draftAgain`, for the rows, the cursors, the places and the checklist of these kinds. */
