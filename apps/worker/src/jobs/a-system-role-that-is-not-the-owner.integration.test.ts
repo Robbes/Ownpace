@@ -233,7 +233,8 @@ const EXPECTED: Record<string, readonly string[]> = {
   billing_party: PURGED_ONLY('name,tenant_id'),
   item: PURGED_ONLY(),
   sync_checkpoint: PURGED_ONLY(),
-  cursor: PURGED_ONLY(),
+  // And which migration has an order to start over, which the tick reads by its key (workplan 0190 T5, managed 0084). It writes none.
+  cursor: PURGED_ONLY('cursor_value,folder_path,mapping_id,tenant_id'),
   collection_mapping: PURGED_ONLY(),
   verification_run: PURGED_ONLY(),
   verification: PURGED_ONLY(),
