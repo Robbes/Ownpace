@@ -464,7 +464,8 @@ export class PgLedger implements Ledger {
             isNull(schemaPg.item.movedToNaturalKeyHash),
             and(
               // Not by *Remove the old copy*, which answers the move in the same statement (`listDeletions`, `removedByRelocation`).
-              sql`${schemaPg.item.moveAcknowledgedAt} IS DISTINCT FROM ${schemaPg.item.deletionAppliedAt}`,
+              // (By its owner's own hand no press is on the row at all.)
+              sql`(${schemaPg.item.deletionAppliedAt} IS NULL OR ${schemaPg.item.moveAcknowledgedAt} IS DISTINCT FROM ${schemaPg.item.deletionAppliedAt})`,
               // Nor of a file that only moved, and has its copy where it went: by its number, that one is this very file.
               sql`NOT EXISTS (SELECT 1 FROM ${schemaPg.item} AS went WHERE went.tenant_id = ${tenantId} AND went.mapping_id = ${mappingId} AND went.natural_key_hash = ${schemaPg.item.movedToNaturalKeyHash} AND went.source_ref_href = ${schemaPg.item.sourceRefHref} AND went.status <> 'tombstoned')`,
             ),
@@ -510,6 +511,7 @@ export class PgLedger implements Ledger {
     now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'> & {
       readonly placeOf?: string | null;
       readonly gaveWayTo?: string | null;
+      readonly removed?: true;
     },
   ): Promise<boolean> {
     const under = (key: string) =>
@@ -538,6 +540,18 @@ export class PgLedger implements Ledger {
         ...(now.naturalKey !== undefined && now.naturalKey !== '' ? { naturalKey: now.naturalKey } : {}),
         ...(now.collection !== undefined ? { collection: now.collection } : {}),
         ...(now.sourceRef !== undefined ? { sourceRefHref: now.sourceRef } : {}),
+        // Nobody is asked about it any more, as moved (`listMoves`) or as thrown away. That it moved is kept, for such a file has its copy
+        // where it went, and another one when it is back (`removedKeys`).
+        ...(now.removed
+          ? {
+              status: 'tombstoned' as const,
+              movedRecordedAt: null,
+              deletionReportedAt: null,
+              deletionTrashedAt: null,
+              deletionAcknowledgedAt: null,
+              absentPasses: 0,
+            }
+          : {}),
         ...(now.gaveWayTo !== undefined
           ? { supersededByNaturalKeyHash: now.gaveWayTo, supersededAt: now.gaveWayTo === null ? null : sql`now()` }
           : {}),

@@ -609,7 +609,7 @@ export class MemoryLedger implements Ledger {
         r.mappingId === mappingId &&
         r.itemType === domain &&
         r.status === 'tombstoned' &&
-        (r.movedToNaturalKeyHash === undefined || (r.moveAcknowledgedAt !== r.deletionAppliedAt && !isWhereItWent(r))),
+        (r.movedToNaturalKeyHash === undefined || ((r.deletionAppliedAt === undefined || r.moveAcknowledgedAt !== r.deletionAppliedAt) && !isWhereItWent(r))),
     );
     return Promise.resolve(removed.map((r) => r.naturalKeyHash));
   }
@@ -633,7 +633,7 @@ export class MemoryLedger implements Ledger {
     mappingId: LedgerRecord['mappingId'],
     domain: LedgerRecord['itemType'],
     naturalKeyHash: string,
-    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'> & { readonly placeOf?: string | null; readonly gaveWayTo?: string | null },
+    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'> & { readonly placeOf?: string | null; readonly gaveWayTo?: string | null; readonly removed?: true },
   ): Promise<boolean> {
     const keyOf = (key: string) => this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash: key });
     const taken = this.rows.get(keyOf(now.naturalKeyHash));
@@ -666,6 +666,9 @@ export class MemoryLedger implements Ledger {
       ...(now.collection !== undefined ? { collection: now.collection } : {}),
       ...(now.sourceRef !== undefined ? { sourceRef: now.sourceRef } : {}),
       ...(now.gaveWayTo !== undefined ? { supersededByNaturalKeyHash: now.gaveWayTo ?? undefined } : {}),
+      ...(now.removed
+        ? { status: 'tombstoned' as const, movedRecordedAt: undefined, deletionReportedAt: undefined, deletionTrashedAt: undefined, deletionAcknowledgedAt: undefined, absentPasses: 0 }
+        : {}),
     });
     for (const [key, other] of this.rows) {
       if (other.tenantId !== tenantId || other.mappingId !== mappingId || other.itemType !== domain || key === keyOf(now.naturalKeyHash)) continue;

@@ -2654,6 +2654,9 @@ export interface Ledger {
    *
    * With `gaveWayTo`, it gave its name away to the item under that key, or with null to none any more: one that its
    * owner migrates without, whose name another file has (0058 T28). No count and no list speaks of it from then on.
+   *
+   * With `removed`, its copy is not ours any more, and by its owner's own hand in the new account: they threw it away there, or worked on it,
+   * or it was theirs all along (0058 T30). It is known as one that was removed here on a press is, and is not made again.
    */
   renameItem?(
     tenantId: TenantId,
@@ -2663,10 +2666,11 @@ export interface Ledger {
     now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'> & {
       readonly placeOf?: string | null;
       readonly gaveWayTo?: string | null;
+      readonly removed?: true;
     },
   ): Promise<boolean>;
   /**
-   * The keys of the rows whose copy was removed here by *Delete it here too*, and not by *Remove the old copy* (0058 T26). Not of a file that
+   * The keys of the rows whose copy was removed here by *Delete it here too*, or by its owner there (`removed`), and not by *Remove the old copy* (0058 T26). Not of a file that
    * only moved, whose own row stands where it went. Asked once in a pass over files, which knows by them a removed file whose name another
    * one has had since. OPTIONAL: without it, a name stays closed.
    */
