@@ -173,7 +173,14 @@ describe('starting over, on the appliance', () => {
       // Over is over: it can be started.
       expect((await ask('start', {})).status).toBe(200);
     });
-    expect((await sql(`SELECT actor, action, detail FROM audit_log WHERE action LIKE 'start_over.%' ORDER BY at`)).map(({ actor, action, detail }) => [actor, action, detail])).toEqual([
+    const written = (await sql(`SELECT actor, action, detail FROM audit_log WHERE action LIKE 'start_over.%' ORDER BY at`)).map(({ actor, action, detail }) => [actor, action, detail] as const);
+    // Nobody is at home at these accounts. A press has one run ask them, and not a second one right after it.
+    expect(written.filter(([actor]) => actor !== 'operator').map(([actor, action]) => [actor, action])).toEqual([
+      ['system:starting-over', 'start_over.counted'],
+      ['system:starting-over', 'start_over.removed'],
+      ['system:starting-over', 'start_over.removed'],
+    ]);
+    expect(written.filter(([actor]) => actor === 'operator')).toEqual([
       ['operator', 'start_over.ordered', { mappingId: ROW, kinds: ['file'] }],
       ['operator', 'start_over.confirmed', { mappingId: ROW, kinds: ['file'], count: 1 }],
       ['operator', 'start_over.places', { mappingId: ROW, kinds: ['file'], count: 1 }],

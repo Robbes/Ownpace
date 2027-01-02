@@ -53,7 +53,7 @@ import {
   qualificationReportLines,
   qualifyAccount,
 } from '@openmig/orchestration/account-qualification';
-import { compareRevision, revisionSnapshotOf, type RevisionSnapshot, isCredentialRefusal, refusalText, SCOPE_MANIFEST, DELETION_CONFIRMATIONS, DISCOVERY_DOMAINS, carriesGoogleNativeFiles, buildCompletionReport, buildDomainStatusReports, foundByDomain, renderCompletionReportMarkdown, phasesOfTheMigration, pathRunsNow, stepFrom, stopReasonOf, dataTypesPastCutover, HALT_IN_WORDS, countFirstCopy, firstCopyOf, NAMED_PER_REASON, notCopiedStatuses, readWindowView, WINDOWED_DOMAINS, ignoredDeleteSwitchWarning, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_SWITCHED_OVER, type CountedFirstCopy, type FirstCopyFacts } from '@openmig/shared';
+import { loggableWords, compareRevision, revisionSnapshotOf, type RevisionSnapshot, isCredentialRefusal, refusalText, SCOPE_MANIFEST, DELETION_CONFIRMATIONS, DISCOVERY_DOMAINS, carriesGoogleNativeFiles, buildCompletionReport, buildDomainStatusReports, foundByDomain, renderCompletionReportMarkdown, phasesOfTheMigration, pathRunsNow, stepFrom, stopReasonOf, dataTypesPastCutover, HALT_IN_WORDS, countFirstCopy, firstCopyOf, NAMED_PER_REASON, notCopiedStatuses, readWindowView, WINDOWED_DOMAINS, ignoredDeleteSwitchWarning, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_SWITCHED_OVER, type CountedFirstCopy, type FirstCopyFacts } from '@openmig/shared';
 // The operating contract (ADR-0026): the queue shapes and the operator-facing
 // prose that goes with them, shared with the UI and the managed edition so the
 // three cannot drift apart in the explanations that stop somebody destroying
@@ -1238,19 +1238,17 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
     return mappings.length > 0;
   };
   /**
-   * A pass for what was pressed, at once and not waited for. One that runs already is joined, and that one may have begun before the press. So where
-   * the order still has something to do then, one more follows. It is on the schedule as well, for an account that takes several.
+   * A run for what was pressed, at once and not waited for. One that is going already is joined, and that one may have begun before the press. So
+   * where the order still asks for a run then, one more follows, but never at once for an account that gave no answer. What is left after that
+   * goes on by itself (3b2 below).
    */
   const startOverInAPass = (m: LoadedMapping): void => {
-    const pass = () => scheduler.runOnce(m.config.mappingId, runMapping(m));
-    const tenantId = m.config.tenantId as string;
-    scheduleMapping(m);
+    const run = () => scheduler.runOnce(m.config.mappingId, runMapping(m));
     void (async () => {
-      await pass();
-      const now = await withTenant(persistenceBackend.driver, tenantId, (tdb) => readStartOverPage(tdb, tenantId, m.mailboxMappingId, new Date()));
-      if (['counting', 'removing'].includes(now?.startOver?.state ?? '')) await pass();
+      await run();
+      await ordersToStartOver.goOn([m], () => void run());
     })().catch((err: unknown) => {
-      log.error(`[selfhost] ${m.config.mappingId}: the pass for starting over failed. The next one goes on with it:`, err);
+      log.error(`[selfhost] ${m.config.mappingId}: the run for starting over failed. The next one goes on with it:`, loggableWords(err));
     });
   };
 
