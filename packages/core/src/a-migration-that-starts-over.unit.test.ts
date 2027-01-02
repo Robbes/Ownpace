@@ -261,6 +261,59 @@ describe('an old account that is not itself', () => {
   });
 });
 
+describe('an old account that somebody empties while the copies go', () => {
+  /** Each removal takes a minute, by the clock that the run goes by. */
+  const eachTakesAMinute = (all: ReturnType<typeof startingOver>, and: (removed: number) => void = () => undefined) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    let removed = 0;
+    all.state.before = (what) => {
+      if (what !== 'remove') return;
+      vi.setSystemTime(Date.now() + 60_000);
+      and((removed += 1));
+    };
+  };
+  const copied = async (many: number) => {
+    const all = startingOver();
+    for (let n = 0; n < many; n += 1) all.put(`${n}.txt`);
+    await all.pass();
+    return all;
+  };
+  it('is read again after five minutes: what is gone there by then stays here', async () => {
+    const all = await copied(18);
+    eachTakesAMinute(all, (removed) => {
+      if (removed === 2) all.old.clear();
+    });
+    const over = await all.startsOver();
+    // Those of the first five minutes went by the first reading.
+    expect([all.changes.length, all.there.size, over.removed!.kinds[0]!.stays]).toEqual([5, 13, [expect.objectContaining({ why: 'only_copy', count: 13 })]]);
+  });
+
+  it('and of more than a few, where far less is there than was counted, nothing more goes', async () => {
+    const all = await copied(40);
+    eachTakesAMinute(all, (removed) => {
+      if (removed === 2) for (let n = 0; n < 20; n += 1) all.old.delete(`id:${n}.txt`);
+    });
+    expect((await all.startsOver()).because).toBe('old_account_has_less');
+    expect(all.there.size).toBe(35);
+  });
+
+  it('a reading that took long holds for five times as long', async () => {
+    const all = await copied(18);
+    eachTakesAMinute(all);
+    const source = all.passDeps.source as { listFolders: typeof all.passDeps.source.listFolders };
+    const list = source.listFolders;
+    let readings = 0;
+    source.listFolders = async () => {
+      readings += 1;
+      vi.setSystemTime(Date.now() + 2 * 60_000);
+      return list();
+    };
+    expect((await all.startsOver()).because).toBeUndefined();
+    // For the count, for the removal, and once more after ten minutes.
+    expect([all.there.size, readings]).toEqual([0, 3]);
+  });
+});
+
 describe('an end that is an end', () => {
   it('a switch ends it, and undoing the switch does not bring it back', async () => {
     const all = await copied();

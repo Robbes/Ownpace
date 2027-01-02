@@ -7,7 +7,8 @@
  *   asks it again, and only then removes (`removeForAStartOver`).
  * - **What was counted as staying stays**, whatever is true by now.
  * - **The old account is read whole, in the run that removes** (`readTheOldAccount`), of every kind before the first copy of any goes. Where
- *   far less is there than was counted, nothing more goes.
+ *   far less is there than was counted, nothing more goes. And it is read again after a while, for a removal can take an hour, and somebody
+ *   can empty the old account meanwhile (`A_READING_HOLDS_FOR_MS`).
  * - **Written down before, and after.** Which one is about to go, and then, in one transaction, that its row is gone and how many went. A run
  *   can be killed at any point. The next one finds the one that was being removed, and a copy that is gone then is that one.
  * - **The places go last**, the deepest first and only while empty. What nobody wrote down who made is asked about.
@@ -72,6 +73,12 @@ export interface StartOverInThisPass {
 
 /** How much of a run the reading may take. What had no turn by then is not read, and stays. */
 const READING_TAKES_AT_MOST = 0.6;
+/**
+ * How long a removal goes by one reading. Then the old account is read again, before the next copy goes: what its owner threw away there since can
+ * be in ours alone. One that took long holds for so many times as long as it took, or a large account would be read for an hour and nothing would go.
+ */
+const A_READING_HOLDS_FOR_MS = 5 * 60_000;
+const OR_SO_MANY_TIMES_ITS_OWN = 5;
 /** So many rows at once. */
 const ROWS_AT_ONCE = 500;
 /** And so many of them are looked at side by side. Removed they are one by one. */
@@ -84,6 +91,12 @@ export const TRIES_OF_A_START_OVER = 10;
 const NOTE_A_COUNT_EVERY_MS = 15_000;
 /** How many places are asked about at most. */
 const PLACES_ASKED_AT_MOST = 500;
+
+/** What was read of the old account, and until when a removal goes by it. */
+interface AReading {
+  readonly holds: WhatTheOldAccountHolds;
+  readonly until: number;
+}
 
 /** What ends a run before its step is through. */
 class Ends extends Error {
@@ -324,17 +337,12 @@ class Run {
     if (counted?.endedAt === undefined || counted.endedAt !== this.#order.confirmed!.countedAt) return this.#end('count_lost');
 
     // Every kind is read before the first copy of any goes: an old account that is not itself today is so for all of them.
-    const held = new Map<DiscoveryDomain, { readonly holds: WhatTheOldAccountHolds; readonly toldToStay: (row: LedgerRecord) => WhyItStays | undefined }>();
+    const held = new Map<DiscoveryDomain, { readonly read: AReading; readonly toldToStay: (row: LedgerRecord) => WhyItStays | undefined }>();
     const readingEnds = this.#readingEnds();
     for (const domain of this.#order.kinds) {
       if (this.#kind(domain).done) continue;
       const toldToStay = whoWasToldToStay(counted, domain);
-      await this.#opened(domain, async (opened) => {
-        const holds = await opened.read(readingEnds).catch((err: unknown) => this.#noAnswer(domain, err));
-        // Of those that were there when they were counted.
-        if (await this.#tooMuchIsMissing(domain, holds, (row) => toldToStay(row) === undefined)) await this.#end('old_account_has_less');
-        held.set(domain, { holds, toldToStay });
-      });
+      held.set(domain, { read: await this.#opened(domain, (opened) => this.#read(domain, opened, readingEnds, toldToStay)), toldToStay });
       await this.mayGoOn();
     }
 
@@ -342,10 +350,11 @@ class Run {
     await ledger.aboutToStartOver!(tenantId, mappingId, this.#order.kinds);
     await noteStartedOver(this.#of);
 
-    for (const [domain, { holds, toldToStay }] of held) {
-      await this.#opened(domain, (opened) =>
-        this.#removeOne(domain, { ledger, target: opened.target, holds, toldToStay, ...(opened.targetFolderPrefix !== undefined ? { targetFolderPrefix: opened.targetFolderPrefix } : {}) }),
-      );
+    for (const [domain, { read, toldToStay }] of held) {
+      await this.#opened(domain, (opened) => {
+        const copy = { ledger, target: opened.target, toldToStay, ...(opened.targetFolderPrefix !== undefined ? { targetFolderPrefix: opened.targetFolderPrefix } : {}) };
+        return this.#removeOne(domain, copy, read, () => this.#read(domain, opened, this.#until, toldToStay));
+      });
     }
     for (const domain of this.#order.kinds) await this.#opened(domain, ({ target }) => this.#removePlaces(domain, target, counted.collections?.[domain] ?? []));
     await this.mayGoOn();
@@ -354,8 +363,20 @@ class Run {
     await this.#note();
   }
 
-  async #removeOne(domain: DiscoveryDomain, copy: CopyOfAStartOver): Promise<void> {
+  /** The old account, read for a removal, and until when it goes by that. Ends the order where far less is there than when it was counted. */
+  async #read(domain: DiscoveryDomain, opened: OpenedForStartingOver, until: number, toldToStay: (row: LedgerRecord) => WhyItStays | undefined): Promise<AReading> {
+    const began = Date.now();
+    const holds = await opened.read(until).catch((err: unknown) => this.#noAnswer(domain, err));
+    const took = Date.now() - began;
+    // Of those that were there when they were counted.
+    if (await this.#tooMuchIsMissing(domain, holds, (row) => toldToStay(row) === undefined)) await this.#end('old_account_has_less');
+    return { holds, until: began + took + Math.max(A_READING_HOLDS_FOR_MS, took * OR_SO_MANY_TIMES_ITS_OWN) };
+  }
+
+  async #removeOne(domain: DiscoveryDomain, asked: Omit<CopyOfAStartOver, 'holds'>, read: AReading, again: () => Promise<AReading>): Promise<void> {
     const { ledger, tenantId, mappingId } = this.#deps;
+    let now = read;
+    const copy: CopyOfAStartOver = { ...asked, holds: { has: (row) => now.holds.has(row) } };
     const unfinished = this.#soFar.sending?.domain === domain ? this.#soFar.sending.key : undefined;
     if (unfinished !== undefined) {
       const row = await ledger.find(tenantId, mappingId, domain, unfinished);
@@ -365,6 +386,11 @@ class Run {
     for await (const rows of this.#rowsOf(domain, this.#kind(domain).after)) {
       for (const listed of rows) {
         await this.mayGoOn();
+        if (Date.now() >= now.until) {
+          now = await again();
+          // That took its time. Where the run's was up before it was through, it is not whole.
+          await this.mayGoOn();
+        }
         // Read again: it can have gone along with another one that had the same copy.
         const row = await ledger.find(tenantId, mappingId, domain, listed.naturalKeyHash);
         if (row !== undefined) await this.#removeCopy(domain, copy, row, false);
