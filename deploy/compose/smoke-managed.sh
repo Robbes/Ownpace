@@ -35,6 +35,10 @@
 #     one's quota is taken to nothing after the first copy: five passes say so,
 #     its owners get one mail of it, one letter is left behind, and with room
 #     again the rest goes along (0110). About a minute.
+#   Starting over — two accounts of its own at the demo Nextcloud. One press
+#     removes the old copy of a file that moved (0058 T31), and then files and a
+#     calendar start over: counted, confirmed, removed, and copied once more
+#     (0190). A minute and a half, most of it a wait of the product's own.
 #   The endings — End for one data type, Keep copying for another and Read
 #     everything back, on two migrations of its own, and what the next tick
 #     then runs (0179 T10), and the mail that each is finished once both are
@@ -89,6 +93,8 @@
 #                            may take to settle before the verdict, in POLL_SLEEPs.
 #   SMOKE_TICK_POLLS (75)    how long the scheduled tick may take to run what was
 #                            kept again, after the endings, in POLL_SLEEPs.
+#   SMOKE_OVER_POLLS (90)    how long a removal by starting over may take, in
+#                            POLL_SLEEPs.
 #   SMOKE_WORKER_CONTAINER (<project>-worker) SMOKE_WORKER_LOG (beside SMOKE_OUT,
 #                            `-worker.log` for its extension) on pg-boss.
 #   SMOKE_TARGET_DAV_USER/PASSWORD (tenant-b-target) the other end of the apply
@@ -10130,6 +10136,417 @@ if fu_take_back; then
   echo "both accounts with all that was in them, and the migration, are taken back"
 else
   fail_at "the section of the data type that stopped could not take back what it added"
+fi
+
+# ---------- old copies that go with one press, and a migration that starts over (workplans 0058 T31 and T32, 0190) ----------
+#
+# Two presses take our copies out of a new account, and nothing else: *Remove all
+# old copies* and *Start over*. Each keeps an order, and the worker carries it out
+# in the place where a pass runs. Nothing had pressed either on a running stack. Only
+# there the press has to reach the queue, and the role of the tick has to be allowed
+# to read what was ordered.
+#
+#  1. two accounts of this run's own at the demo Nextcloud. Three files in two folders
+#     and an event in a calendar go from the old one to the new one. In the new one
+#     their owner then changes a copy, and puts a file of their own beside it;
+#  2. A FOLDER GETS ANOTHER NAME in the old account. The next pass copies its file
+#     once more, under that name. One press removes the old copy, and the page says
+#     how many went;
+#  3. THEY START OVER. It is counted first, and nothing goes by that. The count says how
+#     many go, and that the changed file stays, and why. Until all is over *Sync now* is
+#     refused;
+#  4. THEY CONFIRM THAT NUMBER, and the copies go, with the folders and the calendar that
+#     we made. What is theirs stays as it was, and so does the whole old account;
+#  5. they start again, and all that went is there once more, and once.
+#
+# TWO MIGRATIONS, for a WebDAV account has files alone, and a CalDAV account
+# calendars and tasks. Both go into the one new account, where only one at a time may take
+# copies out. So the files start over, and then the calendar.
+#
+# THE RUN WRITES ONE THING IN THE DATABASE: the number of the file that moved. *Remove
+# all old copies* is for a file that the old account knows by a number of its own, as
+# Google Drive, OneDrive, Dropbox and Box do. We know a WebDAV file by its address, and that
+# is another one after the move. So the press is refused first, as it should be. Then
+# the old copy's row gets the address at which the file is now, as if it were its number.
+#
+# Most of its time is the product's own: after the first copy of a kind went, the old
+# account is asked again half a minute later whether it still has it.
+#
+# It borrows the helpers of the sections above, under a name of its own, and leaves
+# nothing behind, as they do.
+note "old copies that go with one press, and a migration that starts over (0058 T31, 0190)"
+GC_PREFIX="gate: started over"
+GC_OURS="tenant_id = '${APPLY_TENANT}' AND mapping_id IN (SELECT id FROM mailbox_mapping WHERE tenant_id = '${APPLY_TENANT}' AND name LIKE '${GC_PREFIX}%')"
+FU_TAG="openmig-gate-over-"
+FU_RUN="${FU_TAG}$(date -u +%Y%m%d-%H%M%S)-$$"
+FU_OLD="${FU_RUN}-old@example.test"
+FU_NEW="${FU_RUN}-new@example.test"
+FU_PASSWORD="$(head -c 24 /dev/urandom | base64 | tr -d '/+=\n')-Aa1"
+FU_MAPPING=""
+FU_ACCOUNT=""
+FU_STATE=""
+SO_FILES=""
+SO_DATES=""
+SO_SAYS=""
+# How long a removal may take: the half minute above, and a minute more for the tick,
+# which starts the next run where one ended before its end.
+SO_POLLS="${SMOKE_OVER_POLLS:-90}"
+
+# so_file <old|new> <method> <path> [what it says] — that request about a file or a
+# folder: the code that answered. The old account has them all in one folder.
+so_file() {
+  local account="$FU_NEW" path="$3" out args=()
+  [ "$1" = new ] || { account="$FU_OLD"; path="spullen/$3"; }
+  [ "$#" -lt 4 ] || args=(-H 'Content-Type: text/plain' --data-binary "$4 of ${FU_RUN}")
+  out="$(fu_dav "$account" "$2" "$path" ${args[@]+"${args[@]}"})"
+  echo "${out##*$'\n'}"
+}
+
+# so_hrefs — each address in a listing on standard input, one a line. Not that of a
+# calendar that was thrown away: Nextcloud keeps it at its address for a while.
+so_hrefs() {
+  tr -d '\n' | sed -E 's#</([a-zA-Z]+:)?response>#\n#g' | grep -v 'deleted-calendar' |
+    grep -oE '<([a-zA-Z]+:)?href>[^<]+' | sed -E 's/^[^>]*>//' || true
+}
+
+# so_holds <old|new> — everything of this section in that account: each folder, each
+# file with what it says, then each calendar and each event. What does not say what
+# this run wrote is shown with its code, and a listing that failed too.
+so_holds() {
+  local account="$FU_NEW" under="" folder href name out held=""
+  [ "$1" = new ] || { account="$FU_OLD"; under="spullen/"; }
+  for folder in kantoor reis werk; do
+    out="$(fu_dav "$account" PROPFIND "${under}${folder}/" -H 'Depth: 1')"
+    case "${out##*$'\n'}" in
+      207) held="${held} ${folder}/" ;;
+      404) continue ;;
+      *) held="${held} ${folder}/(${out##*$'\n'})"; continue ;;
+    esac
+    while IFS= read -r href; do
+      name="${href##*/}"
+      # A folder's own address ends in a slash.
+      [ -n "$name" ] || continue
+      out="$(fu_dav "$account" GET "${under}${folder}/${name}")"
+      case "$out" in
+        *" of ${FU_RUN}"$'\n'200) held="${held} ${name}=${out%" of ${FU_RUN}"$'\n'200}" ;;
+        *) held="${held} ${name}(${out##*$'\n'})" ;;
+      esac
+    done < <(so_hrefs <<<"$out" | sort)
+  done
+  out="$(sr_dav "$account" PROPFIND "/calendars/${account}/" -H 'Depth: 1' -H 'Content-Type: application/xml' \
+    --data-binary '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>')"
+  [ "${out##*$'\n'}" = "207" ] || held="${held} calendars(${out##*$'\n'})"
+  while IFS= read -r folder; do
+    held="${held} agenda/"
+    while IFS= read -r href; do
+      out="$(sr_dav "$account" GET "${href#*/remote.php/dav}")"
+      case "$out" in
+        *"UID:${FU_RUN}-trip"*$'\n'200) held="${held} trip" ;;
+        *) held="${held} ${href##*/}(${out##*$'\n'})" ;;
+      esac
+    done < <(sr_dav "$account" PROPFIND "${folder#*/remote.php/dav}" -H 'Depth: 1' | so_hrefs | grep '[.]ics$')
+  done < <(so_hrefs <<<"$out" | grep -E '/reizen[^/]*/$')
+  echo "${held# }"
+}
+
+# so_press <migration> <path after its own> [json] — what a press answered: its code,
+# and the step that it is at then or why it was refused.
+so_press() {
+  local code body json="${3:-}"
+  [ -n "$json" ] || json='{}'
+  read -r code body <<<"$(http POST "$API/api/migrations/$1/$2" "$APPLY_TOKEN" "$json")"
+  echo "${code} $(jq -r '.error // .startOver.state // .oldCopies.state // "?"' <<<"$body" 2>/dev/null || echo "?")"
+}
+
+# so_says <migration> — how far starting over is, as its page tells it: the step, why it
+# ended where that was too early, and of what was counted, or went by now, how many go,
+# how many were gone already, and each reason why something stays, with what it is.
+so_says() {
+  local code body
+  read -r code body <<<"$(http GET "$API/api/migrations/$1/start-over" "$APPLY_TOKEN")"
+  [ "$code" = "200" ] || { echo "unread (HTTP ${code})"; return 0; }
+  jq -r '.isADraft as $draft | .startOver // {state: "no order"} | (.removed // .counted) as $n
+    | .state + (if .because then " (\(.because))" else "" end)
+      + (if $n then ": \($n.goes) go" else "" end)
+      + ([$n.kinds[]? | select(.alreadyGone > 0) | ", \(.alreadyGone) gone already"] | join(""))
+      + ([$n.kinds[]?.stays[] | ", \(.count) \(.why) \(.names // [] | join("; "))"] | join(""))
+      + (if .removed then ", \(.removed.places) emptied" else "" end)
+      + (if $draft then ", a draft" else "" end)' <<<"$body" 2>/dev/null || echo "unread"
+}
+
+# so_until <migration> <counted|ended> <polls> — SO_SAYS, once it is that far or over.
+so_until() {
+  local i=0
+  while [ "$i" -lt "$3" ]; do
+    SO_SAYS="$(so_says "$1")"
+    case "$SO_SAYS" in "$2"* | ended*) return 0 ;; esac
+    sleep "$POLL_SLEEP"
+    i=$((i + 1))
+  done
+  SO_SAYS="not ${2} after $((i * POLL_SLEEP))s: ${SO_SAYS}"
+}
+
+# so_confirm <migration> — the press on the number that its page shows, by the time of
+# that count, and then how it ended, in SO_SAYS.
+so_confirm() {
+  local body pressed
+  body="$(http GET "$API/api/migrations/$1/start-over" "$APPLY_TOKEN")"
+  pressed="$(so_press "$1" start-over/confirm "$(jq -c '.startOver.counted | {countedAt: .at, goes}' <<<"${body#* }" 2>/dev/null)")"
+  if [ "$pressed" = "202 removing" ]; then so_until "$1" ended "$SO_POLLS"; else SO_SAYS="the press answered ${pressed}"; fi
+}
+
+# so_copied — both migrations started, and how their first passes ended: "copied", or
+# what the two presses answered and how many of the two completed and failed.
+so_copied() {
+  local pressed state="" i=0
+  pressed="$(http POST "$API/api/migrations/$SO_FILES/start" "$APPLY_TOKEN" '{}')"
+  pressed="${pressed%% *} $(http POST "$API/api/migrations/$SO_DATES/start" "$APPLY_TOKEN" '{}')"
+  pressed="${pressed:0:7}"
+  while [ "$pressed" = "200 200" ] && [ "$i" -lt "$POLLS" ]; do
+    state="$(q "SELECT count(*) FILTER (WHERE state = 'completed') || ' completed, ' || count(*) FILTER (WHERE state = 'failed') || ' failed' FROM migration_status WHERE ${GC_OURS}")"
+    case "$state" in "2 completed, 0 failed") echo "copied"; return 0 ;; *" 0 failed") ;; *failed) break ;; esac
+    sleep "$POLL_SLEEP"
+    i=$((i + 1))
+  done
+  echo "the presses answered ${pressed}, and after $((i * POLL_SLEEP))s: ${state:-nothing read}"
+}
+
+# so_moved — what the page asks about files that moved: each with where to, and " (one
+# file)" where its number says that the two copies are of one; then a bar, and how far
+# the press for all of them is, with how many went and how many stay.
+so_moved() {
+  local code body
+  read -r code body <<<"$(http GET "$API/api/migrations/$SO_FILES/moves" "$APPLY_TOKEN")"
+  [ "$code" = "200" ] || { echo "unread (HTTP ${code})"; return 0; }
+  jq -r --arg m "$SO_FILES" '.[$m] | ([.open[] | "\(.displayName) to \(.to)\(if .sameFile then " (one file)" else "" end)"] | sort | join(", "))
+    + "|" + (.oldCopies // {} | if .state then "\(.state) \(.removed) \([.stayed[].count] | add // 0)" else "" end)' <<<"$body" 2>/dev/null || echo "unread"
+}
+
+# so_old_copies — *Remove all old copies*, as the page presses it for one file: by how
+# many there are, and when the newest of them was told as moved.
+so_old_copies() {
+  local body
+  body="$(http GET "$API/api/migrations/$SO_FILES/moves" "$APPLY_TOKEN")"
+  so_press "$SO_FILES" moves/old-copies "$(jq -c --arg m "$SO_FILES" '{count: 1, upTo: ([.[$m].open[].recordedAt] | max)}' <<<"${body#* }" 2>/dev/null)"
+}
+
+# so_take_back — what stands of an order is stopped first, for until then a migration
+# cannot be deleted and the tick goes on with it. Then as the sections above.
+so_take_back() {
+  local id pressed
+  for id in $(q "SELECT id FROM mailbox_mapping WHERE tenant_id = '${APPLY_TENANT}' AND name LIKE '${GC_PREFIX}%'"); do
+    pressed="$(so_press "$id" start-over/stop)"
+    case "$pressed" in 200*) ;; *) echo "stopping what was ordered of migration $id answered ${pressed}"; return 1 ;; esac
+  done
+  fu_take_back
+}
+
+if ! so_take_back; then
+  fail_at "an earlier run's migration that started over could not be taken back"
+fi
+
+# 1. FILES AND A CALENDAR, AND WHAT THEIR OWNER THEN DOES IN THE NEW ACCOUNT.
+SO_OLD="reis/ berg.txt=mountain strand.txt=beach werk/ plan.txt=plan agenda/ trip"
+SO_THEIRS="reis/ berg.txt=mountain, higher eigen.txt=their own"
+SO_COPIED=""
+if ! fu_occ user:add --password-from-env "$FU_OLD" >/dev/null 2>&1 || ! fu_occ user:add --password-from-env "$FU_NEW" >/dev/null 2>&1; then
+  fail_at "the demo Nextcloud made no accounts of this run's own for a migration that starts over"
+else
+  # An account's first request makes its calendar, with an example event in it.
+  put=""
+  for i in "$FU_OLD" "$FU_NEW"; do
+    out="$(sr_dav "$i" PROPFIND "/principals/users/${i}/" -H 'Depth: 0')"
+    put="${put}${out##*$'\n'} "
+  done
+  emptied="$(sr_emptied "$FU_OLD"), $(sr_emptied "$FU_NEW")"
+  for i in "" reis werk; do put="${put}$(so_file old MKCOL "$i") "; done
+  put="${put}$(so_file old PUT reis/berg.txt mountain) $(so_file old PUT reis/strand.txt beach) $(so_file old PUT werk/plan.txt plan) "
+  out="$(sr_dav "$FU_OLD" MKCALENDAR "/calendars/${FU_OLD}/reizen/" -H 'Content-Type: application/xml' \
+    --data-binary '<?xml version="1.0"?><c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:set><d:prop><d:displayname>Reizen</d:displayname><c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>')"
+  put="${put}${out##*$'\n'} "
+  out="$(sr_dav "$FU_OLD" PUT "/calendars/${FU_OLD}/reizen/trip.ics" -H 'Content-Type: text/calendar; charset=utf-8' \
+    --data-binary "BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Ownpace//managed smoke//EN
+BEGIN:VEVENT
+UID:${FU_RUN}-trip
+DTSTAMP:20260101T000000Z
+DTSTART:20270105T090000Z
+DTEND:20270105T100000Z
+SUMMARY:A trip of ${FU_RUN}
+END:VEVENT
+END:VCALENDAR")"
+  put="${put}${out##*$'\n'}"
+  if ! [[ "$emptied" =~ ^207(\ 204)*,\ 207(\ 204)*$ ]] || [ "$put" != "207 207 201 201 201 201 201 201 201 201" ]; then
+    echo "emptying the two calendars that Nextcloud made answered '${emptied}'; the two accounts, three folders, three files, a calendar and an event answered '${put}' (expected '207' for each listing and '204' for each object in it, and 207 twice and 201 eight times)"
+    fail_at "this run's own old account did not take its files and its event"
+  else
+    read -r code body <<<"$(FU_TYPED="$FU_PASSWORD" jq -nc --arg u "$FU_NEW" --arg url "$GC_NC_URL" --arg name "$GC_PREFIX (destination)" \
+      '{role:"target", type:"nextcloud", displayName:$name, values:{url:$url, username:$u, password:$ENV.FU_TYPED}}' |
+      rc_send POST connections)"
+    FU_ACCOUNT="$(jq -r '.id // empty' <<<"$body" 2>/dev/null)"
+    if [ "$code" != "201" ] || [ -z "$FU_ACCOUNT" ]; then
+      echo "saving the new account answered $code: ${body:0:250}"
+      fail_at "this run's own new account could not be saved, so nothing started over"
+      FU_ACCOUNT=""
+    fi
+  fi
+fi
+# so_migration <source type> <its url> <data type> — the id of that migration into the
+# new account; else nothing, and a sentence on stderr.
+so_migration() {
+  local code body id
+  read -r code body <<<"$(FU_TYPED="$FU_PASSWORD" jq -nc --arg type "$1" --arg from "$2" --arg kind "$3" --arg url "$GC_NC_URL" \
+    --arg o "$FU_OLD" --arg t "$FU_ACCOUNT" --arg u "$FU_NEW" --arg n "$GC_PREFIX $3 $FU_RUN" \
+    '{name:$n, sourceType:$type, sourceConfig:{url:$from, username:$o, password:$ENV.FU_TYPED},
+      targetType:"nextcloud", targetConnectionId:$t, targetConfig:{url:$url, username:$u, password:""},
+      syncConfig:{domains:[$kind]}}' | rc_send POST migrations)"
+  id="$(jq -r 'select(.status == "paused") | .id // empty' <<<"$body" 2>/dev/null)"
+  if [ "$code" = "201" ] && [ -n "$id" ]; then echo "$id"; else echo "making the migration of the $3 answered $code: ${body:0:300}" >&2; fi
+}
+if [ -n "$FU_ACCOUNT" ]; then
+  SO_FILES="$(so_migration webdav "${GC_NC_URL}/files/${FU_OLD}/spullen/" file)"
+  SO_DATES="$(so_migration caldav "$GC_NC_URL" calendar)"
+  if [ -z "$SO_FILES" ] || [ -z "$SO_DATES" ]; then
+    fail_at "the migrations of the files and of the calendar could not be made"
+  else
+    state="$(so_copied)"
+    held="$(so_holds new)"
+    if [ "$state" != "copied" ] || [ "$held" != "$SO_OLD" ]; then
+      echo "starting both migrations: ${state}, and the new account holds '${held}' (expected '${SO_OLD}')"
+      fail_at "the first passes did not copy the files and the event"
+    elif ! gc_settled; then
+      fail_at "the first passes did not end, so nothing started over"
+    else
+      put="$(so_file new PUT reis/berg.txt 'mountain, higher') $(so_file new PUT reis/eigen.txt 'their own')"
+      if [ "$put" = "204 201" ]; then
+        SO_COPIED=1
+        echo "three files in two folders and an event went to the new account. There their owner changed one file, and put one of their own beside it"
+      else
+        echo "changing a file in the new account, and putting another there, answered '${put}' (expected '204 201')"
+        fail_at "this run's own new account did not take what its owner wrote"
+      fi
+    fi
+  fi
+fi
+
+# 2. A FOLDER GETS ANOTHER NAME, AND ONE PRESS REMOVES THE OLD COPY.
+SO_BOTH="kantoor/ plan.txt=plan ${SO_THEIRS} strand.txt=beach werk/ plan.txt=plan agenda/ trip"
+SO_MOVED="kantoor/ plan.txt=plan ${SO_THEIRS} strand.txt=beach werk/ agenda/ trip"
+SO_TIDY=""
+if [ -n "$SO_COPIED" ]; then
+  out="$(fu_dav "$FU_OLD" MOVE spullen/werk -H 'Overwrite: F' -H "Destination: ${NC}/remote.php/dav/files/${FU_OLD}/spullen/kantoor")"
+  FU_MAPPING="$SO_FILES"
+  fu_pass
+  asked="$(so_moved)"
+  held="$(so_holds new)"
+  if [ "${out##*$'\n'}" != "201" ] || [ "$FU_STATE" != "completed - -" ] || [ "$asked" != "plan.txt to kantoor|" ] || [ "$held" != "$SO_BOTH" ]; then
+    echo "giving the folder another name answered '${out##*$'\n'}'; the pass then says '${FU_STATE}', the page asks about '${asked}', and the new account holds '${held}' (expected '201', 'completed - -', 'plan.txt to kantoor|', and '${SO_BOTH}')"
+    fail_at "a pass did not copy a folder under its new name, or did not tell of the file that moved"
+  elif ! gc_settled; then
+    fail_at "the pass over the folder with another name did not end, so no old copy was removed"
+  else
+    # Without a number of the file's own it is in doubt, and the press says so.
+    refused="$(so_old_copies)"
+    wrote="$(q "UPDATE item SET source_ref_href = (SELECT n.source_ref_href FROM item n WHERE n.mapping_id = item.mapping_id AND n.domain = 'file' AND n.natural_key_hash = item.moved_to_natural_key_hash) WHERE mapping_id = '${SO_FILES}' AND domain = 'file' AND moved_to_natural_key_hash IS NOT NULL")"
+    asked="$(so_moved)"
+    pressed="$(so_old_copies)"
+    i=0
+    state=""
+    while [ "$pressed" = "202 going" ] && [ "$i" -lt "$POLLS" ]; do
+      sleep "$POLL_SLEEP"
+      i=$((i + 1))
+      state="$(so_moved)"
+      case "$state" in *"|going"*) ;; *) break ;; esac
+    done
+    held="$(so_holds new)"
+    if [ "$refused" != "409 list_changed" ] || [ "$wrote" != "UPDATE 1" ] || [ "$asked" != "plan.txt to kantoor (one file)|" ] || [ "$pressed" != "202 going" ]; then
+      echo "the press for all old copies answered '${refused}' without a number; writing it down came to '${wrote}', the page then asks about '${asked}', and the press answered '${pressed}' (expected '409 list_changed', 'UPDATE 1', 'plan.txt to kantoor (one file)|', and '202 going')"
+      fail_at "the press for all old copies was not for the files that have a number, and those alone"
+    elif [ "$state" != "|done 1 0" ] || [ "$held" != "$SO_MOVED" ]; then
+      echo "after $((i * POLL_SLEEP))s the page says '${state}', and the new account holds '${held}' (expected '|done 1 0', and '${SO_MOVED}'). The worker's log says why, at '[old-copies]'"
+      fail_at "one press did not remove the old copy of the file that moved, or removed more"
+    elif ! gc_settled; then
+      fail_at "the pass that removed the old copy did not end, so nothing started over"
+    else
+      SO_TIDY=1
+      echo "a folder got another name in the old account, and the next pass copied its file under that name. One press was refused while its number was not known, and then removed the one old copy, and the page says that 1 went and none stayed"
+    fi
+  fi
+fi
+
+# 3. THEY START OVER: COUNTED FIRST, AND NOTHING GOES BY THAT.
+SO_COUNTED=""
+if [ -n "$SO_TIDY" ]; then
+  pressed="$(so_press "$SO_FILES" start-over '{"kinds":["file"]}'), $(so_press "$SO_DATES" start-over '{"kinds":["calendar"]}')"
+  refused="$(so_press "$SO_FILES" sync), $(so_press "$SO_DATES" sync)"
+  so_until "$SO_FILES" counted "$POLLS"
+  files="$SO_SAYS"
+  so_until "$SO_DATES" counted "$POLLS"
+  refused="${refused}, $(so_press "$SO_FILES" sync), $(so_press "$SO_DATES" sync)"
+  # As the tick asks it every minute: in its own role, of its own view.
+  read_by_tick="$(q "SET ROLE ownpace_system; SELECT count(*) FROM order_to_start_over WHERE mapping_id IN ('${SO_FILES}', '${SO_DATES}')" 2>&1)"
+  held="$(so_holds new)"
+  if [ "$pressed" != "202 counting, 202 counting" ] || [ "$files" != "counted: 2 go, 1 changed_there reis / berg.txt" ] || [ "$SO_SAYS" != "counted: 1 go" ]; then
+    echo "starting over answered '${pressed}'; of the files the page says '${files}', and of the calendar '${SO_SAYS}' (expected '202 counting' twice, 'counted: 2 go, 1 changed_there reis / berg.txt', and 'counted: 1 go')"
+    fail_at "a migration that starts over was not counted as it is"
+  elif [ "$refused" != "409 starting_over, 409 starting_over, 409 starting_over, 409 starting_over" ]; then
+    echo "Sync now answered '${refused}' while it was counted and while it waited (expected '409 starting_over', four times)"
+    fail_at "a pass could be asked for of a migration that starts over"
+  elif [ "${read_by_tick##*$'\n'}" != "4" ]; then
+    echo "the role of the tick reads of the two orders '${read_by_tick}' (expected 4 entries: what was ordered and what was counted, of each)"
+    fail_at "the role of the tick cannot read what was ordered, so nothing goes on by itself"
+  elif [ "$held" != "$SO_MOVED" ]; then
+    echo "the new account then holds '${held}' (expected '${SO_MOVED}')"
+    fail_at "the count alone changed something in the new account"
+  else
+    SO_COUNTED=1
+    echo "both migrations start over: 3 copies go, and the one that was changed stays, with its reason and its name. Sync now is refused, the role of the tick reads both orders, and nothing went yet"
+  fi
+fi
+
+# 4. THEY CONFIRM THAT NUMBER, AND THE COPIES GO.
+SO_KEPT="kantoor/ plan.txt=plan reis/ berg.txt=mountain strand.txt=beach agenda/ trip"
+SO_OVER=""
+if [ -n "$SO_COUNTED" ]; then
+  so_confirm "$SO_FILES"
+  files="$SO_SAYS"
+  so_confirm "$SO_DATES"
+  held="$(so_holds new)"
+  kept="$(so_holds old)"
+  if [ "$files" != "ended: 2 go, 1 changed_there reis / berg.txt, 2 emptied, a draft" ] || [ "$SO_SAYS" != "ended: 1 go, 1 emptied, a draft" ]; then
+    echo "of the files the page says '${files}', and of the calendar '${SO_SAYS}' (expected 'ended: 2 go, 1 changed_there reis / berg.txt, 2 emptied, a draft', and 'ended: 1 go, 1 emptied, a draft'). The worker's log says why, at '[start-over]'"
+    fail_at "what went is not what was counted, or the migration is not at its beginning again"
+  elif [ "$held" != "$SO_THEIRS" ]; then
+    echo "the new account then holds '${held}' (expected '${SO_THEIRS}')"
+    fail_at "starting over left a copy of ours in the new account, or took something of its owner's"
+  elif [ "$kept" != "$SO_KEPT" ]; then
+    echo "the old account then holds '${kept}' (expected '${SO_KEPT}')"
+    fail_at "starting over changed something in the old account"
+  else
+    SO_OVER=1
+    echo "they confirmed it: the 3 copies went, with the two folders and the calendar that were empty then. The file that they changed and the one of their own are as they were, the old account has everything, and both migrations are at their beginning"
+  fi
+fi
+
+# 5. THEY START AGAIN, AND ALL OF IT COMES ONCE MORE.
+SO_AGAIN="kantoor/ plan.txt=plan ${SO_THEIRS} strand.txt=beach agenda/ trip"
+if [ -n "$SO_OVER" ]; then
+  state="$(so_copied)"
+  held="$(so_holds new)"
+  if [ "$state" != "copied" ] || [ "$held" != "$SO_AGAIN" ]; then
+    echo "starting both migrations again: ${state}, and the new account holds '${held}' (expected '${SO_AGAIN}')"
+    fail_at "what went by starting over did not come back once after a new start"
+  else
+    echo "started again, and what went is there once more, and once, beside what is theirs"
+  fi
+fi
+
+# THE TAKE-BACK, whatever happened above.
+if so_take_back; then
+  echo "both accounts with all that was in them, and both migrations, are taken back"
+else
+  fail_at "the section of the migration that started over could not take back what it added"
 fi
 
 # ---------- one data type ended, one kept, and everything read back (workplan 0179 T10) ----------
