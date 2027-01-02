@@ -47,6 +47,13 @@ export interface DiscoverOptions<F, I> {
   /** Cheap per-item byte size, when the listing carries it (mail/files). Return undefined to skip. */
   readonly itemBytes?: (item: I) => number | undefined;
   /**
+   * How large a collection is as a whole, for a source whose listing gives no
+   * size for an item (Microsoft's mail, 0171 T14). Asked of each collection
+   * with items in it that gave none. Where one does not say it there is no
+   * total: a part of it would read as the whole.
+   */
+  readonly folderBytes?: (folder: F) => Promise<number | undefined>;
+  /**
    * Called with each source item's natural-key hash, when the caller wants to
    * know which of them the destination already holds.
    *
@@ -183,6 +190,7 @@ export async function discoverSource<F, I>(
   let items = 0;
   let bytes = 0;
   let anyBytes = false;
+  let notSized = false;
   let generatedId = 0;
   let unlistedItems = 0;
   let excludedItems = 0;
@@ -279,6 +287,13 @@ export async function discoverSource<F, I>(
       continue;
     }
 
+    if (!folderHasBytes && folderItems.length > 0 && options.folderBytes) {
+      const whole = await options.folderBytes(folder);
+      // Nought is no size of something with items in it, so that does not say it either.
+      if (whole === undefined || whole === 0) notSized = true;
+      else [folderBytes, folderHasBytes] = [whole, true];
+    }
+
     items += folderItems.length;
     generatedId += folderGeneratedId;
     unlistedItems += folderUnlisted;
@@ -303,7 +318,7 @@ export async function discoverSource<F, I>(
     // Message-ID — those are copied, not left behind, so excluding them would
     // understate the migration.
     items,
-    ...(anyBytes ? { bytes } : {}),
+    ...(anyBytes && !notSized ? { bytes } : {}),
     ...(generatedId > 0 ? { generatedIdItems: generatedId } : {}),
     ...(unlistedItems > 0 ? { unlistedItems } : {}),
     ...(excludedItems > 0 ? { excludedItems } : {}),

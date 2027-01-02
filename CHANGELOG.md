@@ -61,6 +61,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **The terms name the page *Moves* as well** (0139, 0058 T31). Section 2 says that nothing is removed in your new account unless
   you approve it on the migration's *Deletions* page. The *Moves* page has such a press too, for the old copies of files that
   moved. Now it says *on the migration's Deletions or Moves page*. The version stays 1.0.
+- **The size of your Microsoft mail is on the last screen before a start** (0171 T14). In a list of emails Microsoft gives no size, so
+  that screen had a dash there. Now we ask how large each folder is, and add that up. Where you copy the last 90 days alone there is
+  still no size, for that is less than a folder holds. And where Microsoft does not say it, you read that.
+- **That screen no longer says that there is 0 B to copy** (0171 T14). It did so of a full mailbox, under a table with two columns of
+  dashes. Now a column is there only where something is in it. Where your old account gives the size of a part, you read *At least
+  2.0 GB to copy*, and below it what has no size.
 
 ## [0.2.0-alpha.61] - 2027-01-02
 

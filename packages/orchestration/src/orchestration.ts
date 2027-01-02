@@ -77,6 +77,7 @@ import {
   DOMAIN_CONFIG_KEY,
   mailFolderLeftOut,
   notOwnedInTheCount,
+  saysHowLargeAFolderIs,
   type CalendarFolder,
   type MailFolder,
 } from '@openmig/shared';
@@ -1317,16 +1318,24 @@ export async function discoverAllDomains(
         const reindexer = asReindexer<CountableTarget>(opened.target);
         const sourceKeys = reindexer ? new Set<string>() : undefined;
 
+        // A 90-day migration counts its window (workplan 0170 §3.2).
+        const window = discoveryWindowFor(domain, config.recentOnly);
+        const source = opened.source;
         const discovery = await discoverSource(
-          opened.source as Parameters<typeof discoverSource>[0],
+          source as Parameters<typeof discoverSource>[0],
           {
             itemBytes,
-            // A 90-day migration counts its window (workplan 0170 §3.2).
-            ...((window) => (window ? { window } : {}))(discoveryWindowFor(domain, config.recentOnly)),
+            ...(window ? { window } : {}),
             // Mail in Trash and Spam is counted apart, as the pass leaves it
             // behind: by the mapping file's own answer where it has one.
             ...(domain === 'email'
               ? { isExcluded: (folder: unknown) => mailFolderLeftOut(folder as MailFolder, config.excludeSpecialUse) }
+              : {}),
+            // Microsoft's listing of mail gives no size, so its folders are
+            // asked for theirs (0171 T14). Not where only the last 90 days are
+            // copied: that is less than a folder holds.
+            ...(domain === 'email' && !window && saysHowLargeAFolderIs(source)
+              ? { folderBytes: (folder: unknown) => source.bytesIn(folder as MailFolder) }
               : {}),
             // And a calendar somebody else shares, as the pass leaves it (0171 T6).
             ...(domain === 'calendar'

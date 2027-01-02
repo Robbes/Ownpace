@@ -11,7 +11,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import type { SourceConnector, MailFolder } from '@openmig/shared';
-import { withFailureCategory } from '@openmig/shared';
+import { saysHowLargeAFolderIs, withFailureCategory } from '@openmig/shared';
 import {
   MailSourceWithGraphFallback,
   isImapAuthFailure,
@@ -187,5 +187,25 @@ describe('MailSourceWithGraphFallback', () => {
     await fellBack.listFolders();
     await fellBack.listSince(GRAPH_FOLDERS[0]!, cursor, options);
     expect(graph.listSince).toHaveBeenCalledWith(GRAPH_FOLDERS[0], cursor, options);
+  });
+
+  it('says how large a folder is as the active transport does: Graph’s answer, and nothing on IMAP (0171 T14)', async () => {
+    const graph = Object.assign(fakeSource({ listFolders: vi.fn().mockResolvedValue(GRAPH_FOLDERS) }), {
+      bytesIn: vi.fn().mockResolvedValue(4_096),
+    });
+
+    // The count asks whether a source can say it before the first listing, and
+    // that listing is where the transport is found out. So this one always can.
+    const onImap = new MailSourceWithGraphFallback(fakeSource({}), () => graph);
+    expect(saysHowLargeAFolderIs(onImap)).toBe(true);
+    await onImap.listFolders();
+    expect(await onImap.bytesIn(IMAP_FOLDERS[0]!)).toBeUndefined();
+    expect(graph.bytesIn).not.toHaveBeenCalled();
+
+    const refused = fakeSource({ listFolders: vi.fn().mockRejectedValue(new Error('AUTHENTICATE failed.')) });
+    const fellBack = new MailSourceWithGraphFallback(refused, () => graph);
+    await fellBack.listFolders();
+    expect(await fellBack.bytesIn(GRAPH_FOLDERS[0]!)).toBe(4_096);
+    expect(graph.bytesIn).toHaveBeenCalledExactlyOnceWith(GRAPH_FOLDERS[0]);
   });
 });

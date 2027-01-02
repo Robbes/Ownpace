@@ -11,7 +11,10 @@ export interface DomainDiscovery {
   readonly collections: number;
   /** Total items across all collections (messages / events / contacts / files). */
   readonly items: number;
-  /** Total bytes, when the listing carries per-item sizes cheaply (mail/files); omitted otherwise. */
+  /**
+   * Total bytes, when the listing carries per-item sizes cheaply (mail/files), or the source says how
+   * large each collection is as a whole (Microsoft's mail, 0171 T14); omitted otherwise.
+   */
   readonly bytes?: number;
   /** Optional per-collection breakdown, in listing order. */
   readonly perCollection?: ReadonlyArray<DiscoveryCollection>;

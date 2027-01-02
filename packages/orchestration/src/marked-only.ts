@@ -57,6 +57,11 @@
  * the marked set: none of them is computed from titles, and no screen reads
  * them through a mapping's source today.
  *
+ * How large a folder is (`bytesIn`, workplan 0171 T14) is NOT forwarded. The
+ * count before the start asks a mapping's source for it, and shows it as the
+ * size of what will be copied. A folder's size is not that of the marked mail
+ * in it. So where a listing gives no size, a test migration's count has none.
+ *
  * Files' `listKeys` stays the INNER, unfiltered listing: every path the folder
  * holds, so a marked file still in place is seen, and one moved away or
  * deleted is not. The bin (`listTrashedPaths`) is filtered by name like a

@@ -34,7 +34,7 @@ import { buildDomainDepsFromMapping, readRecentOnly } from '@openmig/orchestrati
 import { discoveryWindowFor } from '@openmig/orchestration/recent-window-pass';
 import { discoverDomains, type DomainDiscoveryTask } from '@openmig/orchestration/discovery';
 import { enabledDomains } from '@openmig/orchestration/enabled-domains';
-import { DISCOVERY_DOMAINS, log, mailFolderLeftOut, notOwnedInTheCount } from '@openmig/shared';
+import { DISCOVERY_DOMAINS, log, mailFolderLeftOut, notOwnedInTheCount, saysHowLargeAFolderIs } from '@openmig/shared';
 import { openTaskPools } from './task-pools.ts';
 
 /**
@@ -195,12 +195,19 @@ export function buildTask(
       try {
         // A 90-day migration counts its window (workplan 0170 §3.2).
         const window = discoveryWindowFor(domain, await readRecentOnly(scopePool, tenantId, mappingId));
-        const out = await discoverSource(deps.source, {
+        const source = deps.source;
+        const out = await discoverSource(source, {
           ...(counted.itemBytes ? { itemBytes: sizeOf } : {}),
           ...(window ? { window } : {}),
           // Mail in Trash and Spam is counted apart, as managed's passes leave
           // it behind (2026-12-23): no managed setting says otherwise.
           ...(domain === 'email' ? { isExcluded: (folder: unknown) => mailFolderLeftOut(folder as MailFolder) } : {}),
+          // Microsoft's listing of mail gives no size, so its folders are asked
+          // for theirs (0171 T14). Not where only the last 90 days are copied:
+          // that is less than a folder holds.
+          ...(domain === 'email' && !window && saysHowLargeAFolderIs(source)
+            ? { folderBytes: (folder: unknown) => source.bytesIn(folder as MailFolder) }
+            : {}),
           // And a calendar somebody else shares, by the setting its pass reads.
           ...(domain === 'calendar'
             ? { notOwned: (folder: unknown) => notOwnedInTheCount(folder as CalendarFolder, deps.calendars) }

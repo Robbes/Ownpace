@@ -47,9 +47,15 @@ describe('the counts', () => {
     // "0" would tell the customer their destination is empty when we simply did
     // not look. Absent is not zero (hard rule 9).
     //
-    // `bytes` is set so the Size column is not ALSO an em dash — the point is
-    // that the destination column specifically declines to invent a number.
-    render(<DiscoveryCounts domains={[record({ bytes: 2048, targetExisting: undefined })]} />);
+    // Beside a row whose destination could be: without one there is no such
+    // column. `bytes` is set so the Size column is not ALSO an em dash — the
+    // point is that the destination column specifically declines to invent a
+    // number.
+    render(
+      <DiscoveryCounts
+        domains={[record({ bytes: 2048, targetExisting: undefined }), record({ domain: 'file', bytes: 4096, targetExisting: 7 })]}
+      />,
+    );
     expect(screen.getByText('—')).toBeInTheDocument();
     expect(screen.queryByText('0 B')).not.toBeInTheDocument();
   });
@@ -383,19 +389,21 @@ describe('the table as its reader reads it', () => {
   });
 
   it('keeps a data type and each number on one line', () => {
-    render(<DiscoveryCounts domains={[record({ targetExisting: 4 })]} />);
+    render(<DiscoveryCounts domains={[record({ bytes: 2048, targetExisting: 4 })]} />);
     const cells = within(screen.getByRole('table')).getAllByRole('cell');
     // Type, collections, items, size and what is on the destination.
-    for (const cell of cells.slice(0, 5)) expect(cell.className).toContain('whitespace-nowrap');
+    expect(cells).toHaveLength(5);
+    for (const cell of cells) expect(cell.className).toContain('whitespace-nowrap');
   });
 
   it('draws the problem column only where a row has a problem, and names its header', () => {
-    const { unmount } = render(<DiscoveryCounts domains={[record()]} />);
+    const filled = record({ bytes: 2048, targetExisting: 4 });
+    const { unmount } = render(<DiscoveryCounts domains={[filled]} />);
     expect(screen.getAllByRole('columnheader')).toHaveLength(5);
     expect(screen.queryByRole('columnheader', { name: 'Problem' })).not.toBeInTheDocument();
     unmount();
 
-    render(<DiscoveryCounts domains={[record(), record({ domain: 'file', lastError: 'connector auth failed: 401' })]} />);
+    render(<DiscoveryCounts domains={[filled, record({ domain: 'file', lastError: 'connector auth failed: 401' })]} />);
     expect(screen.getAllByRole('columnheader')).toHaveLength(6);
     expect(screen.getByRole('columnheader', { name: 'Problem' })).toBeInTheDocument();
     expect(screen.getByText('connector auth failed: 401')).toBeInTheDocument();
@@ -404,6 +412,49 @@ describe('the table as its reader reads it', () => {
   it('names the problem column in Dutch', () => {
     inDutch([record({ lastError: 'connector auth failed: 401' })]);
     expect(screen.getByRole('columnheader', { name: 'Probleem' })).toBeInTheDocument();
+  });
+});
+
+/**
+ * TWO COLUMNS OF DASHES (2027-01-02). The last screen before a start, for a
+ * Microsoft account, on a phone: every size was a dash, and so was every cell
+ * of *Already in the new account*. The owner: *"seems a bit empty, why not show
+ * size?"*. Microsoft's listing of mail gives no size (its folders are asked for
+ * theirs since that day, workplan 0171 T14), calendars, contacts and tasks have
+ * none, and managed's count does not read the new account. So a column is there
+ * where a row fills it, and there a row without one keeps its dash.
+ */
+describe('a column that no row fills', () => {
+  const headers = () => screen.getAllByRole('columnheader').map((th) => th.textContent);
+  const rows = () =>
+    screen.getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent));
+  const calendar = record({ domain: 'calendar', collections: 2, items: 30 });
+
+  it('is not drawn, and the table has no dash in it', () => {
+    render(<DiscoveryCounts domains={[record(), calendar]} />);
+    expect(headers()).toEqual(['Type', 'Collections', 'Items']);
+    expect(rows()).toEqual([
+      ['Email', '3', '120'],
+      ['Calendar', '2', '30'],
+    ]);
+  });
+
+  it('is drawn for the size where one row has it, and the other keeps its dash', () => {
+    render(<DiscoveryCounts domains={[record({ bytes: 2048 }), calendar]} />);
+    expect(headers()).toEqual(['Type', 'Collections', 'Items', 'Size']);
+    expect(rows()).toEqual([
+      ['Email', '3', '120', '2.0 KB'],
+      ['Calendar', '2', '30', '—'],
+    ]);
+  });
+
+  it('is drawn for what the new account holds where one row was read there, also where that is nothing', () => {
+    render(<DiscoveryCounts domains={[record({ targetExisting: 0 }), calendar]} />);
+    expect(headers()).toEqual(['Type', 'Collections', 'Items', 'Already in the new account']);
+    expect(rows()).toEqual([
+      ['Email', '3', '120', '0'],
+      ['Calendar', '2', '30', '—'],
+    ]);
   });
 });
 

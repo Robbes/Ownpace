@@ -2,7 +2,7 @@
 
 > **In one line:** alpha.20's six features: Apple's export read (Experimental), grant links for Microsoft, Dropbox and Apple, shared calendars left to their owner and re-shared, flag changes kept in step, free space checked before Start, aliases and MX checked on Finish.
 
-## Status — 2026-12-24 (update this block at the end of every session)
+## Status — 2027-01-02 (update this block at the end of every session)
 
 **2026-12-24: who a calendar is shared with is carried over (T7, #2515).** Built for alpha.44, with no
 database change (§8). The sharing list and the report read it when somebody asks, for each calendar
@@ -274,6 +274,7 @@ open earlier. No database change is expected (§8). Every claim about the code b
 | T11 Proofs | builder | 📋 Planned | §10. The integration cases on Stalwart, Nextcloud and `local-pg.sh`, and the managed E2E smoke's cases. M. Last. |
 | T12 The managed E2E run | owner | ⏳ **Owner** | Started by the owner on the self-hosted runner, after T11 merges. |
 | T13 The owner's decisions | owner | ⏳ **Owner** | §11: D1 to D9. |
+| T14 The last screen says a size where it knows one | builder | ✅ **Built 2027-01-02** | §6.3. The owner sent the last screen before a start, of a Microsoft account, on a phone. Every size was a dash, and so was every cell of *Already in the new account*. Under the table it said that there was 0 B to copy. They asked: *"seems a bit empty, why not show size?"* Microsoft's listing of mail gives no size with a message. Calendars, contacts and tasks have none by design, and managed's count does not read the new account. **Now** the count asks each mail folder that is copied how large it is as a whole, in both editions, and adds that up (`SaysHowLargeAFolderIs`, `bytesIn` of the Graph source). Two migrations have no size, as before: one of the last 90 days, which copies less than a folder holds, and a test migration, whose marker picks a part of a folder. The table has the two columns only where a row fills them, as it had the one for a problem. And the line on free space says what its need is without. Where a part has no size it reads *At least 2.0 GB to copy*, and below it which data type has none. Where nothing has one it says what is free, or where to look, and no need at all. **Not seen on a real account.** The size of a folder is not among Graph's documented fields. Microsoft's pages describe the property in which Exchange keeps it (`PidTagMessageSizeExtended`), and how to ask for a property on a mail folder, and not the two together. Where it is refused, or does not come, the count is as it was: no size, no other folder is asked, and the log says why, once. What it gives is what the mail takes at Microsoft. An attachment takes about a third more as mail than as a file, so the new account can need more than it says. Held by unit tests of each part. On the appliance's side the real builder, source, count and store run against answers as Graph's pages describe them. |
 
 **2026-11-24, T10 built (draft pull request, not merged).** Step 4 of Finish lists the addresses
 that receive mail and checks MX on a button, on both editions, as §7.2 and §7.3 say, with D7 (a)

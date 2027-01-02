@@ -23,6 +23,10 @@ export interface GraphMailFolder {
   readonly parentFolderId?: string;
   readonly childFolderCount?: number;
   readonly totalItemCount?: number;
+  /** The size of its messages together, where a listing holds it (`bytesIn`). Microsoft's pages do not name it. */
+  readonly sizeInBytes?: number;
+  /** Only where it is asked for by its tag: the size of its messages together (`bytesIn`). A number, as text. */
+  readonly singleValueExtendedProperties?: ReadonlyArray<{ readonly id?: string; readonly value?: string }>;
 }
 
 /** Microsoft Graph message object as returned by the delta $select we issue. */

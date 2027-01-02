@@ -194,11 +194,18 @@ export const en = {
   // Unknown: said, Start allowed (D3 (a)). Known and short: Start held behind
   // *Start anyway* (D4 (a)).
   'start.check.space.fits': '{need} to copy; {free} free at {destination}.',
+  // The count has no size for some of it (T14): at least so much, and below it
+  // what has none. Nothing has a size: no need is said, and never *0 B*.
+  'start.check.space.fits.atLeast': 'At least {need} to copy. {free} free at {destination}.',
+  'start.check.space.free': '{free} free at {destination}.',
+  'start.check.space.noSize': 'Your old account gives no size for this: {types}.',
   'start.check.space.short': '{need} to copy, but only {free} free at {destination}.',
   'start.check.space.short.why':
     'What does not fit is refused by the new provider, item by item, and listed for you. Make room or raise the quota first, then start.',
   'start.check.space.unknown': '{destination} does not tell us its free space.',
   'start.check.space.unknown.why': 'Check it at {destination} before you start: there is {need} to copy.',
+  'start.check.space.unknown.why.atLeast': 'Check it at {destination} before you start. There is at least {need} to copy.',
+  'start.check.space.unknown.look': 'Check it at {destination} before you start.',
   'start.check.space.startAnyway': 'Start anyway',
   // The question itself could not be asked: the reason follows, verbatim.
   'start.check.space.notRead': 'The free space in the new account could not be read:',
@@ -455,11 +462,16 @@ export const nl: Record<keyof typeof en, string> = {
   'start.check.route': '{types}: {from} → {to}',
   'start.check.start': 'Starten',
   'start.check.space.fits': '{need} te kopiëren; {free} vrij bij {destination}.',
+  'start.check.space.fits.atLeast': 'Minstens {need} te kopiëren. {free} vrij bij {destination}.',
+  'start.check.space.free': '{free} vrij bij {destination}.',
+  'start.check.space.noSize': 'Uw oude account geeft hiervan geen grootte: {types}.',
   'start.check.space.short': '{need} te kopiëren, maar slechts {free} vrij bij {destination}.',
   'start.check.space.short.why':
     'Wat niet past, weigert de nieuwe aanbieder item voor item, en u ziet welke. Maak eerst ruimte of verhoog het quotum, en start dan.',
   'start.check.space.unknown': '{destination} vertelt ons niet hoeveel ruimte vrij is.',
   'start.check.space.unknown.why': 'Kijk het na bij {destination} voordat u start: er is {need} te kopiëren.',
+  'start.check.space.unknown.why.atLeast': 'Kijk het na bij {destination} voordat u start. Er is minstens {need} te kopiëren.',
+  'start.check.space.unknown.look': 'Kijk het na bij {destination} voordat u start.',
   'start.check.space.startAnyway': 'Toch starten',
   'start.check.space.notRead': 'De vrije ruimte in het nieuwe account kon niet worden gelezen:',
   'start.check.notOwned.title': "Agenda's die met dit account gedeeld zijn",

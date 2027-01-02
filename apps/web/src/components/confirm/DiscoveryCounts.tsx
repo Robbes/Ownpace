@@ -136,8 +136,13 @@ export const DiscoveryCounts: React.FC<{
   /** Exactly one file is left behind, of one kind. */
   const refusedOne = refused.length === 1 && refused[0]![1] === 1;
 
-  // The column for a row's error, drawn only where a row has one: an empty
-  // column with an empty header on every table said nothing to anybody.
+  // THREE COLUMNS ARE DRAWN ONLY WHERE A ROW FILLS THEM. The one for a row's
+  // error: an empty column with an empty header on every table said nothing to
+  // anybody. And since 2027-01-02 the size, and what the new account holds
+  // already. Where no row had either, they were two columns of dashes (the
+  // owner: *"seems a bit empty"*).
+  const sized = domains.some((d) => d.bytes != null);
+  const existing = domains.some((d) => d.targetExisting != null);
   const problems = domains.some((d) => d.lastError || d.lastErrorWithheld);
 
   if (domains.length === 0) {
@@ -185,8 +190,8 @@ export const DiscoveryCounts: React.FC<{
               <th className="py-1 pr-2 sm:pr-4 font-medium">{t('discovery.th.type')}</th>
               <th className="hidden sm:table-cell py-1 pr-2 sm:pr-4 font-medium">{t('discovery.th.collections')}</th>
               <th className="py-1 pr-2 sm:pr-4 font-medium">{t('discovery.th.items')}</th>
-              <th className="py-1 pr-2 sm:pr-4 font-medium">{t('discovery.th.size')}</th>
-              <th className="py-1 pr-2 sm:pr-4 font-medium">{t('discovery.th.existing')}</th>
+              {sized && <th className="py-1 pr-2 sm:pr-4 font-medium">{t('discovery.th.size')}</th>}
+              {existing && <th className="py-1 pr-2 sm:pr-4 font-medium">{t('discovery.th.existing')}</th>}
               {problems && (
                 <th className="py-1 font-medium">
                   <span className="sr-only">{t('discovery.th.problem')}</span>
@@ -200,24 +205,26 @@ export const DiscoveryCounts: React.FC<{
                 <td className="whitespace-nowrap py-1 pr-2 sm:pr-4 font-medium text-gray-900">{t(DOMAIN_KEY[d.domain])}</td>
                 <td className="hidden sm:table-cell whitespace-nowrap py-1 pr-2 sm:pr-4">{number(d.collections)}</td>
                 <td className="whitespace-nowrap py-1 pr-2 sm:pr-4">{number(d.items)}</td>
-                <td className="whitespace-nowrap py-1 pr-2 sm:pr-4">{formatBytes(d.bytes, locale)}</td>
-                <td className="whitespace-nowrap py-1 pr-2 sm:pr-4">
-                  {/*
-                    Absent, not zero, when the destination could not be
-                    enumerated. Printing "0" would tell the customer their
-                    destination is empty when we simply did not look
-                    (hard rule 9).
-                  */}
-                  {d.targetExisting == null ? (
-                    <span className="text-gray-400">&mdash;</span>
-                  ) : d.targetColliding ? (
-                    <span className="text-amber-700">
-                      {number(d.targetExisting)} ({number(d.targetColliding)} {t('discovery.keptAsIs')})
-                    </span>
-                  ) : (
-                    <span>{number(d.targetExisting)}</span>
-                  )}
-                </td>
+                {sized && <td className="whitespace-nowrap py-1 pr-2 sm:pr-4">{formatBytes(d.bytes, locale)}</td>}
+                {existing && (
+                  <td className="whitespace-nowrap py-1 pr-2 sm:pr-4">
+                    {/*
+                      Absent, not zero, when the destination could not be
+                      enumerated. Printing "0" would tell the customer their
+                      destination is empty when we simply did not look
+                      (hard rule 9).
+                    */}
+                    {d.targetExisting == null ? (
+                      <span className="text-gray-400">&mdash;</span>
+                    ) : d.targetColliding ? (
+                      <span className="text-amber-700">
+                        {number(d.targetExisting)} ({number(d.targetColliding)} {t('discovery.keptAsIs')})
+                      </span>
+                    ) : (
+                      <span>{number(d.targetExisting)}</span>
+                    )}
+                  </td>
+                )}
                 {/* Verbatim, never summarised — §11.2's honest passthrough.
                     Unless the text is the person's to keep (ADR-0035
                     decision 5): then the row still says the count stopped. */}

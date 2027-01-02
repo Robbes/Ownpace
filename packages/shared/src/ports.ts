@@ -1480,6 +1480,20 @@ export function canSayNamesAreApart(target: unknown): target is TargetKeepsNames
   return typeof (target as TargetKeepsNamesApart | undefined)?.keepsNamesApart === 'function';
 }
 
+/**
+ * A mail source whose listing gives no size for a message, and that can say how large a folder is as a whole (0171 T14, 2027-01-02). It is for the count
+ * before the start alone, which says about how much there is to copy. Undefined where the account does not say it. It does not throw: that a size is
+ * missing is no reason for a count to fail.
+ */
+export interface SaysHowLargeAFolderIs {
+  bytesIn(folder: MailFolder): Promise<number | undefined>;
+}
+
+/** Does this object implement {@link SaysHowLargeAFolderIs}? */
+export function saysHowLargeAFolderIs(source: unknown): source is SaysHowLargeAFolderIs {
+  return typeof (source as SaysHowLargeAFolderIs | undefined)?.bytesIn === 'function';
+}
+
 /** Does this object implement {@link TargetStandsAs}? */
 export function canSayHowItStands(target: unknown): target is TargetStandsAs {
   return typeof (target as TargetStandsAs | undefined)?.standsAs === 'function';
