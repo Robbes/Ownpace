@@ -450,20 +450,20 @@ class Run {
     const first = this.#kind(domain).round === undefined ? undefined : await this.#collectionsLeft(domain, toldToStay);
     const began = Date.now();
     const holds = await opened.read(this.#readingEnds(), first && { first }).catch((err: unknown) => this.#noAnswer(domain, err));
-    const took = Date.now() - began;
+    const holdsFor = Math.max(A_READING_HOLDS_FOR_MS, (Date.now() - began) * OR_SO_MANY_TIMES_ITS_OWN);
     // Of those that were there when they were counted.
     const missing = await this.#missing(domain, holds, (row) => toldToStay(row) === undefined);
     const { goes, alreadyGone, wentBefore: before = 0 } = this.#kind(domain);
     if (isTooMuch(missing, goes + alreadyGone + before)) await this.#end('old_account_has_less');
     if (holds.someWereRefused) this.#refused.add(domain);
-    const until = began + took + Math.max(A_READING_HOLDS_FOR_MS, took * OR_SO_MANY_TIMES_ITS_OWN);
     const lacksMuch = missing.missing > missing.ours * MASS_DELETION_FRACTION;
     const witness = this.#soFar.witness?.[domain];
     const is = witness === undefined ? undefined : holds.has(witness);
     // Not where much else is gone there as well: then somebody is emptying it, and each of the others is asked about by itself. Nor where nothing is left to go.
     if (is === 'not_there' && !lacksMuch && missing.ours > 0) await this.#end('one_account');
     // Where nobody can say it of that one, as of a file that somebody wrote on since, the next one that goes is asked for in its place.
-    this.#reading = { holds, until, lacksMuch, areTwo: is === 'there' };
+    // From now: where the books have very many rows, to go through them took its time as well, and a reading that is over as it comes removes nothing.
+    this.#reading = { holds, until: Date.now() + holdsFor, lacksMuch, areTwo: is === 'there' };
   }
   /** Where what may still go was copied from. */
   async #collectionsLeft(domain: DiscoveryDomain, toldToStay: AsItWasCounted['toldToStay']): Promise<ReadonlySet<string>> {

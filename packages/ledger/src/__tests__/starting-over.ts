@@ -256,6 +256,16 @@ export function startingOver({ sql, as, managedToo = false }: BooksUnderTest): v
       expect(await page('c', 3)).toEqual([['d', 'failed']]);
       expect(await page('d', 3)).toEqual([]);
     });
+
+    it('in one order, whatever type of item the books call each', async () => {
+      const types = { a: 'mail', b: 'task', c: 'mail', d: 'calendar', e: 'contact', f: 'file', g: 'calendar' };
+      for (const [key, type] of Object.entries(types).reverse()) {
+        await put(MINE, 'email', key);
+        await sql(`UPDATE item SET item_type = $3 WHERE mapping_id = $1 AND natural_key_hash = $2`, [MINE, key, type]);
+      }
+      const page = (after: string | undefined, most: number) => ledger(async (l) => (await l.rowsAfter(ORGANISATION, MINE, 'email', after, most)).map((r) => r.naturalKeyHash).join(''));
+      expect([await page(undefined, 3), await page('c', 2), await page('e', 10)]).toEqual(['abc', 'de', 'fg']);
+    });
   });
 
   describe('before the first copy goes', () => {

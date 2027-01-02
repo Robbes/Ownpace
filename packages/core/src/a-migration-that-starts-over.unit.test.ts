@@ -445,6 +445,25 @@ describe('an old account that somebody empties while the copies go', () => {
     // For the count, for the removal, and once more after ten minutes.
     expect([all.there.size, readings]).toEqual([0, 3]);
   });
+
+  it('and any holds from when the books were gone through as well: they can have very many rows, and then that takes longer than five minutes', async () => {
+    const all = await copied(30);
+    await all.press();
+    await all.carryOut();
+    await all.confirm();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const rowsAfter = all.ledger.rowsAfter.bind(all.ledger);
+    vi.spyOn(all.ledger, 'rowsAfter').mockImplementation(async (...asked) => {
+      // Once through them is one page here and an empty one.
+      vi.setSystemTime(Date.now() + 3 * 60_000);
+      return rowsAfter(...asked);
+    });
+    const list = vi.spyOn(all.passDeps.source, 'listFolders');
+    all.state.before = (what) => void (what === 'remove' && vi.setSystemTime(Date.now() + 10_000));
+    await all.carryOut({}, Date.now() + 50 * 60_000);
+    // Two readings, and the two questions about the first one that went.
+    expect([all.there.size, list.mock.calls.length]).toEqual([0, 4]);
+  });
 });
 
 describe('two runs of one order at once, as where an appliance was started twice', () => {

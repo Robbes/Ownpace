@@ -40,6 +40,7 @@ import { idsAtAnother, type IntoAFolder, type OthersInto } from './a-copy-of-two
 import { othersIntoTheSameAccount } from './others-into-the-same-account.ts';
 import type { PgDatabase } from './db.ts';
 import { eq, and, ne, gt, gte, lte, inArray, notInArray, isNull, isNotNull, or, asc, desc, sql, getTableColumns, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { unionAll } from 'drizzle-orm/pg-core';
 import * as schemaPg from './schema-pg.ts';
 import { afterCommit } from './after-commit.ts';
 import { whereCopiesStand } from './where-copies-stand.ts';
@@ -47,7 +48,7 @@ import { IS_MISSED_FOR_ITS_NAME, NOBODY_LOOKED_AT_IT } from './a-taken-name.ts';
 import { HAS_ITS_NAME, IS_LEFT_BEHIND } from './left-behind.ts';
 import { readShareGate } from './path-phases.ts';
 import { ITS_FINGERPRINT } from './the-fingerprint-on-a-row.ts';
-import { aboutToStartOver, draftAgain, forgetCopy, removedOnItsOwnersWord } from './start-over.ts';
+import { aboutToStartOver, draftAgain, forgetCopy, ITEM_TYPES, removedOnItsOwnersWord } from './start-over.ts';
 
 /**
  * Former names read per query in `supersedeFormerNames`: far inside Postgres's
@@ -3177,7 +3178,13 @@ export class PgLedger implements Ledger {
     return rows.length > 0;
   }
 
-  /** The rows of a kind, a page at a time, in the order of their keys (`Ledger.rowsAfter`, workplan 0190). */
+  /**
+   * The rows of a kind, a page at a time, in the order of their keys (`Ledger.rowsAfter`, workplan 0190).
+   *
+   * EACH TYPE OF ITEM IS ASKED BY ITSELF, AND THOSE FIVE ARE PUT IN ONE ORDER. The index on keys has the type before the key. So it has the rows of one type in this
+   * order, and those of all types together not: then each page read every row of the kind and sorted them, and to go through 300,000 took minutes. (Which
+   * kind of data a row is of its `domain` says. Of nearly all of them the type is the one that the column has by itself.)
+   */
   async rowsAfter(
     tenantId: TenantId,
     mappingId: MappingId,
@@ -3185,19 +3192,23 @@ export class PgLedger implements Ledger {
     after: string | undefined,
     most: number,
   ): Promise<ReadonlyArray<LedgerRecord>> {
-    const rows = await this.db
-      .select()
-      .from(schemaPg.item)
-      .where(
-        and(
-          eq(schemaPg.item.tenantId, tenantId),
-          eq(schemaPg.item.mappingId, mappingId),
-          eq(schemaPg.item.domain, domain),
-          ...(after === undefined ? [] : [gt(schemaPg.item.naturalKeyHash, after)]),
-        ),
-      )
-      .orderBy(asc(schemaPg.item.naturalKeyHash))
-      .limit(most);
+    const ofType = (itemType: (typeof ITEM_TYPES)[number]) =>
+      this.db
+        .select()
+        .from(schemaPg.item)
+        .where(
+          and(
+            eq(schemaPg.item.tenantId, tenantId),
+            eq(schemaPg.item.mappingId, mappingId),
+            sql`${schemaPg.item}.item_type = ${itemType}`,
+            eq(schemaPg.item.domain, domain),
+            ...(after === undefined ? [] : [gt(schemaPg.item.naturalKeyHash, after)]),
+          ),
+        )
+        .orderBy(asc(schemaPg.item.naturalKeyHash))
+        .limit(most);
+    const [first, second, ...others] = ITEM_TYPES;
+    const rows = await unionAll(ofType(first), ofType(second), ...others.map(ofType)).orderBy(asc(schemaPg.item.naturalKeyHash)).limit(most);
     return rows.map((row) => this.mapRowToRecord(row));
   }
 
