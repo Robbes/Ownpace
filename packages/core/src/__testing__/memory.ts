@@ -592,13 +592,18 @@ export class MemoryLedger implements Ledger {
 
   /** Mirrors `PgLedger.removedKeys`. */
   removedKeys(tenantId: LedgerRecord['tenantId'], mappingId: LedgerRecord['mappingId'], domain: LedgerRecord['itemType']): Promise<ReadonlyArray<string>> {
+    /** It only moved, and its copy is where it went: that row is of this very file. */
+    const isWhereItWent = (r: LedgerRecord): boolean => {
+      const went = this.rows.get(this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash: r.movedToNaturalKeyHash! }));
+      return went !== undefined && went.status !== 'tombstoned' && went.sourceRef !== undefined && went.sourceRef === r.sourceRef;
+    };
     const removed = [...this.rows.values()].filter(
       (r) =>
         r.tenantId === tenantId &&
         r.mappingId === mappingId &&
         r.itemType === domain &&
         r.status === 'tombstoned' &&
-        (r.movedToNaturalKeyHash === undefined || r.moveAcknowledgedAt !== r.deletionAppliedAt),
+        (r.movedToNaturalKeyHash === undefined || (r.moveAcknowledgedAt !== r.deletionAppliedAt && !isWhereItWent(r))),
     );
     return Promise.resolve(removed.map((r) => r.naturalKeyHash));
   }

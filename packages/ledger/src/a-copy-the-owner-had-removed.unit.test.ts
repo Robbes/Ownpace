@@ -241,13 +241,30 @@ describe('a new file under the name of one that moved away (0058 T17)', () => {
     expect(await removedKeys()).toEqual(expect.arrayContaining([name, aside]));
   });
 
-  it('and what was removed because it moved is not among what was removed on its owner’s word', async () => {
-    const [name, went] = ['post/e.txt', 'archief/e.txt'].map((path) => fileNaturalKeyHash(path));
-    for (const path of ['post/e.txt', 'archief/e.txt']) await put(path);
-    await ledger((l) => l.recordMove(TENANT, MAPPING, 'file', name!, 'archief', went!));
-    await ledger((l) => l.applyRelocation(TENANT, MAPPING, 'file', name!));
-    expect(await ledger((l) => l.find(TENANT, MAPPING, 'file', name!))).toMatchObject({ status: 'tombstoned', movedToNaturalKeyHash: went });
-    expect(await ledger((l) => l.removedKeys(TENANT, MAPPING, 'file'))).not.toContain(name);
+  it('and of what moved, only a file that is not where it was told to have gone is among what was removed on its owner’s word', async () => {
+    const at = (path: string) => fileNaturalKeyHash(path);
+    const gone = async (name: string, by: 'move' | 'deletion', { itself }: { itself: boolean }) => {
+      for (const path of [`post/${name}`, `archief/${name}`]) await put(path);
+      await ledger(async (l) => {
+        await l.recordSourceRef(TENANT, MAPPING, 'file', at(`post/${name}`), 'id:1');
+        // A copy of it, with a number of its own, or the file itself.
+        await l.recordSourceRef(TENANT, MAPPING, 'file', at(`archief/${name}`), itself ? 'id:1' : 'id:2');
+        await l.recordTrashedDeletion(TENANT, MAPPING, 'file', at(`post/${name}`));
+        await l.recordMove(TENANT, MAPPING, 'file', at(`post/${name}`), 'archief', at(`archief/${name}`));
+      });
+      expect(await ledger((l) => (by === 'move' ? l.applyRelocation(TENANT, MAPPING, 'file', at(`post/${name}`)) : l.applyDeletion(TENANT, MAPPING, 'file', at(`post/${name}`))))).toBe(true);
+      const removed = await ledger((l) => l.removedKeys(TENANT, MAPPING, 'file'));
+      expect(await ledger((l) => l.find(TENANT, MAPPING, 'file', at(`post/${name}`)))).toMatchObject({ status: 'tombstoned', movedToNaturalKeyHash: at(`archief/${name}`) });
+      return removed.includes(at(`post/${name}`));
+    };
+    expect(await gone('e.txt', 'move', { itself: true })).toBe(false);
+    expect(await gone('f.txt', 'move', { itself: false })).toBe(false);
+    expect(await gone('g.txt', 'deletion', { itself: true })).toBe(false);
+    expect(await gone('h.txt', 'deletion', { itself: false })).toBe(true);
+    // Where it went, it was removed as well.
+    await ledger((l) => l.recordTrashedDeletion(TENANT, MAPPING, 'file', at('archief/g.txt')));
+    expect(await ledger((l) => l.applyDeletion(TENANT, MAPPING, 'file', at('archief/g.txt')))).toBe(true);
+    expect(await ledger((l) => l.removedKeys(TENANT, MAPPING, 'file'))).toEqual(expect.arrayContaining([at('post/g.txt'), at('archief/g.txt')]));
   });
 
   it('has no copy when its first try failed, and any other row that failed keeps the one it has', async () => {
