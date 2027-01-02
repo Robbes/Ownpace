@@ -2,7 +2,22 @@
 
 > **In one line:** `ownpace-live`, a second compose stack at the production names beside the OTA `ownpace-managed` stack and nightly gate: project-derived container and network names, own `.env`, database passwords, Trigger.dev plane and Zitadel, loopback ports, tag deploys.
 
-## Status — 2027-01-01 (update this block at the end of every session)
+## Status — 2027-01-02 (update this block at the end of every session)
+
+**2027-01-01, records: live runs alpha.60 (T6), reversible over alpha.59.** Read from what the owner
+pasted and said; times are UTC.
+- **alpha.60 took on 2027-01-01, in the evening**, within half an hour of the publishing of its
+  release at 18:29 (Release run #115). The exact time is in `deploys.log`.
+- **It is reversible over alpha.59:** no migration, and no version of the job schema, pg-boss or the
+  identity provider moved.
+- **What stands between the hold and the runner went in one command, for the fourth time**
+  (`deploy-day.sh`, 0187 T8). `after` said ok to all twenty-one checks.
+- **The outside probe ended green before 18:55**, started on the owner's word (*"Go probe"*), and
+  the hold was lifted after it.
+- **With it on live:** two old accounts with the same mail bring each letter once and can both
+  switch over; a letter that a mail server gives another number is still recognised; and a file
+  whose name another one has in the new account is told by name.
+- **Open:** `afternoon`, after the daily duties of 2 January, 13:17.
 
 **2027-01-01, records: live runs alpha.59 (T6), reversible over alpha.58.** Read from what the owner
 pasted and said; times are UTC.
@@ -21,8 +36,8 @@ pasted and said; times are UTC.
   in two folders.
 - **What was left out of it on purpose:** that each of several emails with one number is copied, as
   a scanner sends them. That had to be tried in a real installation first.
-- **Open:** `afternoon`, after the daily duties of 13:17. It said ok to eight of its nine checks at
-  noon; the ninth is those duties.
+- **`afternoon` said ok to eight of its nine checks at noon.** The ninth is the daily duties of 13:17,
+  and alpha.60 took on that evening before it was asked again.
 
 **2026-12-31, records: live runs alpha.58 (T6), one-way from alpha.57.** Read from what the owner
 pasted and said; times are UTC.

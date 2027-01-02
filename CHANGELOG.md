@@ -4,6 +4,73 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.61] - 2027-01-02
+
+This release is about what stayed behind without a word, and what we told you wrongly.
+
+Some scanners and printers give the same number to every email they send. We knew an email by that
+number alone. So of three scans in your inbox only the first came over, and nobody told you. Now
+each of them does, and from there on it is an email like any other (0092 T17). After the update
+your mail is read from its beginning once, and the scans that stayed behind come over, unless you
+have switched over already.
+
+With the same photo in two folders of your Dropbox, we could tell you that the one had moved to the
+place of the other. And a file that had moved and changed stood on *Deleted in the old account*
+while it was there. Dropbox, OneDrive and Google Drive give each file a number that it keeps, and
+now we go by that (0058 T25). What was told wrongly before is put right by the next round, and what
+you answered stays.
+
+A new file under the name of one that you had removed comes over again (0058 T26). Say you threw
+*report.pdf* away and pressed *Delete it here too*, and made a new *report.pdf* a month later. That
+one stayed behind, and nobody told you. The file that you had removed still stays away when it
+comes back. We tell the two apart by the same number, so with a Nextcloud as the old account
+nothing changes here.
+
+A list can be long, and then each line wants an answer. *Moved in the old account* now has one
+press that leaves every file where it is, and *Keep all copies* on the other list works with
+thousands of lines (0164 T6).
+
+Ownpace can now read who you share with at Dropbox, if you allow it: there is a box for it on
+*Accounts*, and it is off until you tick it (0055 T6). The page *Sharing* says in short what was
+not read and why, and not the same thing three times. And a press on it shares that very file or
+folder, or nothing. It went by the name alone, so somebody could get to see another file that had
+that name by then (0052 T7). A Google Drive list from an earlier version has to be read again
+before you share from it.
+
+This release adds no migration of the ledger and no managed one, and no job schema version (49),
+pg-boss version or identity provider version moved. A deploy of it over alpha.60, alpha.59 or
+alpha.58 is reversible. **A deploy over any release before alpha.58 is one-way**, by the migrations
+of the releases between: the way back is the copy the deploy takes before it.
+
+### Added
+- **Sharing reads who you share with in Dropbox** (0055 T6, 0140 question 5). You see the people and groups in each folder you
+  share, who has a single file, and the links that still open for somebody. Dropbox has a permission of its own for this, so there
+  is a box to tick beside *Connect with Dropbox*, and it is off. A Dropbox that you connected earlier has to be connected once more,
+  and *Sharing* takes you there. It only reads, and the address of a link is never kept.
+- **A whole list of moved or deleted items can be left as it is with one press** (0164 T6). Give one folder in your old account
+  another name, and every file in it is on *Moved in the old account*. There you had to answer them one at a time. Now *Leave them
+  all where they are* stands above the list. It removes nothing: of each file the old copy and the new one both stay. *Keep all
+  copies* on *Deleted in the old account* was there already, but on a list of thousands most of it was refused, because we
+  asked too much at once. Now it gets to the end. And where something stops it, you read that once, with the reason, and what
+  is left keeps its buttons.
+
+### Changed
+- **A new file under the name of one that you had removed is copied again** (0058 T26, ADR-0024). Say you throw *report.pdf* away in
+  your old account, and press *Delete it here too*. Later you make a new *report.pdf* in the same folder. That one never came over, and
+  nobody told you. Now it is copied as any new file, and what stayed behind this way comes over by itself. The file that you had removed
+  still stays away when it comes back under its own name. We tell the two apart by the number that Dropbox, OneDrive, Google Drive and Box
+  give each file. A Nextcloud gives us none, so there nothing changes.
+- **The page *Sharing* says what is true, and says it once** (0052 T7). It speaks only of what the migration copies, in one short
+  line for each thing that was not read. Once you have switched over, it no longer tells you to note something before you do. And an
+  empty list says whether nothing is shared, or nothing was read.
+- **Who lost access goes off the list** (0052 T7) when you read the old account again before the switch. Everybody who ever had
+  something stayed on it. After the switch a reading takes nobody off, so you can empty the old account.
+- **For operators: the service's Dropbox app needs `sharing.read`** (0055 T6) on its *Permissions* tab, before anybody ticks the box.
+  Without it Dropbox refuses the whole sign-in of whoever does (`docs/managed-bring-up.md`).
+- **API** (0055 T6, 0052 T7): `POST /api/migrations/dropbox/authorize` takes `readSharing`, and a sharing rescan answers with `notRead`
+  and `kindsRead` as well. `blindSpots` and `blindSpotsNl` stay as they were.
+
+### Fixed
 - **The type of an item stands on one line** in the list of what the new account can confirm (0117 T2). In a narrow
   window *Calendar* and *Contacts* were broken in two, for the long folder names beside them took the room.
 - **Every scan arrives, also when the scanner gives them all the same number** (0092 T17). Each email has a number of its own, its
@@ -26,20 +93,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   stood on *Deleted in the old account* while it was there. Now we go by that number. What was told wrongly before is put right by the
   next round, and what you answered stays. What you throw away in Dropbox you read one round later than before, for a file can also
   have moved while a round ran.
-- **A new file under the name of one that you had removed is copied again** (0058 T26, ADR-0024). Say you throw *report.pdf* away in
-  your old account, and press *Delete it here too*. Later you make a new *report.pdf* in the same folder. That one never came over, and
-  nobody told you. Now it is copied as any new file, and what stayed behind this way comes over by itself. The file that you had removed
-  still stays away when it comes back under its own name. We tell the two apart by the number that Dropbox, OneDrive, Google Drive and Box
-  give each file. A Nextcloud gives us none, so there nothing changes.
-- **Sharing reads who you share with in Dropbox** (0055 T6, 0140 question 5). You see the people and groups in each folder you
-  share, who has a single file, and the links that still open for somebody. Dropbox has a permission of its own for this, so there
-  is a box to tick beside *Connect with Dropbox*, and it is off. A Dropbox that you connected earlier has to be connected once more,
-  and *Sharing* takes you there. It only reads, and the address of a link is never kept.
 - **An old account without an address is read too** (0055 T6). A Dropbox has none, and the files of a Nextcloud or a Google Drive
   can be without one. *Sharing* and its report told you to contact us. Now both are made, on your own server as well.
-- **The page *Sharing* says what is true, and says it once** (0052 T7). It speaks only of what the migration copies, in one short
-  line for each thing that was not read. Once you have switched over, it no longer tells you to note something before you do. And an
-  empty list says whether nothing is shared, or nothing was read.
 - **The report no longer warns about what a migration does not copy** (0052 T7). A migration of files alone had your mailbox and your
   calendars among what stops working when you switch over. They stand at the end now, as not part of this migration.
 - **Whoever has a folder is no longer called *missing* on a file in it** (0052 T7). Where that file is shared by itself too, *Sharing*
@@ -51,20 +106,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   which copy it is. A folder is shared where all that we put in it came from that folder, and the button says that everything in it is
   shared. What a migration began at is never shared by a press: that would be your whole new account. Whatever you have to share
   yourself says why.
-- **Who lost access goes off the list** (0052 T7) when you read the old account again before the switch. Everybody who ever had
-  something stayed on it. After the switch a reading takes nobody off, so you can empty the old account.
 - **A Google Drive row says in which folder the file is** (0052 T7). A row from an earlier version has the name alone. Press *Refresh
   from the old account* before you share it.
-- **For operators: the service's Dropbox app needs `sharing.read`** (0055 T6) on its *Permissions* tab, before anybody ticks the box.
-  Without it Dropbox refuses the whole sign-in of whoever does (`docs/managed-bring-up.md`).
-- **API** (0055 T6, 0052 T7): `POST /api/migrations/dropbox/authorize` takes `readSharing`, and a sharing rescan answers with `notRead`
-  and `kindsRead` as well. `blindSpots` and `blindSpotsNl` stay as they were.
-- **A whole list of moved or deleted items can be left as it is with one press** (0164 T6). Give one folder in your old account
-  another name, and every file in it is on *Moved in the old account*. There you had to answer them one at a time. Now *Leave them
-  all where they are* stands above the list. It removes nothing: of each file the old copy and the new one both stay. *Keep all
-  copies* on *Deleted in the old account* was there already, but on a list of thousands most of it was refused, because we
-  asked too much at once. Now it gets to the end. And where something stops it, you read that once, with the reason, and what
-  is left keeps its buttons.
 - **At a Nextcloud, a file that you saved and later moved is no longer told as thrown away** (0058 T27). Many programs save a file by
   throwing the old one away and making a new one. The old one then lies in the bin under the same name. When the new one moved to another
   folder, we read that name in the bin. So it stood on *Deleted in the old account*, with a press that removes its copy. Now it stands on
