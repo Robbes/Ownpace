@@ -309,6 +309,35 @@ describe('a sharing press refused before anything is asked', () => {
     });
   });
 
+  // What is sent is not always what the page sends. Left out, a name that is no
+  // text would share with the row's own address, and that person gets a mail.
+  for (const [name, value] of [
+    ['grantee', [null]],
+    ['grantee', ['anna@example.invalid']],
+    ['grantee', { mail: 'anna@example.invalid' }],
+    ['grantee', 7],
+    ['grantee', false],
+    ['reason', ['handed over']],
+    ['reason', { nl: 'overgedragen' }],
+    ['reason', 0],
+  ] as const) {
+    it(`a ${name} that is no text: ${JSON.stringify(value)}`, async () => {
+      current = 'forbidden';
+      for (const action of ['apply', 'done', 'skip']) {
+        const res = await post(`${ONE_ROW}/decision`, { action, [name]: value });
+        expect(res.status).toBe(400);
+        expect(res.body).toEqual({
+          error: 'invalid_body',
+          message: `Send \`${name}\` as text, or leave it out. Nothing was changed.`,
+        });
+      }
+      expect(reached).toBe(0);
+      expect(await sql('SELECT state, decided_by FROM share_grant WHERE id = $1', [ONE_ROW])).toEqual([
+        { state: 'open', decided_by: null },
+      ]);
+    });
+  }
+
   it('a row this migration has not', async () => {
     const res = await post('0136f5a0-e29b-41d4-a716-446655440049/decision', { action: 'skip' });
     expect(res.status).toBe(404);

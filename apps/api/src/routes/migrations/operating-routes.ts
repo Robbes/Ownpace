@@ -66,6 +66,7 @@ import {
   isFailureCategory,
   manyToKeep,
   movesKeptEffect,
+  shareDecisionAsked,
   sourceStillDecides,
   type DiscoveryDomain,
   type GroupDecisionAccepted,
@@ -869,20 +870,14 @@ router.post(
       const s = await scope(req, res);
       if (!s) return;
       const grantId = String(req.params.grantId);
-      const body = (req.body ?? {}) as { action?: string; reason?: string; grantee?: string };
-      if (body.action !== 'apply' && body.action !== 'done' && body.action !== 'skip') {
-        return void writeRefusal(res, 400, {
-          error: 'unknown_action',
-          message:
-            "Unknown action. A sharing row can be applied ('apply'), ticked off as done by hand ('done'), or skipped ('skip').",
-        });
-      }
+      const asked = shareDecisionAsked(req.body);
+      if (!asked.ok) return void writeRefusal(res, 400, asked.refusal);
       // Applying creates the share on the destination with its stored access
       // (0085 T2). Ticking a row off by hand, or skipping it, does not.
-      if (body.action === 'apply' && (await refusedAsClosed(res, s.tenantId, pool()))) return;
+      if (asked.action === 'apply' && (await refusedAsClosed(res, s.tenantId, pool()))) return;
       // The checklist has no anonymous ticks: attribution names the decider.
       const decidedBy = req.userId ?? 'unknown';
-      const isCutOver = body.action === 'apply' ? await shareGateOf(s) : undefined;
+      const isCutOver = asked.action === 'apply' ? await shareGateOf(s) : undefined;
 
       // What the target can share is read before the ledger's transaction
       // opens, as the gate is: one connection at a time, never one inside
@@ -907,14 +902,14 @@ router.post(
             },
             grantId,
             // The address on the page, when it carries one: a person's own word.
-            body.grantee?.trim() || undefined,
+            asked.grantee,
           );
         }
         return markShareGrant(
           deps,
           grantId,
-          body.action === 'done' ? 'done_manual' : 'skipped',
-          body.reason,
+          asked.action === 'done' ? 'done_manual' : 'skipped',
+          asked.reason,
         );
       });
 

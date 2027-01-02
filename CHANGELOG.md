@@ -69,6 +69,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   throwing the old one away and making a new one. The old one then lies in the bin under the same name. When the new one moved to another
   folder, we read that name in the bin. So it stood on *Deleted in the old account*, with a press that removes its copy. Now it stands on
   *Moved in the old account*. Not yet where it moved within one or two rounds after you saved it.
+- **An address or a reason that is no text is refused on *Sharing*** (0178 T7). Only a program can send that, never the page. It
+  was told that something went wrong on our side. Now it reads which of the two it has to send as text, and nothing is changed.
 
 ## [0.2.0-alpha.60] - 2027-01-01
 

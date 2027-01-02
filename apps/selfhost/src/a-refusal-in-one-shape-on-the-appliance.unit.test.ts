@@ -178,6 +178,16 @@ describe('a refusal on the appliance, in the one shape (0182 T4)', () => {
       message: "Unknown action. A sharing row can be applied ('apply'), ticked off as done by hand ('done'), or skipped ('skip').",
     });
 
+    // What is sent beside it is text, or it is refused before any row is looked for (0178 T7).
+    for (const [name, value] of [['grantee', ['a@example.invalid']], ['reason', { nl: 'ja' }]] as const) {
+      const sent = await ask('POST', `/mappings/${MAPPING}/sharing/g1/decision`, { action: 'apply', [name]: value });
+      expect(sent.status).toBe(400);
+      expect(sent.json).toEqual({
+        error: 'invalid_body',
+        message: `Send \`${name}\` as text, or leave it out. Nothing was changed.`,
+      });
+    }
+
     // A row this migration does not hold: `not_found` was the 404's own name.
     const row = await ask('POST', `/mappings/${MAPPING}/sharing/g1/decision`, { action: 'done' });
     expect(row.status).toBe(404);

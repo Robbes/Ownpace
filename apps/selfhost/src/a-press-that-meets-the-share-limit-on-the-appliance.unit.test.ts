@@ -191,6 +191,12 @@ describe("a press that meets the target's limit on new shares, on the appliance 
     const { cfg, dataDir } = await seeded();
     const booted = await boot(cfg, dataDir);
     try {
+      // An address that is no text is refused, and nobody else is written to in its place (0178 T7).
+      allowance = 20;
+      reached = [];
+      expect((await post(booted.base, `${SHARES[0]}/decision`, { action: 'apply', grantee: ['anna@example.invalid'] })).status).toBe(400);
+      expect(reached).toEqual([]);
+
       // One row, at the limit, with a wait the target asked for.
       allowance = 0;
       retryAfter = '240';
