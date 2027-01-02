@@ -28,6 +28,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - ***Migrate without all of these* arrives, however long the list** (0164 T6). On *Could not be copied* we sent a request for each row,
   all at the same moment. On a list of more than a thousand, some of them were refused. Now it is one answer for 500 rows at a time,
   and the page says so once if it stops on its way.
+- **Five failures are five in a row now** (0125 T9). We counted them over all the time of your migration. So an appointment or a file that
+  had failed now and then, and was copied each time after that, came on *Could not be copied* at the fifth hiccup, and waited for you.
 
 ## [0.2.0-alpha.61] - 2027-01-02
 

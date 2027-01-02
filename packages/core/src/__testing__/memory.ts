@@ -827,6 +827,8 @@ export class MemoryLedger implements Ledger {
       contentHash: record.contentHash,
       sizeBytes: record.sizeBytes,
       status: record.status ?? 'updated',
+      // Written from the same item as before, so the run of failures is over: `itsRunIsOver` of PgLedger.
+      ...(record.status === 'failed' || existing.sourceRef !== record.sourceRef ? {} : { attemptCount: 0, parkedAt: undefined }),
       targetId: record.targetId,
       // Beside the id in `target_ref`, so it goes with the id it was about.
       nameTaken: record.nameTaken,
