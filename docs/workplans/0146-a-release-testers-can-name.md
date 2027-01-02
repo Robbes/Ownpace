@@ -4,6 +4,32 @@
 
 ## Status — 2027-01-02 (update this block at the end of every session)
 
+**2027-01-02: alpha.62 folded (T2), its nights waived in the owner's standing words (T4).**
+alpha.61 was tagged on 2027-01-02 on its fold (`be841f245`, #2760) and published at 10:08 UTC
+(Release run #117; all four images carry their signature). Live runs it since the same day (0132's
+Status). `[Unreleased]` is folded into `0.2.0-alpha.62`, dated 2027-01-02, and `package.json`, the
+API description's `info.version` and `scripts/release-line.json` name it. It carries what merged
+since: in #2766 one press that removes the old copies of all files that moved, where it is sure
+that both are one file, and an old copy that stays where somebody changed the new one (0058 T31),
+the page *Moves* named in the terms, under 1.0 (0139), a last screen that says a size where it
+knows one (0171 T14), a new file under the name of one whose copy its owner threw away or worked on
+in the new account, which is copied or told (0058 T30), a new file where a moved one left its copy,
+which after the switch is told and no longer taken for a change (0058 T29), and five failures that
+are five in a row (0125 T9); a new file under the name of one that somebody migrates without, which
+is copied (0058 T28, #2762); one answer for all that could not be copied, however long the list
+(0164 T6, #2765); the sharing page, which keeps what the last reading said (0052 T8, #2764); wrong
+requests to the appliance and to the API that are refused with what is wrong (0178, #2761); and a
+search over every door of the API, with ten of them described as they are (0178 T7, #2763). This
+release adds no migration of the ledger and no managed one, and no job schema version (49), pg-boss
+version or identity provider version moved. A deploy of it over alpha.61, alpha.60, alpha.59 or
+alpha.58 is reversible. **A deploy over any release before alpha.58 is one-way**, by the migrations
+of the releases between: the way back is the copy the deploy takes before it. The nights are waived
+in the owner's words of 2026-12-21, *"For what it matters, ik waive all nights for alpha
+releases."*: `v0.2.0-alpha.62` joins `WAIVER_VERSIONS`; both list guards name it, `v0.2.0-alpha.63`
+is now the version a waiver is refused for, and `docs/release.md` lists it. A waiver waives the
+wait, not the proof: C, this fold's merge commit, owes one green run of E2E (managed) and one of
+E2E (self-hosted), the Windows payload and the image scan.
+
 **2027-01-02: alpha.61 folded (T2), its nights waived in the owner's standing words (T4).**
 alpha.60 was tagged on 2027-01-01 on its fold (`345ca2a0b`, #2749) and published at 18:29 UTC
 (Release run #115; all four images carry their signature). Live runs it since the same day (0132's

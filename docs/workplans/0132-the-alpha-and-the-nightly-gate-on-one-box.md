@@ -4,6 +4,21 @@
 
 ## Status — 2027-01-02 (update this block at the end of every session)
 
+**2027-01-02, records: live runs alpha.61 (T6), reversible over alpha.60.** Read from what the owner
+pasted and said; times are UTC.
+- **alpha.61 took on 2027-01-02, before 11:00**, within an hour of the publishing of its release at
+  10:08 (Release run #117). The exact time is in `deploys.log`.
+- **It is reversible over alpha.60:** no migration, and no version of the job schema, pg-boss or the
+  identity provider moved.
+- **What stands between the hold and the runner went in one command, for the fifth time**
+  (`deploy-day.sh`, 0187 T8). `after` said ok to all its checks.
+- **The outside probe ended green at 10:58** (#27), started on the owner's word (*"Go probe"*). The
+  hold went off a minute or two before that.
+- **With it on live:** every scan comes over, also where a scanner gives them all one number; files
+  that moved are known by the number that the old account gives them; a new file under the name of a
+  removed one is copied; *Sharing* reads a Dropbox; and one press leaves a long list as it is.
+- **Open:** `afternoon`, after the daily duties of 2 January, 13:17.
+
 **2027-01-01, records: live runs alpha.60 (T6), reversible over alpha.59.** Read from what the owner
 pasted and said; times are UTC.
 - **alpha.60 took on 2027-01-01, in the evening**, within half an hour of the publishing of its
@@ -17,7 +32,7 @@ pasted and said; times are UTC.
 - **With it on live:** two old accounts with the same mail bring each letter once and can both
   switch over; a letter that a mail server gives another number is still recognised; and a file
   whose name another one has in the new account is told by name.
-- **Open:** `afternoon`, after the daily duties of 2 January, 13:17.
+- **`afternoon` was not asked.** alpha.61 took on the next morning, before the daily duties of 13:17.
 
 **2027-01-01, records: live runs alpha.59 (T6), reversible over alpha.58.** Read from what the owner
 pasted and said; times are UTC.
