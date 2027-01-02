@@ -21,12 +21,12 @@
  *   found can be one of them.
  */
 
-import { log, loggableWords, aboutThese, type DiscoveryDomain, type ReconcileDeps, type WhichItem } from '@openmig/shared';
+import { log, type DiscoveryDomain, type ReconcileDeps, type WhichItem } from '@openmig/shared';
 import type { CalendarSyncDeps, ContactSyncDeps, FileSyncDeps } from './dav-sync.ts';
 import { runCalendarSync, runContactSync, runFileSync, runTaskSync } from './dav-sync.ts';
 import { collectionPathOf, type DomainSyncDeps } from './domain-sync.ts';
 import { runShadowPass } from './reconcile.ts';
-import type { IsItThere, WhatTheOldAccountHolds } from './start-over.ts';
+import { withoutWhatIsTheirs, type IsItThere, type WhatTheOldAccountHolds } from './start-over.ts';
 
 /** What a kind's own pass is given. */
 export type DepsOfAPass = ReconcileDeps | CalendarSyncDeps | ContactSyncDeps | FileSyncDeps;
@@ -133,7 +133,7 @@ async function readAll(pass: DomainSyncDeps<unknown, unknown, unknown>, { until,
     } catch (err) {
       failed += 1;
       lastFailure = err;
-      log.warn(`[start-over] ${domain}: a collection of the old account could not be read, so what was copied from it stays: ${loggableWords(aboutThese(err, [path]))}`);
+      log.warn(`[start-over] ${domain}: a collection of the old account could not be read, so what was copied from it stays: ${withoutWhatIsTheirs(err, [path, folder.name])}`);
       continue;
     }
     const isOfDrafts = furtherPlaces?.drafts?.(path) === true;

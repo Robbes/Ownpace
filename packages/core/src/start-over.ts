@@ -20,8 +20,8 @@
  */
 
 import {
-  folderOnRow, forgetTheOneUnderWay, hasPlaces, inTheLog, log, loggableWords, nameOnRow, noteStartOverCounted, noteStartOverRemoved, bytesToCopyAgain, noteStartedOver,
-  NAMES_TOLD, PASS_REREAD_EVERY_MS, readStartOver, SIGNS_OF_A_KEY, startOverCounted, startOverInNumbers, startOverOrdered, startOverPlacesToRemove, startOverRemoved, START_OVER_REMOVED_KEY,
+  aboutThese, folderOnRow, forgetTheOneUnderWay, hasPlaces, inTheLog, log, loggableWords, nameOnRow, namesOf, noteStartOverCounted, noteStartOverRemoved, bytesToCopyAgain,
+  noteStartedOver, withoutNames, NAMES_TOLD, PASS_REREAD_EVERY_MS, readStartOver, SIGNS_OF_A_KEY, startOverCounted, startOverInNumbers, startOverOrdered, startOverPlacesToRemove, startOverRemoved, START_OVER_REMOVED_KEY,
   stopStartOver, wentBefore, WHY_IT_STAYS,
   type CollectionOfStartOver, type CursorStore, type DiscoveryDomain, type KindSoFar, type Ledger, type LedgerRecord, type MappingId, type PlaceMade, type RemovalKind,
   type StartOverOf, type StartOverOrdered, type StartOverPlace, type StartOverSoFar, type TargetPlaces, type TenantId, type WhichItem, type WhyItEnded, type WhyItStays,
@@ -242,7 +242,7 @@ class Run {
     this.#soFar = this.#step === 'places' ? this.#withAnswer() : { ...this.#soFar, endedAt: new Date().toISOString(), because };
     await this.#note();
     await forgetTheOneUnderWay(this.#of).catch((err: unknown) =>
-      log.error('[start-over] the row of the copy that was being removed is still on the books, and goes before the next pass copies:', loggableWords(err)),
+      log.error('[start-over] the row of the copy that was being removed is still on the books, and goes before the next pass copies:', withoutWhatIsTheirs(err)),
     );
     throw new Ends('stopped', because);
   }
@@ -253,7 +253,7 @@ class Run {
   }
   /** An account did not answer. The next run tries again, so many times. */
   async #noAnswer(domain: DiscoveryDomain, err: unknown): Promise<never> {
-    log.error(`[start-over] ${domain}: no answer, so this run ends here:`, loggableWords(err));
+    log.error(`[start-over] ${domain}: no answer, so this run ends here:`, withoutWhatIsTheirs(err));
     const tries = (this.#soFar.tries ?? 0) + 1;
     if (tries >= TRIES_OF_A_START_OVER) return this.#end('no_answer');
     this.#soFar = { ...this.#soFar, tries };
@@ -393,7 +393,7 @@ class Run {
   }
 
   async #silence(domain: DiscoveryDomain, row: LedgerRecord, err: unknown): Promise<void> {
-    log.error(`[start-over] ${domain}: no answer about the copy of ${row.naturalKeyHash.slice(0, 12)}:`, loggableWords(err));
+    log.error(`[start-over] ${domain}: no answer about the copy of ${row.naturalKeyHash.slice(0, 12)}:`, withoutWhatIsTheirs(err, namesOf(row)));
     this.#silent += 1;
     if (this.#silent >= SILENT_IN_A_ROW_STARTING_OVER) await this.#noAnswer(domain, err);
   }
@@ -557,7 +557,7 @@ class Run {
     if ('stays' in came) return this.#stays(domain, row, came.stays);
     if ('unknown' in came) {
       // It was sent. A look says whether it went; where nothing does, the next run asks (`sending`).
-      const now = await whatBecomesOf(copy, row, { wasSending: true }).catch((err: unknown) => this.#noAnswer(domain, err));
+      const now = await whatBecomesOf(copy, row, { wasSending: true }).catch((err: unknown) => this.#noAnswer(domain, aboutThese(err, namesOf(row))));
       if (now === 'none' || !('gone' in now)) {
         await this.#silence(domain, row, came.unknown);
         return this.#later(domain, row, 'no_answer');
@@ -641,7 +641,7 @@ class Run {
       throw new Ends('by_hand');
     }
     if (written !== 'recorded') {
-      log.error(`[start-over] ${domain}: the copy of ${row.naturalKeyHash.slice(0, 12)} is gone, and that could not be written down:`, typeof written === 'object' ? loggableWords(written.unwritten) : written);
+      log.error(`[start-over] ${domain}: the copy of ${row.naturalKeyHash.slice(0, 12)} is gone, and that could not be written down:`, typeof written === 'object' ? withoutWhatIsTheirs(written.unwritten, namesOf(row)) : written);
       return this.#end('not_written_down');
     }
     this.#soFar = rest;
@@ -694,7 +694,7 @@ class Run {
     const left = new Map((await ledger.placesMade!(tenantId, mappingId, domain)).map((one) => [one.targetId, one]));
     for (const { place, homes } of collections) {
       const there = await target.placesOf(place, homes).catch((err: unknown) => {
-        log.warn(`[start-over] ${domain}: a place could not be looked for, so nobody is asked about it: ${loggableWords(err)}`);
+        log.warn(`[start-over] ${domain}: a place could not be looked for, so nobody is asked about it: ${withoutWhatIsTheirs(err, [place.path, place.name, ...(homes ?? [])])}`);
         return [];
       });
       for (const one of there) left.set(one.targetId, one);
@@ -739,7 +739,7 @@ class Run {
   async #removePlace(domain: DiscoveryDomain, target: TargetPlaces, { targetId, name }: Pick<PlaceMade, 'targetId' | 'name'>): Promise<boolean> {
     const { ledger, tenantId, mappingId } = this.#deps;
     const came = await target.removePlace(targetId).catch((err: unknown) => {
-      log.warn(`[start-over] ${domain}: ${inTheLog(name)} could not be removed, so it stays: ${loggableWords(err)}`);
+      log.warn(`[start-over] ${domain}: ${inTheLog(name)} could not be removed, so it stays: ${withoutWhatIsTheirs(err, [targetId, name])}`);
       return undefined;
     });
     if (came === undefined || ('stays' in came && came.stays !== 'gone')) return false;
@@ -767,6 +767,16 @@ const whatWentBefore = (counted: StartOverSoFar | undefined): StartOverSoFar['ki
   Object.fromEntries(
     Object.entries(counted?.kinds ?? {}).flatMap(([domain, { wentBefore: before }]) => (before === undefined ? [] : [[domain, { goes: 0, alreadyGone: 0, stays: {}, wentBefore: before }]])),
   );
+
+/** A whole address, or a path with more than one step in it, or whose mail it is. */
+const AN_ADDRESS = /(?:[a-z][a-z0-9+.-]*:\/\/|\/(?=[^\s/]+\/))(?:\[name left out\]|[^\s"'<>])+|(?<![^\s<>"'(),;:@[\]])[^\s<>"'(),;:@[\]]+@[^\s<>"'(),;:@[\]]+/gi;
+/**
+ * An error's words for the operator's log, without what is theirs. A line of this feature is about what somebody is throwing away, and what a server says can hold any of it:
+ * the whole address of a folder, with the login in it and each folder on the way. So beside the names that it is about, and each part of them, every
+ * address goes. What the server answered stays.
+ */
+export const withoutWhatIsTheirs = (err: unknown, names: ReadonlyArray<string | undefined> = []): string =>
+  withoutNames(loggableWords(aboutThese(err, names)), names.flatMap((name) => name?.split('/') ?? [])).replace(AN_ADDRESS, '[address left out]');
 
 /** What a person calls it, for the page. */
 function nameOf(row: LedgerRecord): string {
