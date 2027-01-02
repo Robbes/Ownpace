@@ -430,15 +430,59 @@ describe('a refused rescan, in the reader’s language', () => {
   });
 
   // It said *The request did not complete.*, on top of a page with a press on every row (0052 T10).
-  it.each([
-    ['no answer at all', new Error('Network Error')],
-    ['one from a proxy', Object.assign(new Error('504'), { response: { status: 504, data: '<html>504 Gateway Time-out</html>' } })],
-  ])('says which request it was where the server gave no reason: %s', async (_what, failed) => {
+  it('says which request it was where something else than ours answered', async () => {
     fetchSharing.mockResolvedValue(empty);
-    rescanSharing.mockRejectedValue(failed);
+    rescanSharing.mockRejectedValue(Object.assign(new Error('502'), { response: { status: 502, data: '<html>502 Bad Gateway</html>' } }));
     renderScreen();
     fireEvent.click(await screen.findByRole('button', { name: /Refresh from the old account/ }));
     expect(await screen.findByText(EN_NO_ANSWER)).toBeInTheDocument();
+  });
+
+  /**
+   * THE ANSWER THAT GOT LOST (0052 T10). A phone that shows another app for a moment cuts the request, and the server reads on. The
+   * list says when it was last read, so the page finds out there, and says that it failed only where that stays the same.
+   */
+  describe.each([
+    ['no answer at all', new Error('Network Error')],
+    ['a proxy that gave up on it', Object.assign(new Error('504'), { response: { status: 504, data: '<html>504 Gateway Time-out</html>' } })],
+  ])('a reading whose answer got lost: %s', (_what, failed) => {
+    const READING = 'The old account is being read. This can take a few minutes.';
+    const readAt = (at: string) => ({ ...empty, lastRead: { at, kindsRead: 1, fromOthers: false, apartInTheirs: false, notRead: [] } });
+    beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }));
+    afterEach(() => void vi.useRealTimers());
+
+    const pressed = async () => {
+      rescanSharing.mockRejectedValue(failed);
+      renderScreen();
+      const before = (await screen.findByText(/^Last read: /)).textContent;
+      fireEvent.click(screen.getByRole('button', { name: /Refresh from the old account/ }));
+      await waitFor(() => expect(rescanSharing).toHaveBeenCalledTimes(1));
+      expect(await screen.findByText(READING)).toBeInTheDocument();
+      return before;
+    };
+
+    it('the page shows what was read, once it was', async () => {
+      fetchSharing.mockResolvedValue(readAt('2027-01-01T09:00:00Z'));
+      const before = await pressed();
+      await vi.advanceTimersByTimeAsync(25_000);
+      expect(screen.getByText(READING)).toBeInTheDocument();
+      fetchSharing.mockResolvedValue(readAt('2027-01-02T12:10:00Z'));
+      await vi.advanceTimersByTimeAsync(10_000);
+      await waitFor(() => expect(screen.queryByText(READING)).not.toBeInTheDocument());
+      expect(screen.getByText(/^Last read: /).textContent).not.toBe(before);
+      expect(screen.queryByText(EN_NO_ANSWER)).not.toBeInTheDocument();
+    });
+
+    it('and where it never was, it says so after five minutes, and asks no more', async () => {
+      fetchSharing.mockResolvedValue(readAt('2027-01-01T09:00:00Z'));
+      await pressed();
+      await vi.advanceTimersByTimeAsync(320_000);
+      expect(await screen.findByText(EN_NO_ANSWER)).toBeInTheDocument();
+      expect(screen.queryByText(READING)).not.toBeInTheDocument();
+      const asked = fetchSharing.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(fetchSharing).toHaveBeenCalledTimes(asked);
+    });
   });
 });
 

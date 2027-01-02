@@ -23,7 +23,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { AxiosError } from 'axios';
 import type { ShareGrantRow } from '@openmig/shared';
 
 const service = vi.hoisted(() => {
@@ -259,7 +258,7 @@ describe.each(LOCALES)('a refresh that gets no answer, in %s', (locale) => {
   };
   beforeEach(() => {
     service.fetchSharing.mockResolvedValue(listed([...GARDEN, ALONE], []));
-    service.rescanSharing.mockRejectedValue(new AxiosError('timeout of 300000ms exceeded', 'ECONNABORTED'));
+    service.rescanSharing.mockRejectedValue(Object.assign(new Error('502'), { response: { status: 502, data: '<html>502 Bad Gateway</html>' } }));
     const tooEarly = new service.DecisionRefusedError({ error: 'not_cut_over', message: WORDS.en.tooEarly, messageNl: WORDS.nl.tooEarly });
     service.decideSharing.mockRejectedValue(tooEarly);
     service.applyShareFolder.mockRejectedValue(tooEarly);

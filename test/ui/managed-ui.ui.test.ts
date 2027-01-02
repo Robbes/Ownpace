@@ -7829,10 +7829,11 @@ describe('the sharing checklist before the switch and after it, on a phone, in D
       share('flyer', 'Posters/Flyer.pdf', { parentKey: 'P', viaLink: true, grantee: undefined, verdict: 'manual', verdictTargetNl: 'beslis of deze link nog moet bestaan' }),
       share('begroting', 'Begroting.xlsx'),
     ];
-    const listIs = (migrationStatus: string, beforeCutover: string[]) => {
+    const listIs = (migrationStatus: string, beforeCutover: string[], lastRead?: string) => {
       const open = rows.filter((r) => r.state === 'open');
       const summary = { total: rows.length, open: open.length, applied: rows.length - open.length, doneManual: 0, skipped: 0, openManual: 1 };
-      FIXTURES[`GET ${at}`] = { migrationStatus, beforeCutover, summary, grants: rows };
+      const reading = lastRead === undefined ? {} : { lastRead: { at: lastRead, kindsRead: 1, fromOthers: false, apartInTheirs: false, notRead: [] } };
+      FIXTURES[`GET ${at}`] = { migrationStatus, beforeCutover, summary, grants: rows, ...reading };
     };
     const tooEarly = { error: 'not_cut_over', message: 'said in Dutch beside it', messageNl: 'Delen kan pas na de overstap van de bestanden, en die is nog niet geweest.' };
     const added: Record<string, unknown> = {
@@ -7887,9 +7888,18 @@ describe('the sharing checklist before the switch and after it, on a phone, in D
       await said('2 / 4 afgewerkt').waitFor({ timeout: 10_000 }); // sharing.progressSettled
       expect(apiBodies.slice(bodiesBefore)).toEqual([{ key: `POST ${at}/apply-folder`, body: { parentKey: 'K', confirmed: { 'opa@example.org': 'opa@example.org' } } }]);
 
-      // A CONNECTION THAT BREAKS while the old account is read: the line on top says that it was the reading.
-      await page.route(`**${at}/rescan`, (route) => route.abort('connectionreset'));
+      // A CONNECTION THAT BREAKS while the old account is read, as a phone breaks it that shows another app. The server read on, and
+      // the page finds that on the list.
+      await page.route(`**${at}/rescan`, async (route) => {
+        listIs('cutover', [], '2027-01-02T12:10:00Z');
+        await route.abort('connectionreset');
+      });
       await button('Opnieuw inlezen uit het oude account…').click(); // sharing.rescan
+      await page.getByText(/^Laatst ingelezen: /).waitFor({ timeout: 15_000 }); // sharing.lastRead
+      // And one that a proxy answered: the line on top says that it was the reading.
+      await page.unroute(`**${at}/rescan`);
+      await page.route(`**${at}/rescan`, (route) => route.fulfill({ status: 502, contentType: 'text/html', body: '<html>502 Bad Gateway</html>' }));
+      await button('Opnieuw inlezen uit het oude account…').click();
       const noAnswer = said('Bij het lezen van het oude account kwam geen antwoord. Probeer het later opnieuw.'); // sharing.reading.noAnswer
       await noAnswer.waitFor({ timeout: 10_000 });
       // And a press that is refused, for the switch was undone since: why stands in its card, and nothing on top to be read for it.
@@ -7902,7 +7912,7 @@ describe('the sharing checklist before the switch and after it, on a phone, in D
 
       expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
       // The connection that broke, and the refusal itself, are all that the browser may log.
-      expect(l.errors.filter((e) => !/status of 409|ERR_CONNECTION_RESET/.test(e)), 'the sharing list raised errors in the browser').toEqual([]);
+      expect(l.errors.filter((e) => !/status of (409|502)|ERR_CONNECTION_RESET/.test(e)), 'the sharing list raised errors in the browser').toEqual([]);
       await page.close();
     } finally {
       failures.delete(`POST ${at}/begroting/decision`);

@@ -307,6 +307,10 @@ const WaitingForLimit: React.FC<{ waiting: WaitingRows }> = ({ waiting }) => {
 /** Whether a row is a calendar's: no item of a folder, and shared in a way of its own (workplan 0171 T7). */
 const isCalendar = (row: ShareGrantRow): boolean => row.subject === 'calendar';
 
+/** How often the page looks whether a reading has ended whose answer it did not get, and for how long: as long as one may take. */
+const LOOKED_AGAIN_EVERY_MS = 10_000;
+const AWAITED_MS = 300_000;
+
 /** Whether a press of ours could share it: not settled, no link, and no step that a person has to do themselves. */
 const canBeShared = (row: ShareGrantRow): boolean => row.state === 'open' && row.verdict === 'clean' && !row.viaLink;
 
@@ -1083,6 +1087,12 @@ const Sharing: React.FC = () => {
   // What it answered, in both languages, so the page follows a language switch
   // (the owner, 2026-10-16). Null until somebody refreshes in this visit.
   const [refreshed, setRefreshed] = React.useState<Refreshed | null>(null);
+  // A READING CAN END WITHOUT ITS ANSWER REACHING THE PAGE (workplan 0052 T10).
+  // A phone that shows another app for a moment cuts the request, and the server
+  // reads on: the page said that it had failed, over a list that was read. The
+  // list says when it was last read, so the page looks there until that is
+  // another moment than before the press. `until`: and no longer than this.
+  const [awaited, setAwaited] = React.useState<{ readonly before: string | undefined; readonly until: number } | null>(null);
 
   const queryKey = ['sharing', mappingId];
   const { data, isLoading, error, dataUpdatedAt, errorUpdatedAt } = useQuery({
@@ -1091,7 +1101,19 @@ const Sharing: React.FC = () => {
     enabled: Boolean(mappingId),
     refetchOnWindowFocus: true,
     staleTime: 30_000,
+    refetchInterval: awaited === null ? false : LOOKED_AGAIN_EVERY_MS,
   });
+  React.useEffect(() => {
+    if (awaited === null) return;
+    const at = data?.lastRead?.at;
+    if (at !== undefined && at !== awaited.before) {
+      setAwaited(null);
+      setRefreshed(null);
+    } else if (Date.now() >= awaited.until) {
+      setAwaited(null);
+      setRefreshed({ as: 'unanswered' });
+    }
+  }, [awaited, data, dataUpdatedAt, errorUpdatedAt]);
   /** Whose press a row waits on: the server said yes, and no read has ended since. */
   const settling = (id: string): 'row' | 'folder' | undefined => {
     const yes = saidYesTo.get(id);
@@ -1266,6 +1288,7 @@ const Sharing: React.FC = () => {
   };
 
   const rescan = () => {
+    const before = data?.lastRead?.at;
     setRescanning(true);
     rescanSharing(mappingId)
       .then((r) => {
@@ -1277,21 +1300,26 @@ const Sharing: React.FC = () => {
       // could be kept (workplan 0162), a migration whose old account is not to
       // be found, or a closed organisation. Only a refusal, a 4xx: a fault of
       // ours, a 500, carries an English sentence only, and is said in the
-      // reader's language with its reference (`serverMessage`). Where nothing
-      // of ours answered, the page says that it was the reading.
+      // reader's language with its reference (`serverMessage`). Where no answer
+      // came at all, or a proxy gave up on it, the reading can still be going on
+      // (`awaited`). Where something else than ours answered, it is not.
       .catch((err: unknown) => {
         const answer = (err as { response?: { status?: unknown; data?: unknown } })?.response;
         // The sentence and its Dutch, read as every refused press is read
         // (`refusalSentence`): both editions' `message` and `messageNl`
         // (workplan 0182 T3, T4, T7).
         const said = refusalSentence(answer?.data);
-        if (said === undefined) setRefreshed({ as: 'unanswered' });
+        if (said === undefined && (answer === undefined || answer.status === 504)) {
+          setAwaited({ before, until: Date.now() + AWAITED_MS });
+          refresh();
+        } else if (said === undefined) setRefreshed({ as: 'unanswered' });
         else if (Number(answer?.status) >= 500) setRefreshed({ as: 'refused', en: serverMessage(err) });
         else setRefreshed({ as: 'refused', en: said.en, nl: said.nl });
       })
       .finally(() => setRescanning(false));
   };
 
+  const isReading = rescanning || awaited !== null;
   const finished = Boolean(data?.reportingClosed);
   const summary = data?.summary;
   const settledCount = summary ? summary.total - summary.open : 0;
@@ -1376,11 +1404,11 @@ const Sharing: React.FC = () => {
         <span role="status" className="text-sm font-medium text-gray-900 empty:-mr-3">
           {summary && summary.total > 0 ? `${settledCount} / ${summary.total} ${t('sharing.progressSettled')}` : null}
         </span>
-        <ActionButton pending={rescanning} onClick={rescan}>
+        <ActionButton pending={isReading} onClick={rescan}>
           {t('sharing.rescan')}
         </ActionButton>
         {/* How old the list is: the old account goes on, and what is shared there with it. */}
-        {data?.lastRead !== undefined && data.lastRead.kindsRead > 0 && !rescanning && (
+        {data?.lastRead !== undefined && data.lastRead.kindsRead > 0 && !isReading && (
           <span className="text-sm text-gray-600">{t('sharing.lastRead', { at: dateTime(data.lastRead.at) })}</span>
         )}
       </div>
@@ -1407,7 +1435,7 @@ const Sharing: React.FC = () => {
       {/* What a refresh came back with, said: a place that is there before the
           answer, so that a screen reader says what is put into it. */}
       <div role="status">
-        {rescanning ? (
+        {isReading ? (
           <p className="mt-3 text-sm text-gray-600">{t('sharing.reading')}</p>
         ) : (
           refreshed !== null && (
@@ -1416,7 +1444,7 @@ const Sharing: React.FC = () => {
         )}
       </div>
       {/* What the last one said, on every later visit: what to note by hand before the switch was gone with the page. */}
-      {data?.lastRead !== undefined && !rescanning && refreshed === null && (
+      {data?.lastRead !== undefined && !isReading && refreshed === null && (
         <WhatCameBack
           refreshed={{ as: 'read', answer: { ...data.lastRead, open: data.summary.open, blindSpots: [] } }}
           finished={finished}
@@ -1432,7 +1460,7 @@ const Sharing: React.FC = () => {
         </p>
       )}
       {/* Only before a refresh. After one, the places above have said what is true. */}
-      {data && data.grants.length === 0 && data.lastRead === undefined && !rescanning && refreshed === null && (
+      {data && data.grants.length === 0 && data.lastRead === undefined && !isReading && refreshed === null && (
         <p className="mt-6 text-sm text-gray-500">{t('sharing.empty')}</p>
       )}
       {nothingPlaced && (

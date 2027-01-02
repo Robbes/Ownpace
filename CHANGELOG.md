@@ -12,6 +12,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   top of the page until the next one, and that looked like the answer to a button that you pressed later. Now it says that it was the
   reading of the old account. A folder with nothing but links in it says that Ownpace cannot share them for you. And where one of the
   items that you share is a folder, the page says that it is that one, and no longer *the whole folder*.
+- **A reading of the old account on *Sharing* ends well when your phone cuts the connection** (0052 T10). It does so when you look at
+  another app for a moment. We read on, and the page said that there was no answer. Now it looks by itself until the reading has ended.
 
 ## [0.2.0-alpha.62] - 2027-01-02
 
