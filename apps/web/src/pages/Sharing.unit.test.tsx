@@ -225,9 +225,11 @@ describe('the checklist', () => {
   });
 
   it("a refusal renders the server's words verbatim and the row stays actionable", async () => {
+    // Undone since the list was read, which said that nothing waits for the switch (0052 T10).
     fetchSharing.mockResolvedValue({
       migrationStatus: 'active',
       summary: { total: 1, open: 1, applied: 0, doneManual: 0, skipped: 0, openManual: 0 },
+      beforeCutover: [],
       grants: [row({ id: 'g1' })],
     });
     decideSharing.mockRejectedValue(
@@ -309,8 +311,8 @@ describe('the blind spots after a rescan', () => {
  * it in Dutch, with its reference (the review of #2011).
  */
 describe('a refused rescan, in the reader’s language', () => {
-  /** The page's own line for a request that failed (`common.requestFailed`). */
-  const EN_REQUEST_FAILED = 'The request did not complete.';
+  /** The page's own line where nothing of ours answered (`sharing.reading.noAnswer`). */
+  const EN_NO_ANSWER = 'Reading the old account got no answer. Try again later.';
   const empty = {
     migrationStatus: 'active',
     summary: { total: 0, open: 0, applied: 0, doneManual: 0, skipped: 0, openManual: 0 },
@@ -360,7 +362,7 @@ describe('a refused rescan, in the reader’s language', () => {
     renderScreen();
     fireEvent.click(await screen.findByRole('button', { name: /Refresh from the old account/ }));
     expect(await screen.findByText(A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING.en)).toBeInTheDocument();
-    expect(screen.queryByText(EN_REQUEST_FAILED)).not.toBeInTheDocument();
+    expect(screen.queryByText(EN_NO_ANSWER)).not.toBeInTheDocument();
   });
 
   it('says the appliance’s refusal, in the one shape since 0182 T4', async () => {
@@ -427,12 +429,16 @@ describe('a refused rescan, in the reader’s language', () => {
     }
   });
 
-  it('says the page’s own line when the server gave no reason', async () => {
+  // It said *The request did not complete.*, on top of a page with a press on every row (0052 T10).
+  it.each([
+    ['no answer at all', new Error('Network Error')],
+    ['one from a proxy', Object.assign(new Error('504'), { response: { status: 504, data: '<html>504 Gateway Time-out</html>' } })],
+  ])('says which request it was where the server gave no reason: %s', async (_what, failed) => {
     fetchSharing.mockResolvedValue(empty);
-    rescanSharing.mockRejectedValue(new Error('Network Error'));
+    rescanSharing.mockRejectedValue(failed);
     renderScreen();
     fireEvent.click(await screen.findByRole('button', { name: /Refresh from the old account/ }));
-    expect(await screen.findByText(EN_REQUEST_FAILED)).toBeInTheDocument();
+    expect(await screen.findByText(EN_NO_ANSWER)).toBeInTheDocument();
   });
 });
 

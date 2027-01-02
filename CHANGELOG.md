@@ -4,6 +4,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **Before the switch, *Sharing* has no button that shares** (0052 T10). You could confirm each address and press twice, and only then
+  read that it was too early. Now one line near the top says when Ownpace can share for you. Until then you can mark rows done or skip
+  them. Where your calendars have switched and your files have not, only the files are without that button. In the API the list has
+  `beforeCutover`, with the kinds of share that wait.
+- **Three lines on *Sharing* say what they are about** (0052 T10). A refresh that got no answer said *The request did not complete.* on
+  top of the page until the next one, and that looked like the answer to a button that you pressed later. Now it says that it was the
+  reading of the old account. A folder with nothing but links in it says that Ownpace cannot share them for you. And where one of the
+  items that you share is a folder, the page says that it is that one, and no longer *the whole folder*.
+
 ## [0.2.0-alpha.62] - 2027-01-02
 
 This release is about double copies, and about what could not be copied.
