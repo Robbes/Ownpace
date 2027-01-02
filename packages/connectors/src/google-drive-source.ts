@@ -47,18 +47,22 @@
  */
 
 import {
+  fileRole,
+  fileSharingLine,
   fileVersion,
   googleEditorKindOf,
   nativeFilePoliciesOf,
   permissionsNotDiscoverable,
   markNeedsDecision,
   statedFailureCategoryOf,
+  whyNotRead,
   withFailureCategory,
   type FailureCategory,
   type FileSource,
   type GoogleEditorKind,
   type FileFolder,
   type FileItem,
+  type FileMark,
   type ListOptions,
   type PermissionGrant,
   type PermissionListing,
@@ -66,7 +70,7 @@ import {
   type SyncCursor,
   type TrashListing,
 } from '@openmig/shared';
-import { driveFailure, driveRefusalBody, isDriveDecision } from './drive-refusal.ts';
+import { driveFailure, driveRefusalBody, driveSentence, isDriveDecision } from './drive-refusal.ts';
 import { asksToSlowDown, rateLimitWaitMs } from './rate-limit-once.ts';
 import {
   DRIVE_FOLDER_MIME,
@@ -402,6 +406,8 @@ export class GoogleDriveSource implements FileSource {
   private rootIdResolved?: string;
   /** Which paths hold a copy that is not ours, as the last `listSince` was given it (`numbersOf`). */
   private notOurs?: ListOptions['notOurs'];
+  /** What `foldersIn` read, while one question is about many folders of one tree (`pathsOfTheCopies`). */
+  private foldersRead?: Map<string, Promise<Map<string, string[]>>>;
   /** The folders in each folder, by its path, as `listFolders` read them last (`numbersOf`). */
   private foldersAt: ReadonlyMap<string, ReadonlySet<string>> = new Map();
 
@@ -467,7 +473,9 @@ export class GoogleDriveSource implements FileSource {
     if (!response.ok) {
       // Verbatim, including the server's own body: a migration that stops must
       // say what the other end said (rule 9).
-      throw new Error(`Drive API ${response.status} for ${url}: ${driveRefusalBody(await refusalText(response))}`);
+      const answer = await refusalText(response);
+      const message = `Drive API ${response.status} for ${url}: ${driveRefusalBody(answer)}`;
+      throw Object.assign(new Error(message), { status: response.status, said: driveSentence(answer) });
     }
     return response.json();
   }
@@ -822,9 +830,21 @@ export class GoogleDriveSource implements FileSource {
    * this never becomes a per-file crawl the way the Graph scan's second phase
    * is. Scope is exactly that: files the account owns. A shared DRIVE's
    * membership is drive-level and its files are owned by the drive, not the
-   * account, so nothing here speaks for shared drives — the report's
-   * blind-spot section and the docs say so rather than letting this listing
-   * read as the whole picture (hard rule 9).
+   * account, so nothing here speaks for shared drives. A migration that began
+   * at one, or at a folder of somebody else's, copies those all the same, and
+   * then the answer says so (`fromOthers`, hard rule 9).
+   *
+   * EACH BY THE PATH ITS COPY HAS (2027-01-01): a folder's and a file's name as a
+   * pass makes them, with the folders it is in (`pathOfAFolder`, `filesIn`). A
+   * row had the bare name, and a press for it found whatever else was called so
+   * at the top of the new account. What the migration does not copy has no such
+   * path, and is left out: outside the folder that it began at, or in no folder
+   * at all. That folder itself is listed by its own name, for whoever can open
+   * it can open all that is copied.
+   *
+   * TWO FOLDERS OF ONE NAME IN ONE PLACE are one folder in the new account (0042
+   * T11), and whoever had the one never had what is in the other. So the right on
+   * such a folder says so (`twins`), and sharing it is a person's step.
    *
    * The owner's own permission row is skipped (it is not a share); an
    * `anyone` grant is flagged `viaLink` — "anyone with the link" is the
@@ -847,8 +867,19 @@ export class GoogleDriveSource implements FileSource {
     const fields =
       'nextPageToken,files(id,name,shared,mimeType,parents,permissions(id,type,role,emailAddress,domain,displayName,allowFileDiscovery))';
 
+    interface SharedFile extends DriveFile {
+      readonly permissions?: ReadonlyArray<{
+        readonly type?: string;
+        readonly role?: string;
+        readonly emailAddress?: string;
+        readonly domain?: string;
+        readonly displayName?: string;
+        readonly allowFileDiscovery?: boolean;
+      }>;
+    }
+    const found: Array<{ readonly file: SharedFile; readonly shares: NonNullable<SharedFile['permissions']> }> = [];
     const grants: PermissionGrant[] = [];
-    let sharedItems = 0;
+    let fromOthers = false;
     let pageToken: string | undefined;
     let pages = 0;
     try {
@@ -866,28 +897,12 @@ export class GoogleDriveSource implements FileSource {
           `${this.baseUrl}/files?q=${encodeURIComponent(q)}&pageSize=100` +
           `&fields=${encodeURIComponent(fields)}` +
           (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '');
-        const page = (await this.getJson(url)) as {
-          files?: Array<{
-            id: string;
-            name: string;
-            shared?: boolean;
-            mimeType?: string;
-            parents?: string[];
-            permissions?: Array<{
-              type?: string;
-              role?: string;
-              emailAddress?: string;
-              domain?: string;
-              displayName?: string;
-              allowFileDiscovery?: boolean;
-            }>;
-          }>;
-          nextPageToken?: string;
-        };
+        const page = (await this.getJson(url)) as { files?: SharedFile[]; nextPageToken?: string };
         for (const file of page.files ?? []) {
           const shares = (file.permissions ?? []).filter((p) => p.role !== 'owner');
           if (shares.length === 0) continue;
-          if (++sharedItems > maxItems) {
+          found.push({ file, shares });
+          if (found.length > maxItems) {
             return {
               kind: 'not_discoverable',
               reason: permissionsNotDiscoverable(
@@ -895,49 +910,106 @@ export class GoogleDriveSource implements FileSource {
                   'can inventory. The list would be partial, and a partial list read as ' +
                   'complete is how a share nobody knew about survives a cutover',
               ),
+              line: fileSharingLine('Google Drive', { moreThan: maxItems }),
             };
-          }
-          for (const perm of shares) {
-            const grantee =
-              perm.emailAddress ??
-              perm.domain ??
-              (perm.type === 'anyone' ? undefined : perm.displayName);
-            grants.push({
-              subject: 'drive_item',
-              on: file.name,
-              role: perm.role ?? 'unknown',
-              ...(grantee ? { grantee } : {}),
-              ...(perm.type === 'anyone' ? { viaLink: true } : {}),
-              raw: JSON.stringify({ fileId: file.id, ...perm }),
-              // Where it sits (workplan 0123 T4). Only the FIRST parent is
-              // carried: Drive's `parents` is an array for historical reasons
-              // (multi-parenting was removed in 2020 and the field kept its
-              // shape), so a second entry is not a second home to group under.
-              // A file with NO parents is Drive's "unorganized" — genuinely
-              // placeless, which `listOrphanedFiles` reports as its own
-              // finding — and it correctly leaves `parentKey` unset here, so
-              // the queue lists it alone rather than inventing a folder.
-              itemKey: file.id,
-              ...(file.parents?.[0] ? { parentKey: file.parents[0] } : {}),
-              ...(file.mimeType !== undefined
-                ? { isContainer: file.mimeType === DRIVE_FOLDER_MIME }
-                : {}),
-              // The name it was given, which is all `on` is here, said apart
-              // so a test migration's marker reads a name and never a label
-              // (workplan 0162). A file Drive answered without one has none.
-              ...(typeof file.name === 'string' && file.name !== '' ? { ownName: file.name } : {}),
-            });
           }
         }
         pageToken = page.nextPageToken;
       } while (pageToken);
+
+      if (this.rootFolderId !== 'root') {
+        const began = (await this.getJson(
+          `${this.baseUrl}/files/${encodeURIComponent(this.rootFolderId)}?fields=id,ownedByMe,driveId&${GET_ALL_DRIVES}`,
+        )) as DriveFile;
+        fromOthers = began.ownedByMe === false || began.driveId !== undefined;
+      }
+      const pathOf = await this.pathsOfTheCopies(found.map(({ file }) => file));
+      for (const { file, shares } of found) {
+        const copy = pathOf.get(file.id);
+        if (copy === undefined) continue;
+        const { path: on, twins } = copy;
+        for (const perm of shares) {
+          const grantee =
+            perm.emailAddress ?? perm.domain ?? (perm.type === 'anyone' ? undefined : perm.displayName);
+          // A whole organisation, or a name alone, is nobody that a share can be made with.
+          const whose: FileMark[] = perm.type === 'anyone' || perm.emailAddress ? [] : [perm.domain ? 'domain' : 'name'];
+          grants.push({
+            subject: 'drive_item',
+            on,
+            role: fileRole(perm.role ?? 'other', ...whose, ...(twins ? (['twins'] as const) : [])),
+            ...(grantee ? { grantee } : {}),
+            ...(perm.type === 'anyone' ? { viaLink: true } : {}),
+            // With the path, which says that this row is called by one: a row of
+            // an earlier release has the bare name, and no press may go by that.
+            raw: JSON.stringify({ fileId: file.id, path: on, ...perm }),
+            // Where it sits (workplan 0123 T4). Only the FIRST parent is
+            // carried: Drive's `parents` is an array for historical reasons
+            // (multi-parenting was removed in 2020 and the field kept its
+            // shape), so a second entry is not a second home to group under.
+            itemKey: file.id,
+            ...(file.parents?.[0] ? { parentKey: file.parents[0] } : {}),
+            ...(file.mimeType !== undefined ? { isContainer: file.mimeType === DRIVE_FOLDER_MIME } : {}),
+            // The name it was given, said apart from the path it is in, so a
+            // test migration's marker reads a name and never a label
+            // (workplan 0162). A file Drive answered without one has none.
+            ...(typeof file.name === 'string' && file.name !== '' ? { ownName: file.name } : {}),
+          });
+        }
+      }
     } catch (err) {
-      return {
-        kind: 'not_discoverable',
-        reason: permissionsNotDiscoverable(err instanceof Error ? err.message : String(err)),
-      };
+      return this.sharingNotRead(err);
     }
-    return { kind: 'listed', grants };
+    return { kind: 'listed', grants, ...(fromOthers ? { fromOthers: true as const } : {}) };
+  }
+
+  /** Why it was not read, in Google's own words for the report, and for the page what it means. */
+  private sharingNotRead(err: unknown): PermissionListing {
+    const en = err instanceof Error ? err.message : String(err);
+    const why = whyNotRead(err);
+    const unread = { kind: 'not_discoverable' as const, reason: permissionsNotDiscoverable(en) };
+    if (why === 'signIn') return { ...unread, needs: 'signIn' };
+    const gone = this.rootFolderId !== 'root' && (err as { status?: unknown } | null)?.status === 404;
+    return { ...unread, line: fileSharingLine('Google Drive', gone ? 'gone' : why) };
+  }
+
+  /**
+   * The path that the copy of each of these has, by its id, as a pass names it
+   * (`listFolders`, `filesIn`). None for what no pass copies: what is outside
+   * the folder that the migration began at, or in no folder at all
+   * (`listOrphanedFiles`). That folder itself goes by its own name. And of a
+   * folder whether another one has the same path, as a pass reads the two as one.
+   */
+  private async pathsOfTheCopies(files: ReadonlyArray<DriveFile>): Promise<Map<string, { readonly path: string; readonly twins?: true }>> {
+    const paths = new Map<string, { readonly path: string; readonly twins?: true }>();
+    if (files.length === 0) return paths;
+    const rootId = await this.actualRootId();
+    const folders = new Map<string, { name: string; parent?: string }>();
+    /** The files in a folder, by their ids, with the name each copy has there. */
+    const namesIn = new Map<string, Promise<ReadonlyMap<string, string>>>();
+    this.foldersRead = new Map();
+    for (const file of files) {
+      if (file.id === rootId) {
+        paths.set(file.id, { path: file.name });
+        continue;
+      }
+      const { path: folder } = await this.pathOfAFolder(file.parents?.[0], rootId, folders);
+      if (folder === undefined) continue;
+      if (file.mimeType === DRIVE_FOLDER_MIME) {
+        const name = inAPath(file.name);
+        const ofThatName = (await this.foldersIn(await this.resolveFolderIds(folder))).get(name) ?? [];
+        paths.set(file.id, { path: this.childPath(folder, name), ...(ofThatName.length > 1 ? { twins: true as const } : {}) });
+        continue;
+      }
+      const names =
+        namesIn.get(folder) ??
+        this.filesIn(folder).then(
+          ({ files: all }) => new Map(all.map(({ file: one, n }) => [one.id, numbered(this.exportedName(one), n)])),
+        );
+      namesIn.set(folder, names);
+      const name = (await names).get(file.id);
+      if (name !== undefined) paths.set(file.id, { path: this.childPath(folder, name) });
+    }
+    return paths;
   }
 
   async listTrashedPaths(): Promise<TrashListing> {
@@ -999,8 +1071,24 @@ export class GoogleDriveSource implements FileSource {
     rootId: string,
     folders: Map<string, { name: string; parent?: string }>,
   ): Promise<{ path?: string; why?: 'out_of_scope' | 'unnameable' }> {
+    // One that could not be asked for is not named either: absence-counting covers it.
+    const { path: folder, why } = await this.pathOfAFolder(file.parents?.[0], rootId, folders).catch(() => ({ path: undefined, why: 'unnameable' as const }));
+    return folder === undefined ? { ...(why === undefined ? {} : { why }) } : { path: this.childPath(folder, keptInItsFolder(file.name)) };
+  }
+
+  /**
+   * The path of a folder by its id, walked up to the root: none for one that is
+   * not below it, or that has a folder above it which is gone. A Drive that did
+   * not answer is neither, and throws: a reading that took it for one would
+   * leave out a share that is there.
+   */
+  private async pathOfAFolder(
+    folderId: string | undefined,
+    rootId: string,
+    folders: Map<string, { name: string; parent?: string }>,
+  ): Promise<{ path?: string; why?: 'out_of_scope' | 'unnameable' }> {
     const segments: string[] = [];
-    let current = file.parents?.[0];
+    let current = folderId;
     // Drive named no parent at all, so nothing places this file — including
     // whether it was ours. Not the same as a chain that ends elsewhere.
     if (current === undefined) return { why: 'unnameable' };
@@ -1009,7 +1097,7 @@ export class GoogleDriveSource implements FileSource {
       if (current === undefined) return { why: 'out_of_scope' }; // topped out ≠ our root
       if (current === rootId) {
         // Pushed child-upward; the path reads root-downward.
-        return { path: this.childPath([...segments].reverse().join('/'), keptInItsFolder(file.name)) };
+        return { path: [...segments].reverse().join('/') };
       }
       let meta = folders.get(current);
       if (!meta) {
@@ -1019,7 +1107,8 @@ export class GoogleDriveSource implements FileSource {
           )) as DriveFile;
           meta = { name: got.name, ...(got.parents?.[0] ? { parent: got.parents[0] } : {}) };
           folders.set(current, meta);
-        } catch {
+        } catch (err) {
+          if ((err as { status?: unknown } | null)?.status !== 404) throw err;
           // A permanently-deleted ancestor: this file's original path cannot
           // be named, so it cannot be reported — absence-counting covers it,
           // and the count says the apply action was lost for a reason.
@@ -1213,7 +1302,13 @@ export class GoogleDriveSource implements FileSource {
    * holds several of that name: they are one folder in a path, so they are read as one
    * (0042 T11). Until 2026-12-31 the first of them was read twice, and the others never.
    */
-  private async foldersIn(folderIds: ReadonlyArray<string>): Promise<Map<string, string[]>> {
+  private foldersIn(folderIds: ReadonlyArray<string>): Promise<Map<string, string[]>> {
+    const read = this.foldersRead?.get(folderIds.join()) ?? this.readFoldersIn(folderIds);
+    this.foldersRead?.set(folderIds.join(), read);
+    return read;
+  }
+
+  private async readFoldersIn(folderIds: ReadonlyArray<string>): Promise<Map<string, string[]>> {
     const byName = new Map<string, string[]>();
     for (const id of folderIds) {
       for (const child of await this.listChildren(id, true)) {

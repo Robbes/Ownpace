@@ -184,6 +184,15 @@ describe('a file whose name is taken, on its row', () => {
     expect(await asked(10)).toEqual([]);
   });
 
+  /** `false` says that the very file is there, and a press shares it. That was written of nothing at all too (0055 T6). */
+  it('is asked about no more once nothing has the name there, and is no file of theirs for it (8)', async () => {
+    await put('from before.txt');
+    await both((ledger) => ledger.recordNameTaken(TENANT, MAPPING, 'file', fileNaturalKeyHash('from before.txt'), null));
+    expect((await sql(`SELECT target_ref FROM item WHERE natural_key = 'from before.txt'`))[0]).toEqual({ target_ref: { id: 'from before.txt', taken: null } });
+    expect(await find('from before.txt')).toMatchObject({ status: 'adopted', nameTaken: null });
+    expect(await asked(10)).toEqual([]);
+  });
+
   it('keeps nothing of theirs through a try that fails, where a copy of ours keeps all (5)', async () => {
     await put('cv.pdf', { nameTaken: THEIRS, targetVersion: 'theirs' });
     await put('yours.txt');

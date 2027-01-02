@@ -143,7 +143,9 @@ describe('the empty cases', () => {
   it('produces a document even with no sections at all', () => {
     const md = renderPermissionReport({ sections: [] });
     expect(md).toContain('Who can see what');
-    expect(md).toContain('No rights were found');
+    // Nobody looked, and that is not that nothing was found.
+    expect(md).toContain('Nothing was read, so there is nothing to list here.');
+    expect(md).not.toMatch(/No rights were found|The steps only you can do/);
   });
 });
 

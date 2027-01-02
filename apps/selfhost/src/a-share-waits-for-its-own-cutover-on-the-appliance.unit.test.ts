@@ -22,8 +22,9 @@ import { describe, it, expect, afterAll } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { NO_COPY_OF_IT_THERE, fileNaturalKeyHash } from '@openmig/shared';
 import { pgliteDriver } from '@openmig/ledger';
-import { notCutOverReason } from '@openmig/core';
+import { notCutOverReason, notCutOverReasonNl } from '@openmig/core';
 import { start, type SelfhostHandle } from './index.ts';
 import { mappingSeed, uuidFromString } from './config-dir.ts';
 
@@ -191,7 +192,7 @@ describe('a share waits for its own data type’s cutover on the appliance', () 
       const file = await apply(booted.base, FILE_SHARE);
       expect(file).toEqual({
         status: 409,
-        body: { error: 'not_cut_over', message: notCutOverReason(['drive_item']) },
+        body: { error: 'not_cut_over', message: notCutOverReason(['drive_item']), messageNl: notCutOverReasonNl(['drive_item']) },
       });
 
       // The one-go press takes the calendars, whose cutover it is, and leaves the files.
@@ -200,7 +201,7 @@ describe('a share waits for its own data type’s cutover on the appliance', () 
       expect((press.body.refused as Array<{ id: string }>).map((r) => r.id)).toEqual([KNOWN_CALENDAR]);
 
       const folder = await post(booted.base, 'apply-folder', { parentKey: 'F', confirmed: TO_ANNA });
-      expect(folder).toEqual({ status: 409, body: { error: 'not_cut_over', message: notCutOverReason(['drive_item']) } });
+      expect(folder).toEqual({ status: 409, body: { error: 'not_cut_over', message: notCutOverReason(['drive_item']), messageNl: notCutOverReasonNl(['drive_item']) } });
     } finally {
       await booted.handle.stop();
     }
@@ -217,10 +218,23 @@ describe('a share waits for its own data type’s cutover on the appliance', () 
          'a Nextcloud share', 'Team /plan.odt', 'Team ', false)`,
       [IN_SPACED_FOLDER, TENANT, ROW],
     );
+    // Their copies, as our books have them: only a copy is shared (workplan 0055 T6).
+    for (const name of ['Projects/budget.xlsx', 'Shared/Photos/one.jpg', 'Team /plan.odt']) {
+      await asTheDatabase(
+        dataDir,
+        `INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, status, target_ref)
+         VALUES ($1, $2, 'file', '', $3, $4, 'copied', jsonb_build_object('id', $3::text))`,
+        [TENANT, ROW, name, fileNaturalKeyHash(name)],
+      );
+    }
     booted = await boot(cfg, dataDir);
     try {
       const file = await apply(booted.base, FILE_SHARE);
       expect(file.body.error).toBe('target_refused');
+      // The new account was asked, which is nowhere here. It is not our books that have no copy.
+      expect(file.body.message).not.toBe(NO_COPY_OF_IT_THERE.en);
+      // In the new account's own words, which a Dutch page reads behind a sentence of ours.
+      expect(file.body.messageNl).toBe(`Er is niets gedeeld, en de regel blijft open. Het antwoord was: ${file.body.message as string}`);
       const folder = await post(booted.base, 'apply-folder', { parentKey: 'F', confirmed: TO_ANNA });
       expect(folder.status).toBe(200);
       expect((folder.body.refused as Array<{ code: string }>).map((r) => r.code)).toEqual(['target_refused', 'target_refused']);

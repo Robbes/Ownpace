@@ -168,33 +168,14 @@ vi.mock('@openmig/shared/reachable-host', async (importOriginal) => {
 vi.mock('@openmig/orchestration/drive-source-factory', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@openmig/orchestration/drive-source-factory')>();
   const { GoogleDriveSource } = await import('@openmig/connectors');
-  const owned = (id: string, name: string, emailAddress: string) => ({
-    id,
-    name,
-    shared: true,
-    mimeType: 'application/pdf',
-    permissions: [
-      { type: 'user', role: 'owner', emailAddress: 'tester@example.com' },
-      { type: 'user', role: 'reader', emailAddress },
-    ],
-  });
-  const files = [
-    owned('d-1', '[Ownpace-test] Drive plan.pdf', 'anna@example.com'),
-    owned('d-2', 'Mortgage.pdf', 'bank@example.com'),
-  ];
+  const { FakeDrive, reader } = await import('../../../../packages/connectors/src/__testing__/drive-fake.ts');
+  const drive = new FakeDrive([
+    { id: 'd-1', name: '[Ownpace-test] Drive plan.pdf', permissions: [reader('anna@example.com')] },
+    { id: 'd-2', name: 'Mortgage.pdf', permissions: [reader('bank@example.com')] },
+  ]);
   return {
     ...actual,
-    buildGoogleDriveSourceFrom: () =>
-      new GoogleDriveSource(
-        async (url: string) => ({
-          ok: url.includes('/files?q='),
-          status: url.includes('/files?q=') ? 200 : 404,
-          json: async () => ({ files }),
-          arrayBuffer: async () => new ArrayBuffer(0),
-          text: async () => '',
-        }),
-        { baseUrl: DRIVE },
-      ),
+    buildGoogleDriveSourceFrom: () => new GoogleDriveSource(drive.transport, { baseUrl: DRIVE }),
   };
 });
 
@@ -256,7 +237,12 @@ async function anOrganisation(
      VALUES ($1, $2, $3, 'active', $4)`,
     [mapping, tenant, mailbox, marker],
   );
+  await copiesFiles(tenant, mapping);
 }
+
+/** Files are what this migration copies, and only of what a migration copies is the sharing read. */
+const copiesFiles = (tenant: string, mapping: string) =>
+  query(`INSERT INTO scope_selection (tenant_id, mapping_id, domain, included) VALUES ($1, $2, 'file', true)`, [tenant, mapping]);
 
 /** Another test migration of an organisation's account, from a mailbox of its own. */
 async function anotherMigration(tenant: string, connection: string, mailbox: string, mapping: string): Promise<void> {
@@ -269,6 +255,7 @@ async function anotherMigration(tenant: string, connection: string, mailbox: str
      VALUES ($1, $2, $3, 'active', $4)`,
     [mapping, tenant, mailbox, MARKER],
   );
+  await copiesFiles(tenant, mapping);
 }
 
 /** One OCS share: a person's (type 0) or a public link's (type 3). */
@@ -364,6 +351,14 @@ beforeEach(async () => {
 });
 
 describe('the sharing rescan of a test migration', () => {
+  it('takes the last list’s place, as every reading does: what is not shared any more goes', async () => {
+    h.shares = ACCOUNT;
+    await rescan(TEST_TENANT, TEST);
+    h.shares = ACCOUNT.filter((one) => one.path !== '/[Ownpace-test] plan.pdf');
+    await rescan(TEST_TENANT, TEST);
+    expect(await savedFor(TEST)).toEqual(KEPT.filter((name) => name !== '[Ownpace-test] plan.pdf'));
+  });
+
   it('saves only the shares on things whose own name carries the marker', async () => {
     const res = await rescan(TEST_TENANT, TEST);
 
@@ -374,7 +369,8 @@ describe('the sharing rescan of a test migration', () => {
     expect(
       await query(`SELECT 1 FROM share_grant WHERE mapping_id = $1 AND grantee IN ('bram', 'erik')`, [TEST]),
     ).toEqual([]);
-    expect(h.asked).toHaveLength(1);
+    // What it shares, and whether somebody shares with it.
+    expect(h.asked).toHaveLength(2);
   });
 
   it('saves every share for the same account in a migration without a marker', async () => {
@@ -499,7 +495,7 @@ describe('the organisation-wide report, which names no migration', () => {
       .set('x-organisation', PLAIN_TENANT);
 
     expect(res.status).toBe(200);
-    expect(h.asked).toHaveLength(1);
+    expect(h.asked).toHaveLength(2);
   });
 
   it("takes nothing from the member's test limit when it is refused", async () => {
@@ -572,7 +568,7 @@ describe('the organisation-wide report in an organisation marked as a test (T1)'
         .get(`/api/permissions/report?mailbox=${encodeURIComponent(ADDRESS)}`)
         .set('x-organisation', MARKED_TENANT);
       expect(res.status).toBe(200);
-      expect(h.asked).toHaveLength(1);
+      expect(h.asked).toHaveLength(2);
     } finally {
       await markIt();
     }
@@ -635,6 +631,8 @@ describe("a withdrawn grant reads nothing, whatever connection its mailbox names
          VALUES ($1, $2, $3, 'paused', now())`,
         [mapping, WITHDRAWN_TENANT, mailbox],
       );
+      // Without it nobody would be asked either way.
+      await copiesFiles(WITHDRAWN_TENANT, mapping!);
     }
   });
 

@@ -7,6 +7,7 @@
  * which other one it is: `{"id": "cv.pdf", "taken": "\"6a4f\""}`. So it goes wherever the id goes, and a row that is written
  * again loses it with the id it was about. An earlier release reads the id alone. `false` says that it was held against
  * what stands there and is the same file, and a row without the word was found by an earlier release, which did not look.
+ * `null` says that somebody looked and nothing had the name any more: no other file, and no copy either.
  */
 
 import { and, eq, isNull, lt, ne, sql } from 'drizzle-orm';

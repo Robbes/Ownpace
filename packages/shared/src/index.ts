@@ -69,6 +69,7 @@ export * from './discovery.ts';
 export * from './decisions.ts';
 export * from './decision-words.ts';
 export * from './permissions.ts';
+export * from './sharing-not-read.ts';
 export * from './notifications.ts';
 // Workplan 0095 T6: the grant mail's link, written by the API and read by
 // the sign-in page.
@@ -100,6 +101,7 @@ export * from './a-draft-at-rest.ts';
 export * from './calendars-not-owned.ts';
 // Workplan 0171 T7: who a calendar is shared with, in one vocabulary for every source.
 export * from './calendar-shares.ts';
+export * from './file-shares.ts';
 export * from './ical-occurrences.ts';
 export * from './target-domains.ts';
 // Workplan 0148 T9 — which destinations an export can be read from, beside

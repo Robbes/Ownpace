@@ -25,6 +25,10 @@ export interface DriveFile {
   readonly createdTime?: string;
   readonly parents?: readonly string[];
   readonly trashed?: boolean;
+  /** Whether this account owns it. Never so in a shared drive, which owns what is in it. */
+  readonly ownedByMe?: boolean;
+  /** The shared drive it is in, where it is in one. */
+  readonly driveId?: string;
 }
 
 export interface DriveFileList {

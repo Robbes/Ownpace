@@ -147,7 +147,7 @@ describe('who a calendar was shared with, on the appliance', () => {
       expect((await apply(await rowOf('anna'))).body.error).toBe('not_cut_over');
 
       const none = await ask(`/mappings/${FILES_ONLY}/sharing/rescan`, {});
-      expect((none.body.blindSpots as string[]).join(' ')).toContain('this migration does not copy calendars');
+      expect((none.body.blindSpots as string[]).join(' ')).toContain('This migration does not copy calendars');
 
       const report = await (await fetch(`${booted.base}/permissions/report?mailbox=bea@example.org`)).text();
       expect(report).toContain('calendar sharing is read for one migration');

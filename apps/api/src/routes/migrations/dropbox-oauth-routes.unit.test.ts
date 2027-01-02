@@ -72,6 +72,47 @@ describe('the authorize door', () => {
     expect(new URL(res.body.url).searchParams.get('client_id')).toBe('own-key');
   });
 
+  /**
+   * WHO SOMEBODY SHARES WITH, WHERE THEY TICKED IT (workplan 0055 T6; the
+   * owner, 2027-01-01). Never by itself: an app whose console does not carry
+   * that permission would have its whole sign-in refused by Dropbox.
+   */
+  it('asks Dropbox for who is shared with only when the press says so, and a grant link never does', async () => {
+    process.env.DROPBOX_OAUTH_CLIENT_ID = 'deployment-app-key';
+    process.env.DROPBOX_OAUTH_CLIENT_SECRET = 'deployment-app-secret';
+    const scopesOf = (url: string) => (new URL(url).searchParams.get('scope') ?? '').split(' ').sort();
+    const always = ['account_info.read', 'files.content.read', 'files.metadata.read'];
+    for (const [body, asked] of [
+      [{}, always],
+      [{ readSharing: false }, always],
+      [{ readSharing: true }, [...always, 'sharing.read']],
+    ] as const) {
+      const res = await authorize(body);
+      expect(res.status).toBe(200);
+      expect(scopesOf(res.body.url as string)).toEqual(asked);
+    }
+    const { GRANT_PROVIDERS } = await import('../grant-providers.ts');
+    const link = GRANT_PROVIDERS.dropbox!.consentUrl!({
+      account: 'someone@example.org',
+      client: { clientId: 'deployment-app-key', clientSecret: 'deployment-app-secret' },
+      redirectUri: 'https://app.example.test/api/migrations/dropbox/callback',
+      state: 'id.sig',
+      locale: 'nl',
+      scope: always.join(' '),
+      domains: ['file'],
+    });
+    expect(scopesOf(link)).toEqual(always);
+  });
+
+  it('a choice that is no yes or no is refused, and nothing is begun', async () => {
+    process.env.DROPBOX_OAUTH_CLIENT_ID = 'deployment-app-key';
+    process.env.DROPBOX_OAUTH_CLIENT_SECRET = 'deployment-app-secret';
+    const res = await authorize({ readSharing: 'yes' });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('invalid_body');
+    expect(res.body.message).toContain('`readSharing`');
+  });
+
   it('half a pair is refused before anything is begun; no app at all is refused naming both ways forward', async () => {
     process.env.DROPBOX_OAUTH_CLIENT_ID = 'deployment-app-key';
     process.env.DROPBOX_OAUTH_CLIENT_SECRET = 'deployment-app-secret';

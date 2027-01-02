@@ -18,6 +18,9 @@
  * And since 2026-12-23 the authorize call names the ACCOUNT the sign-in is
  * for, and the owner's own ending hands nothing back when Dropbox says another
  * one signed in (`own-sign-in.ts`). Dropbox cannot be told the account.
+ *
+ * And since 2027-01-01 it says whether Ownpace may read who the person shares
+ * with as well (`readSharing`; `dropbox-consent.ts` says why it is asked).
  */
 
 import { Router } from 'express';
@@ -59,6 +62,8 @@ const AuthorizeSchema = z.object({
   // own Dropbox app needs neither; a caller that sends the pair still wins.
   clientId: z.string().min(1).optional(),
   clientSecret: z.string().min(1).optional(),
+  // Ticked beside the button, and off unless it is.
+  readSharing: z.boolean().optional(),
   ...OWN_ACCOUNT_FIELDS,
 });
 
@@ -85,7 +90,7 @@ router.post('/dropbox/authorize', authenticate, async (req: AuthenticatedRequest
       message:
         'Send { account }, the account that will sign in, and either { clientId, clientSecret } ' +
         '(the App key and App secret) as a pair, or neither to use this deployment\'s own ' +
-        'Dropbox app.',
+        'Dropbox app. `readSharing`, where it is sent, is true or false.',
     });
   }
   const client = resolveDropboxClient(parsed.data);
@@ -118,7 +123,10 @@ router.post('/dropbox/authorize', authenticate, async (req: AuthenticatedRequest
     // The page's language, for the ending (workplan 0145 T6); never in the redirect.
     locale: localeOf((req.body as { locale?: unknown } | undefined)?.locale),
   });
-  res.json({ url: dropboxConsentUrl({ clientId: client.clientId, redirectUri, state }), redirectUri });
+  res.json({
+    url: dropboxConsentUrl({ clientId: client.clientId, redirectUri, state, readSharing: parsed.data.readSharing }),
+    redirectUri,
+  });
 });
 
 router.get('/dropbox/callback', async (req: Request, res: Response) => {

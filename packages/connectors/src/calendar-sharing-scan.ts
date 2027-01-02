@@ -17,6 +17,7 @@
 
 import {
   CALENDAR_SHARING_NOT_SAID,
+  calendarSharingLine,
   calendarSharingNotReadNow,
   isCredentialRefusal,
   log,
@@ -24,7 +25,7 @@ import {
   notReadListing,
   notReadSaid,
   whatHappened,
-  type Bilingual,
+  whyNotRead,
   type CalendarFolder,
   type CalendarSource,
   type PermissionListing,
@@ -46,7 +47,7 @@ export async function scanCalendarSharing(
     calendars = await open().listFolders();
   } catch (err) {
     log.warn('[calendar-sharing] who the calendars are shared with was not read:', loggableWords(err));
-    return notReadListing(notReadSaid(whyNotRead(err)));
+    return notRead(err);
   }
   // No calendar at all is no answer either: a server asked at the wrong place
   // lists none (`CalDAVSource` reads its 404 so).
@@ -86,11 +87,20 @@ function labelOf({ name, path }: CalendarFolder, all: ReadonlyArray<CalendarFold
   return all.filter((other) => other.name === name).length > 1 ? `${name} (${last})` : name;
 }
 
-/** Why, in our words and never the server's: its address is one a person typed. */
-function whyNotRead(err: unknown): Bilingual {
-  if (err instanceof SharingNotSaid) return err.said;
-  if (isCredentialRefusal(err)) return err.refusal;
+/**
+ * Why, in our words and never the server's: its address is one a person typed.
+ * A provider that would not say, and a sign-in that is not complete, are the
+ * same later. So the page's line for those is the one of its kind of account,
+ * which whoever asked knows. Only a server that is busy, away or slow is one to
+ * try again, and a sign-in that has ended is one to make again.
+ */
+function notRead(err: unknown): PermissionListing {
+  if (err instanceof SharingNotSaid) return notReadListing(notReadSaid(err.said));
+  if (isCredentialRefusal(err)) return notReadListing(notReadSaid(err.refusal));
   const what = whatHappened(err);
   const status = what.kind === 'answered' ? what.status : (err as { status?: unknown } | null)?.status;
-  return calendarSharingNotReadNow(typeof status === 'number' ? status : undefined);
+  const why = whyNotRead(err);
+  const now = notReadSaid(calendarSharingNotReadNow(why === 'again', typeof status === 'number' ? status : undefined));
+  if (why === 'signIn') return { ...notReadListing(now), needs: 'signIn' };
+  return notReadListing(now, why === 'again' ? calendarSharingLine('again') : undefined);
 }

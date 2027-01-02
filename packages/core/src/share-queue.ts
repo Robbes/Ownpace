@@ -33,7 +33,11 @@ import type {
   DiscoveryDomain,
   Ledger,
   MappingId,
+  NotRead,
+  NotReadLine,
+  NotReadListing,
   PermissionGrant,
+  PermissionListing,
   PermissionSubject,
   ShareGrantRow,
   ShareLimit,
@@ -42,10 +46,16 @@ import type {
 } from '@openmig/shared';
 import {
   DISCOVERY_DOMAINS,
+  PRESS_REFUSAL,
+  SHARE_REFUSAL,
   dataTypeOfShare,
+  fileRole,
+  fileShareIn,
   groupShareGrants,
   limitAfterRefusals,
   newAddressFor,
+  nextcloudHolder,
+  reasonPair,
   spentTheLimit,
 } from '@openmig/shared';
 import { mapGrant, type CalendarTarget, type PermissionMapping, type ReportLanguage } from './permission-map.ts';
@@ -115,13 +125,28 @@ const storedLine = (m: PermissionMapping): string => (m.note ? `${m.target} — 
 
 type RowFacts = Pick<ShareGrantRow, 'subject' | 'onLabel' | 'grantee' | 'role' | 'viaLink' | 'raw' | 'itemKey'>;
 
+/**
+ * A row that alpha.60 read at a Nextcloud says what may be done, and not who may: a group `admin` was there as a person
+ * of that name. Its evidence says it, and once the old account is closed nobody reads the list again (0055 T6).
+ */
+function rightOf({ subject, role, raw }: RowFacts): string {
+  if (subject !== 'drive_item' || fileShareIn(role).marks.length > 0) return role;
+  try {
+    const said = (JSON.parse(raw) ?? {}) as { readonly share_type?: unknown };
+    const mark = said.share_type === undefined ? undefined : nextcloudHolder(said.share_type);
+    return mark === undefined ? role : fileRole(role, mark);
+  } catch {
+    return role;
+  }
+}
+
 /** The grant a stored row was made from, as far as the table reads one. */
 const grantOf = (row: RowFacts): PermissionGrant => ({
   // The row stores the subject as plain text; mapGrant only compares it.
   subject: row.subject as PermissionSubject,
   on: row.onLabel,
   ...(row.grantee ? { grantee: row.grantee } : {}),
-  role: row.role,
+  role: rightOf(row),
   viaLink: row.viaLink,
   raw: row.raw,
   // Which calendar it is, without which nothing can share it (workplan 0171 T7).
@@ -165,6 +190,9 @@ export function verdictTargetFor(row: RowFacts, lang: ReportLanguage, calendars?
   return mapGrant(grantOf(row), lang, calendars).target;
 }
 
+/** Every kind of thing that a row can be about. */
+const SUBJECTS: readonly PermissionSubject[] = ['mailbox', 'calendar', 'drive_item'];
+
 export interface RefreshShareGrantsDeps {
   readonly tenantId: TenantId;
   readonly mappingId: MappingId;
@@ -176,10 +204,7 @@ export interface RefreshShareGrantsDeps {
    * composes (calendar sharing, drive sharing), so the queue can never know
    * MORE than the report.
    */
-  readonly scans: ReadonlyArray<() => Promise<
-    | { readonly kind: 'listed'; readonly grants: readonly PermissionGrant[] }
-    | { readonly kind: 'not_discoverable'; readonly reason: string; readonly reasonNl?: string }
-  >>;
+  readonly scans: ReadonlyArray<() => Promise<PermissionListing>>;
   /**
    * Why mailbox delegation could not be inventoried, in the source's words.
    *
@@ -200,6 +225,20 @@ export interface RefreshShareGrantsDeps {
    * 2026-10-16). Absent, the Dutch list says the English as it came.
    */
   readonly delegationReasonNl?: string;
+  /** And as the page lists it: one short line. */
+  readonly delegationLine?: NotReadLine;
+  /**
+   * What the migration copies. Its page speaks of nothing else (the owner,
+   * 2027-01-01): a Dropbox migration was told of a mailbox and of calendars,
+   * and has neither. Not said, nothing is left out.
+   */
+  readonly copies?: ReadonlySet<DiscoveryDomain>;
+  /**
+   * Whether a kind of thing is past its own switch, as `ApplyShareDeps` asks
+   * it. What was not read is then looked up in the old account, and no longer
+   * noted beforehand. Not said, it is before the switch.
+   */
+  readonly isCutOver?: (subject: string) => boolean;
 }
 
 export interface RefreshShareGrantsResult {
@@ -217,26 +256,94 @@ export interface RefreshShareGrantsResult {
    * shorter than `blindSpots`, so a reader of either list misses nothing.
    */
   readonly blindSpotsNl: ReadonlyArray<string>;
+  /**
+   * The same again for the page, in parts (the owner, 2027-01-01): what each
+   * is about, one short sentence in both languages, whether that is past its
+   * switch, and what would help. Only of what the migration copies. The two
+   * lists above stay as they were for whoever reads them.
+   */
+  readonly notRead: ReadonlyArray<NotRead>;
+  /**
+   * How many kinds of thing were read, with anything shared among them or not.
+   * Without it an empty list has two meanings, and a page can only guess:
+   * nobody shares anything, or nothing was read. A migration of contacts alone
+   * has nothing to read, and nothing that was not read either (hard rule 9).
+   */
+  readonly kindsRead: number;
+  /**
+   * Whether the migration copies things that somebody else shares with this
+   * account. Those are not on the list, for who can open them is theirs to say,
+   * and the page tells that the others do not come along.
+   */
+  readonly fromOthers: boolean;
+  /**
+   * Whether a file among those is shared by itself too, by this account or by
+   * another: then no page says that nothing is shared.
+   */
+  readonly apartInTheirs: boolean;
 }
 
-/** Run the scans and upsert the queue's rows. Decisions survive (ADR-0032). */
+/**
+ * Run the scans and write the queue's rows. Decisions survive (ADR-0032).
+ *
+ * A READING TAKES THE PLACE OF THE LAST ONE (2027-01-01). A list kept what was on
+ * it, so somebody whose access was taken back in the old account since was still
+ * there, and a press gave it to them in the new one. Now a kind that was read
+ * whole loses the open rows that this reading did not bring. One that could not
+ * be read, or not to its end, loses none. And a kind that the migration does not
+ * copy has no business on the list, whatever an earlier release put there.
+ *
+ * BEFORE THE SWITCH ALONE. After it people clear out the old account, and then a
+ * reading would empty the list just when it is worked down, and nobody would
+ * know any more who had what. So from then on it only adds and refreshes. The
+ * books ask that as they write (`upsertShareGrants`), for a reading takes minutes.
+ */
 export async function refreshShareGrants(
   deps: RefreshShareGrantsDeps,
 ): Promise<RefreshShareGrantsResult> {
   const rows: Array<ReturnType<typeof shareGrantRowFrom>> = [];
+  const blindSpots: string[] = [];
+  const blindSpotsNl: string[] = [];
+  const notRead: NotRead[] = [];
+  const say = ({ reason, reasonNl = reason, line, needs, connectionId }: NotReadListing): void => {
+    blindSpots.push(reason);
+    blindSpotsNl.push(reasonNl);
+    const kind = line && dataTypeOfShare(line.about);
+    if (kind !== undefined && deps.copies?.has(kind) === false) return;
+    notRead.push({
+      // A reason that nobody made a line of is said as it came. It is long,
+      // and a reading that failed must not go by in silence (hard rule 9).
+      ...(line ?? { en: reason, nl: reasonNl }),
+      // For one that is about nothing in particular, the whole migration's.
+      switched: deps.isCutOver?.(line?.about ?? '') === true,
+      ...(needs === undefined ? {} : { needs }),
+      ...(connectionId === undefined ? {} : { connectionId }),
+    });
+  };
   // First and always, whatever the caller passed. See `delegationReason`.
-  const blindSpots: string[] = [deps.delegationReason];
-  const blindSpotsNl: string[] = [deps.delegationReasonNl ?? deps.delegationReason];
+  say({
+    kind: 'not_discoverable',
+    reason: deps.delegationReason,
+    ...(deps.delegationReasonNl === undefined ? {} : { reasonNl: deps.delegationReasonNl }),
+    ...(deps.delegationLine === undefined ? {} : { line: deps.delegationLine }),
+  });
+  let kindsRead = 0;
+  let fromOthers = false;
+  let apartInTheirs = false;
+  const notCopied = SUBJECTS.filter((subject) => deps.copies?.has(dataTypeOfShare(subject)!) === false);
+  const replaced: PermissionSubject[] = [];
   for (const scan of deps.scans) {
     const listing = await scan();
-    if (listing.kind === 'listed') rows.push(...listing.grants.map((grant) => shareGrantRowFrom(grant, deps.calendars)));
-    else {
-      blindSpots.push(listing.reason);
-      blindSpotsNl.push(listing.reasonNl ?? listing.reason);
-    }
+    if (listing.kind === 'listed') {
+      kindsRead += 1;
+      fromOthers ||= listing.fromOthers === true;
+      apartInTheirs ||= listing.apartInTheirs === true;
+      if (listing.about !== undefined) replaced.push(listing.about);
+      rows.push(...listing.grants.map((grant) => shareGrantRowFrom(grant, deps.calendars)));
+    } else say(listing);
   }
-  const open = await deps.ledger.upsertShareGrants(deps.tenantId, deps.mappingId, rows);
-  return { open, blindSpots, blindSpotsNl };
+  const open = await deps.ledger.upsertShareGrants(deps.tenantId, deps.mappingId, rows, replaced, notCopied);
+  return { open, blindSpots, blindSpotsNl, notRead, kindsRead, fromOthers, apartInTheirs };
 }
 
 /** The checklist's progress line: what is settled, what still waits. */
@@ -271,9 +378,9 @@ export type ShareActionOutcome =
       readonly code: string;
       readonly reason: string;
       /**
-       * The same sentence in Dutch, when the edition wrote the refusal itself
-       * in both languages: managed, for a share the target refused (workplan
-       * 0136 T3). Absent, `reason` is shown as served.
+       * The same in Dutch. Every refusal of ours has it (0055 T6), and the
+       * target's where the edition said it in both languages. Absent, `reason`
+       * is shown as served.
        */
       readonly reasonNl?: string;
       /**
@@ -373,24 +480,8 @@ async function findOpenRow(
 ): Promise<ShareActionOutcome> {
   const rows = await deps.ledger.listShareGrants(deps.tenantId, deps.mappingId);
   const row = rows.find((r) => r.id === grantId);
-  if (!row) {
-    return {
-      ok: false,
-      code: 'not_found',
-      reason: 'No sharing-queue row under that id for this migration.',
-    };
-  }
-  if (row.state !== 'open') {
-    return {
-      ok: false,
-      code: 'already_settled',
-      reason:
-        `This row was settled as '${row.state}'` +
-        (row.decidedBy ? ` by ${row.decidedBy}` : '') +
-        (row.decidedAt ? ` on ${row.decidedAt}` : '') +
-        ' — a settled checklist item stays settled.',
-    };
-  }
+  if (!row) return { ok: false, code: 'not_found', ...reasonPair(PRESS_REFUSAL.rowGone) };
+  if (row.state !== 'open') return { ok: false, code: 'already_settled', ...reasonPair(PRESS_REFUSAL.rowAnswered) };
   return { ok: true, row: asJudgedNow(row, calendars) };
 }
 
@@ -462,12 +553,12 @@ export const NOT_CUT_OVER_REASON =
   'Work the sharing checklist once it is (ADR-0032).';
 
 /** How a refusal names a data type: its shares are "on this migration's calendars". */
-const SHARED_DATA: Record<DiscoveryDomain, { readonly noun: string; readonly plural: boolean }> = {
-  email: { noun: 'mail', plural: false },
-  calendar: { noun: 'calendars', plural: true },
-  contact: { noun: 'contacts', plural: true },
-  file: { noun: 'files', plural: true },
-  task: { noun: 'tasks', plural: true },
+const SHARED_DATA: Record<DiscoveryDomain, { readonly noun: string; readonly nl: string; readonly plural: boolean }> = {
+  email: { noun: 'mail', nl: 'e-mail', plural: false },
+  calendar: { noun: 'calendars', nl: "agenda's", plural: true },
+  contact: { noun: 'contacts', nl: 'contacten', plural: true },
+  file: { noun: 'files', nl: 'bestanden', plural: true },
+  task: { noun: 'tasks', nl: 'taken', plural: true },
 };
 
 /**
@@ -477,7 +568,7 @@ const SHARED_DATA: Record<DiscoveryDomain, { readonly noun: string; readonly plu
  */
 export function sharedDataNamed(
   subjects: readonly string[],
-): ReadonlyArray<{ readonly noun: string; readonly plural: boolean }> | undefined {
+): ReadonlyArray<{ readonly noun: string; readonly nl: string; readonly plural: boolean }> | undefined {
   const domains = subjects.map(dataTypeOfShare);
   if (domains.length === 0 || domains.includes(undefined)) return undefined;
   return DISCOVERY_DOMAINS.filter((d) => domains.includes(d)).map((d) => SHARED_DATA[d]);
@@ -509,6 +600,21 @@ export function notCutOverReason(subjects: readonly string[]): string {
   );
 }
 
+/** The same in Dutch. */
+export function notCutOverReasonNl(subjects: readonly string[]): string {
+  const nouns = (sharedDataNamed(subjects) ?? []).map(({ nl }) => nl);
+  const last = nouns[nouns.length - 1];
+  const ofThese = last === undefined ? '' : ` van de ${nouns.length === 1 ? last : `${nouns.slice(0, -1).join(', ')} en ${last}`}`;
+  return (
+    `Delen kan pas na de overstap${ofThese}, en die is nog niet geweest. Wie een uitnodiging krijgt, denkt dat het ` +
+    'nieuwe account al in gebruik is. Werk dit daarom na de overstap af.'
+  );
+}
+
+/** That refusal, as every press answers it. */
+const notCutOver = (subjects: readonly string[]) =>
+  ({ ok: false, code: 'not_cut_over', reason: notCutOverReason(subjects), reasonNl: notCutOverReasonNl(subjects) }) as const;
+
 export async function applyShareGrant(
   deps: ApplyShareDeps,
   grantId: string,
@@ -523,40 +629,22 @@ export async function applyShareGrant(
   if (!found.ok) return found;
   const row = found.row;
 
-  if (row.viaLink) {
-    return {
-      ok: false,
-      code: 'link_share',
-      reason:
-        'A sharing link has no addressable audience: re-creating it re-opens access to an ' +
-        'unknown set of people, and no platform can notify "whoever had the old link". ' +
-        'Create a new link on the target yourself if you want one, then mark this row done ' +
-        '(ADR-0032).',
-    };
-  }
+  // A link's audience is unknown: made again it opens the thing to whoever has it, and nobody can be told (ADR-0032 §7).
+  if (row.viaLink) return { ok: false, code: 'link_share', ...reasonPair(PRESS_REFUSAL.link) };
   if (row.verdict !== 'clean') {
     return {
       ok: false,
       code: 'manual_only',
       reason: `This right has no clean equivalent the tool may create. What to do instead: ${row.verdictTarget}`,
+      reasonNl: `Ownpace kan dit niet voor u delen. Wat u wel kunt doen: ${verdictTargetFor(row, 'nl', calendarsOf(deps))}.`,
     };
   }
-  if (!deps.isCutOver(row.subject)) {
-    return { ok: false, code: 'not_cut_over', reason: notCutOverReason([row.subject]) };
-  }
+  if (!deps.isCutOver(row.subject)) return notCutOver([row.subject]);
   // A calendar has a share of its own, and the files' takes a path: a
   // calendar's name sent for one shares a folder of that name, if there is one.
   const create = row.subject === 'calendar' ? deps.createCalendarShare : deps.createShare;
-  if (!create) {
-    return {
-      ok: false,
-      code: 'no_share_api',
-      reason:
-        'This target has no share API this tool speaks (plain WebDAV, CalDAV and JMAP have ' +
-        'no portable share verb). Create the share by hand on the target, then mark this ' +
-        'row done.',
-    };
-  }
+  // Plain WebDAV, CalDAV and JMAP have no portable share verb.
+  if (!create) return { ok: false, code: 'no_share_api', ...reasonPair(PRESS_REFUSAL.noShareApi) };
 
   // The address a person confirmed: on the page, or in the organisation's table
   // of addresses that change (`addressChanges`). Else the source's own.
@@ -565,7 +653,7 @@ export async function applyShareGrant(
   try {
     created = await create(row, sendTo);
   } catch (err) {
-    created = { ok: false, reason: err instanceof Error ? err.message : String(err) };
+    created = { ok: false, reason: err instanceof Error ? err.message : String(err), reasonNl: SHARE_REFUSAL.unknown.nl };
   }
   if (!created.ok && created.limited) {
     // NOT A REFUSAL (workplan 0104, Status of 2026-10-25). The target counts
@@ -598,13 +686,7 @@ export async function applyShareGrant(
     state: 'applied',
     decidedBy: deps.decidedBy,
   });
-  if (!settled) {
-    return {
-      ok: false,
-      code: 'already_settled',
-      reason: 'This row was settled by someone else while the share was being created.',
-    };
-  }
+  if (!settled) return { ok: false, code: 'already_settled', ...reasonPair(PRESS_REFUSAL.answeredMeanwhile) };
   await audit(deps, 'share.applied', settled, sendTo);
   return { ok: true, row: settled };
 }
@@ -767,7 +849,7 @@ async function pressRows(
  * happened.
  */
 export async function applyAllOpenShareGrants(deps: ApplyShareDeps): Promise<
-  ApplyAllOutcome | { ok: false; code: 'not_cut_over'; reason: string }
+  ApplyAllOutcome | { ok: false; code: 'not_cut_over'; reason: string; reasonNl: string }
 > {
   const rows = await deps.ledger.listShareGrants(deps.tenantId, deps.mappingId);
   const open = rows.filter((r) => r.state === 'open').map((r) => asJudgedNow(r, calendarsOf(deps)));
@@ -781,9 +863,7 @@ export async function applyAllOpenShareGrants(deps: ApplyShareDeps): Promise<
   // a trickle. With none of them cut over, the press is refused as before.
   const candidates = addressable.filter((r) => deps.isCutOver(r.subject));
   const waiting = addressable.filter((r) => !deps.isCutOver(r.subject));
-  if (candidates.length === 0 && waiting.length > 0) {
-    return { ok: false, code: 'not_cut_over', reason: notCutOverReason(waiting.map((r) => r.subject)) };
-  }
+  if (candidates.length === 0 && waiting.length > 0) return notCutOver(waiting.map((r) => r.subject));
 
   const pressed = await pressRows(deps, candidates);
   const { applied, refused, waitingForLimit } = pressed;
@@ -846,12 +926,13 @@ export interface ApplyFolderDeps extends ApplyShareDeps {
 }
 
 export type ApplyFolderRefusal =
-  | { readonly ok: false; readonly code: 'not_cut_over'; readonly reason: string }
-  | { readonly ok: false; readonly code: 'no_such_folder'; readonly reason: string }
+  | { readonly ok: false; readonly code: 'not_cut_over'; readonly reason: string; readonly reasonNl: string }
+  | { readonly ok: false; readonly code: 'no_such_folder'; readonly reason: string; readonly reasonNl: string }
   | {
       readonly ok: false;
       readonly code: 'unconfirmed_grantees';
       readonly reason: string;
+      readonly reasonNl: string;
       /** Exactly who has not been confirmed, so the screen can ask for them. */
       readonly grantees: readonly string[];
     };
@@ -902,15 +983,8 @@ export async function applyShareGrantsInFolder(
 ): Promise<ApplyAllOutcome | ApplyFolderRefusal> {
   const rows = await deps.ledger.listShareGrants(deps.tenantId, deps.mappingId);
   const group = groupShareGrants(rows).groups.find((g) => g.parentKey === parentKey);
-  if (!group) {
-    return {
-      ok: false,
-      code: 'no_such_folder',
-      reason:
-        'This migration has no folder group under that container. It may have been settled, ' +
-        'or a rescan may have regrouped it — reload the checklist and press again.',
-    };
-  }
+  // Its rows were answered, or a reading took them away or put them in another group.
+  if (!group) return { ok: false, code: 'no_such_folder', ...reasonPair(PRESS_REFUSAL.folderGone) };
 
   const inFolder = new Set(group.rowIds);
   const open = rows.filter((r) => inFolder.has(r.id) && r.state === 'open').map((r) => asJudgedNow(r, calendarsOf(deps)));
@@ -921,9 +995,7 @@ export async function applyShareGrantsInFolder(
   // Its own data type's cutover first (0128 T5, slice 6), for every row the
   // press would reach: all or nothing, as the grantees' gate below is.
   const early = candidates.filter((r) => !deps.isCutOver(r.subject));
-  if (early.length > 0) {
-    return { ok: false, code: 'not_cut_over', reason: notCutOverReason(early.map((r) => r.subject)) };
-  }
+  if (early.length > 0) return notCutOver(early.map((r) => r.subject));
 
   // THE GATE. Every grantee this press would reach, checked BEFORE the first
   // invitation leaves — an all-or-nothing check, because a press that sent
@@ -949,6 +1021,9 @@ export async function applyShareGrantsInFolder(
         `is confirmed first and ${unconfirmed.length} ${
           unconfirmed.length === 1 ? 'has' : 'have'
         } not been: ${unconfirmed.join(', ')}. Check each one, then press again.`,
+      reasonNl:
+        'Een hele map delen nodigt al deze mensen tegelijk uit. Controleer daarom eerst elk adres. Nog niet bevestigd: ' +
+        `${unconfirmed.join(', ')}. Druk daarna opnieuw.`,
     };
   }
 
@@ -1014,13 +1089,7 @@ export async function markShareGrant(
     decidedBy: deps.decidedBy,
     ...(reason ? { reason } : {}),
   });
-  if (!settled) {
-    return {
-      ok: false,
-      code: 'already_settled',
-      reason: 'This row was settled by someone else first.',
-    };
-  }
+  if (!settled) return { ok: false, code: 'already_settled', ...reasonPair(PRESS_REFUSAL.rowAnswered) };
   await audit(deps, state === 'done_manual' ? 'share.done_manual' : 'share.skipped', settled);
   return { ok: true, row: settled };
 }

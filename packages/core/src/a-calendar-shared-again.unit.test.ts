@@ -29,6 +29,7 @@ import {
   applyShareGrant,
   asJudgedNow,
   notCutOverReason,
+  notCutOverReasonNl,
   refreshShareGrants,
   summariseShareGrants,
   verdictTargetFor,
@@ -113,6 +114,7 @@ describe('one calendar’s row', () => {
       ok: false,
       code: 'not_cut_over',
       reason: notCutOverReason(['calendar']),
+      reasonNl: notCutOverReasonNl(['calendar']),
     });
     for (const [on, code] of [['Club', 'manual_only'], ['Busy', 'manual_only'], ['Public', 'link_share']] as const) {
       expect(await applyShareGrant(press(), await idOf(rows, on)), on).toMatchObject({ ok: false, code });

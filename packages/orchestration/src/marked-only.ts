@@ -614,7 +614,13 @@ export function markedSharesOnly(listing: PermissionListing, marker: string): Ma
   const untied = listing.grants.filter((g) => g.ownName === undefined || g.ownName === '').length;
   if (untied > 0) return { untied };
   return {
-    listing: { kind: 'listed', grants: listing.grants.filter((g) => carriesMarker(g.ownName, usable)) },
+    // Of what was read whole, so that it can take the last list's place. Not that somebody else shares
+    // things with this account: only what carries the marker is copied.
+    listing: {
+      kind: 'listed',
+      ...(listing.about === undefined ? {} : { about: listing.about }),
+      grants: listing.grants.filter((g) => carriesMarker(g.ownName, usable)),
+    },
   };
 }
 

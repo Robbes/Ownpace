@@ -12,6 +12,8 @@
  * with the body parsed, so the downstream probes work.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const { getMock, postMock } = vi.hoisted(() => ({ getMock: vi.fn(), postMock: vi.fn() }));
 
@@ -42,6 +44,7 @@ import {
   fetchPermissionReport,
   keepDeletion,
   requestFinalPass,
+  rescanSharing,
 } from './operating-service.ts';
 
 /** An axios rejection as `responseType: 'text'` actually delivers it: the
@@ -63,9 +66,32 @@ describe('fetchPermissionReport asks in the reader\'s language (workplan 0144)',
 
     await fetchPermissionReport('acme mail', lang);
 
-    expect(getMock).toHaveBeenCalledWith(`/permissions/report?mappingId=acme%20mail&lang=${lang}`, {
-      responseType: 'text',
-    });
+    expect(getMock).toHaveBeenCalledWith(
+      `/permissions/report?mappingId=acme%20mail&lang=${lang}`,
+      expect.objectContaining({ responseType: 'text' }),
+    );
+  });
+});
+
+/**
+ * A READING OF THE SHARING MAY TAKE MINUTES (workplan 0055 T6): a large Dropbox
+ * is walked whole while the page waits, and every call here is given half a
+ * minute unless it says more. Given up on that early, the page said that the
+ * request failed while the reading went on, and a second press began it again.
+ * As long as the proxy waits, and no longer: after that no answer can come.
+ */
+describe('a reading of the sharing is waited for', () => {
+  const proxyWaitsMs =
+    Number(/proxy_read_timeout (\d+)s;/.exec(readFileSync(join(import.meta.dirname, '../../nginx.conf.template'), 'utf8'))?.[1]) * 1000;
+
+  it('by the list and by the report, for as long as the proxy waits', async () => {
+    expect(proxyWaitsMs).toBeGreaterThan(30_000);
+    postMock.mockResolvedValue({ data: { open: 0, blindSpots: [] } });
+    getMock.mockResolvedValue({ data: '# report' });
+    await rescanSharing('m1');
+    await fetchPermissionReport('m1', 'en');
+    expect(postMock.mock.calls.pop()?.[2]).toMatchObject({ timeout: proxyWaitsMs });
+    expect(getMock.mock.calls.pop()?.[1]).toMatchObject({ timeout: proxyWaitsMs });
   });
 });
 

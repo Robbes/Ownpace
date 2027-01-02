@@ -74,6 +74,14 @@
  * into view when it lands (`landsInView`). Back from the provider's window, a
  * phone shows the screen it showed before. The line that says the sign-in
  * landed stood 300 pixels under the button, and the result of the test 470.
+ *
+ * ## One choice more, at Dropbox (workplan 0055 T6; the owner, 2027-01-01)
+ *
+ * Who somebody shares with there has a permission of its own, and Dropbox
+ * refuses the whole sign-in when it is asked for and the app's console does not
+ * carry it. So it is a tick box, and off: whoever leaves it alone signs in as
+ * before. A permission stays with the sign-in it was given to, so *Reconnect*
+ * has the box too, and the Sharing page leads to it (`allow-sharing-link.ts`).
  */
 
 import React from 'react';
@@ -187,6 +195,9 @@ export interface ProviderConsent {
    */
   readonly asked: ReadonlyArray<DiscoveryDomain>;
   readonly setDomains: React.Dispatch<React.SetStateAction<DiscoveryDomain[]>>;
+  /** Whether Dropbox is asked, too, who folders and files are shared with. Off until somebody ticks it. */
+  readonly readSharing: boolean;
+  readonly setReadSharing: (on: boolean) => void;
   readonly note: string | null;
   readonly redirect: string | null;
   /**
@@ -213,7 +224,8 @@ export interface ProviderConsent {
   readonly checked: () => void;
   /**
    * Put the ticks back where the door started them (`fixedDomains`,
-   * `initialDomains`, or none) and forget what came back, and what was asked:
+   * `initialDomains`, or none; Dropbox's own, off) and forget what came back,
+   * and what was asked:
    * a consent that lands after it is not this door's any more. The door calls
    * it when its question changes, and when it is shown again, so an old refusal
    * is not drawn (and announced) as a new one (0145 T4, `ConsentNote`).
@@ -326,6 +338,7 @@ export function useProviderConsent(opts: {
   const setDomains: React.Dispatch<React.SetStateAction<DiscoveryDomain[]>> = (action) =>
     setPicked((prev) => (typeof action === 'function' ? action(prev ?? startingDomains()) : action));
   const asked = consentAsks(type, domains, faces);
+  const [readSharing, setReadSharing] = React.useState(false);
   const [note, setNote] = React.useState<string | null>(null);
   const [redirect, setRedirect] = React.useState<string | null>(null);
   const [unopened, setUnopened] = React.useState<UnopenedConsent | null>(null);
@@ -484,7 +497,8 @@ export function useProviderConsent(opts: {
         ...(connectionId === undefined ? {} : { connectionId }),
       };
       const beginConsent: Record<string, () => Promise<{ url: string; redirectUri?: string }>> = {
-        dropbox: () => mappingApi.dropboxAuthorize({ ...forAccount, ...ownPair, locale }),
+        dropbox: () =>
+          mappingApi.dropboxAuthorize({ ...forAccount, ...ownPair, ...(readSharing ? { readSharing } : {}), locale }),
         // The ACCOUNT asks for exactly the faces ticked, so the consent screen
         // and the ticks cannot disagree; the single-purpose kinds ask for
         // their own one scope.
@@ -563,6 +577,7 @@ export function useProviderConsent(opts: {
   const reset = () => {
     waiting.current = null;
     setPicked(null);
+    setReadSharing(false);
     setNote(null);
     setRedirect(null);
     setUnopened(null);
@@ -581,6 +596,8 @@ export function useProviderConsent(opts: {
     domains,
     facesFixed: fixedDomains !== undefined,
     setDomains,
+    readSharing,
+    setReadSharing,
     asked,
     note,
     redirect,
@@ -919,6 +936,8 @@ export const ProviderConsentPanel: React.FC<{
    * button is still described by the line that must be heard before pressing.
    */
   readonly linesAt?: string | undefined;
+  /** Dropbox's own tick box, for a door that a link opens at it. */
+  readonly sharingBox?: React.Ref<HTMLInputElement>;
 }> = ({
   consent,
   className = 'mt-4',
@@ -927,6 +946,7 @@ export const ProviderConsentPanel: React.FC<{
   saveButton,
   result,
   linesAt,
+  sharingBox,
 }) => {
   const t = useT();
   const ownLinesId = React.useId();
@@ -966,6 +986,22 @@ export const ProviderConsentPanel: React.FC<{
             ))}
           </div>
         </fieldset>
+      )}
+      {consent.provider === 'dropbox' && (
+        <div className="mb-3">
+          <label className="flex items-start gap-2 text-sm text-gray-700">
+            <input
+              ref={sharingBox}
+              type="checkbox"
+              className="mt-0.5 h-4 w-4 shrink-0"
+              checked={consent.readSharing}
+              onChange={(event) => consent.setReadSharing(event.target.checked)}
+              aria-describedby={`${ownLinesId}-read-sharing`}
+            />
+            {t('account.dropbox.readSharing')}
+          </label>
+          <Hint id={`${ownLinesId}-read-sharing`} className="mt-1 pl-6" text={t('account.dropbox.readSharing.hint')} />
+        </div>
       )}
       <button
         type="button"

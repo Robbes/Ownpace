@@ -2261,6 +2261,12 @@ paths:
         `token_access_type=offline` is pinned, since without it Dropbox mints
         no refresh token. The secret never appears in the URL.
 
+        **And `sharing.read` only with `readSharing`** (workplan 0055 T6): who
+        the account shares folders and files with, for its sharing checklist.
+        Dropbox refuses the whole sign-in when the URL names a permission the
+        app does not carry, so it is asked for only where the person ticked
+        it. A grant link never asks for it.
+
         **Whose sign-in it is for** (workplan 0108 T8 (e)): `account`, and
         `connectionId` for a *Reconnect*, as at Google's. Dropbox takes no hint
         of whom to offer, so whoever this browser is signed in to there is
@@ -2276,6 +2282,12 @@ paths:
                 connectionId: { $ref: '#/components/schemas/ConsentConnection' }
                 clientId: { type: string, description: The App key. }
                 clientSecret: { type: string, description: The App secret. }
+                readSharing:
+                  type: boolean
+                  default: false
+                  description: |
+                    Ask for `sharing.read` as well, which the person ticked
+                    beside the button.
                 locale:
                   type: string
                   enum: [en, nl]
@@ -2319,7 +2331,7 @@ paths:
         the press it answers and whose sign-in it is as Google's does, or no
         token when Dropbox says another account signed in than the one named; a
         grant missing a read scope is refused with the missing one named, and
-        one carrying a scope outside the three the URL asks for and
+        one carrying a scope outside the three the URL always asks for and
         `sharing.read` is refused with that scope named and nothing stored.
         A state begun by a grant link (workplan 0174 §6) ends as that link's
         page instead, and hands nothing to any window.
@@ -6448,7 +6460,10 @@ paths:
         A calendar's row goes to the calendar's own share over CalDAV and
         never to the share API for files (workplan 0171 T7), and counts toward
         no limit on those. A grantee whose address a confirmed row of the
-        address changes gives another is sent to that one, a file's too.
+        address changes gives another is sent to that one, a file's too. A file's
+        or a folder's row with the name of an account and no address is refused
+        here (ADR-0032, amended 2027-01-01): in the new account somebody else
+        can have that name, so a person confirms it on its own row.
 
         The target's limit on new shares does stop the press (workplan 0104
         T5): Nextcloud answers 429 once one account has created its quota of
@@ -6656,8 +6671,29 @@ paths:
         queue's rows. A known row refreshes its scan time and where the thing
         sits, and while nobody has settled it, its verdict too (workplan 0171
         T7) — an owner's decision is never reset to open by looking again.
-        What could not be read comes back as `blindSpots`, verbatim, with its
-        Dutch in `blindSpotsNl`.
+
+        **A whole reading takes the last one's place** (ADR-0032, amended
+        2027-01-01): an open row that it did not bring goes, and so does one of
+        a kind that the migration does not copy. A settled row stays, and a
+        reading that failed takes nothing away. **After the switch a reading
+        only adds and refreshes**, for that is when people clear out the old
+        account. It is asked for each kind of data as the list is written.
+
+        What was not read comes back in parts as `notRead`, and as whole
+        paragraphs, as the permission report has them, in `blindSpots` with
+        their Dutch in `blindSpotsNl`.
+
+        **Only what the migration copies** is read (ADR-0032, amended
+        2027-01-01), and only of that does `notRead` speak. **A migration
+        without an address is read all the same**: a Dropbox has none. Only
+        Microsoft's directory is asked by address, and where there is none that
+        is a line of its own.
+
+        **A Dropbox** (workplan 0055 T6) gives the members of each shared folder
+        the account owns and of each file shared by itself, and the links that
+        open for somebody, never with the link's address. Its sign-in needs
+        `sharing.read` for that. Without it the line says `needs: permission`,
+        with the connection whose *Reconnect* can ask for it.
 
         Who a calendar is shared with is read for each calendar the account
         owns and this migration copies: from Google's access list, a CalDAV
@@ -6668,14 +6704,72 @@ paths:
         - { name: mappingId, in: path, required: true, schema: { type: string } }
       responses:
         '200':
-          description: How many rows now wait, and what could not be read.
+          description: How many of the things that were read still wait, and what was not read.
           content:
             application/json:
               schema:
                 type: object
+                required: [open, kindsRead, fromOthers, apartInTheirs, notRead, blindSpots, blindSpotsNl]
                 properties:
                   open: { type: integer }
-                  blindSpots: { type: array, items: { type: string } }
+                  fromOthers:
+                    type: boolean
+                    description: |
+                      Whether the migration copies things that somebody else
+                      shares with this account. Those are not on the list, and
+                      the others who can open them do not come along.
+                  apartInTheirs:
+                    type: boolean
+                    description: |
+                      Whether a file among those is shared by itself too, by
+                      this account or by another: the old account does not say
+                      which. It is not on the list either.
+                  kindsRead:
+                    type: integer
+                    description: |
+                      How many kinds of thing were read, with anything shared
+                      among them or not: calendars, and files. With `open: 0`
+                      it tells *nothing is shared* from *nothing was read*.
+                  notRead:
+                    type: array
+                    description: |
+                      What was not read, each in one short line, in the order of
+                      the mailbox, the calendars and the files.
+                    items:
+                      type: object
+                      required: [en, nl, switched]
+                      properties:
+                        about:
+                          type: string
+                          enum: [mailbox, calendar, drive_item]
+                          description: What it is about. Absent for a reason that came whole.
+                        en: { type: string }
+                        nl: { type: string }
+                        switched:
+                          type: boolean
+                          description: |
+                            Whether that kind of data is past its own switch. It is
+                            then looked up in the old account, and no longer noted
+                            beforehand.
+                        needs:
+                          type: string
+                          enum: [permission, signIn]
+                          description: |
+                            What would help, where anything does. `permission`:
+                            the sign-in may not read it yet, and can be given
+                            that. `signIn`: it was taken back or has run out.
+                        connectionId:
+                          type: string
+                          format: uuid
+                          description: The account to give it to. Absent where its own person signed in to it through a link.
+                  blindSpots:
+                    type: array
+                    items: { type: string }
+                    description: Every section that was not read, as the permission report says it, what the migration does not copy included.
+                  blindSpotsNl:
+                    type: array
+                    items: { type: string }
+                    description: The same in Dutch, in the same order, and the English where a sentence has no Dutch.
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
           description: |
@@ -6684,7 +6778,10 @@ paths:
             Nothing is written.
         '409':
           description: |
-            `address_unstated`: the mapping records no mailbox to inventory. Or `account_closed`
+            `address_unstated`: the migration's old account is not to be found
+            in this organisation, which only a row written by hand reaches, and
+            nothing was read. A migration that merely has no address is read.
+            Or `account_closed`
             (`AccountClosed`): the organisation was closed (workplan 0085 T2),
             and its accounts are not read. Or `test_migration` (with `code:
             test_migration`): a test migration (workplan 0162) keeps only the
@@ -6711,6 +6808,12 @@ paths:
         answer with its reason; every settled row keeps who and when. When the
         target refuses the share (`target_refused`), the reason is ours, chosen
         by what failed, never the target's words (workplan 0136 T3).
+
+        **A file or a folder is shared only as the copy of that very thing**
+        (ADR-0032, amended 2027-01-01), at the place where our books have it. It
+        is `target_refused`, and nothing is asked of the target, where there is
+        no such copy or another file has its name, and for the folder that the
+        migration began at, which has no copy of its own.
 
         A calendar's row is applied at a Nextcloud, over CalDAV, on the
         calendar its events were copied into (workplan 0171 T7), and settled
@@ -9753,7 +9856,8 @@ paths:
         expose it, and OneDrive/SharePoint sharing appears only if this
         deployment holds that permission. A section headed "could not be
         inventoried" placed under two pages of successes gets skipped, and it
-        is the dangerous half.
+        is the dangerous half. What a migration does not copy is no blind spot:
+        nothing of it ends at the switch, so it is named at the end, apart.
 
         **In the reader's language** (workplan 0144): `lang=nl` renders every
         heading, table header and fixed sentence in Dutch; anything else, or
@@ -9780,7 +9884,10 @@ paths:
         - name: mappingId
           in: query
           required: false
-          description: The migration whose mailbox to inventory; the server resolves the address.
+          description: |
+            The migration to inventory. Its own source is read, for what it
+            copies. A report of one without an address, as a Dropbox's is, is
+            headed by the migration's name.
           schema: { type: string }
         - name: lang
           in: query
@@ -9817,7 +9924,8 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '409':
           description: |
-            `address_unstated`: the migration named records no mailbox to inventory.
+            `address_unstated`: the old account of the migration named is not
+            to be found in this organisation, and nothing was read.
             Or `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2), and the report, which reads its accounts with
             their stored access, is not made. Or a test (workplan 0162), with

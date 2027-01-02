@@ -16,6 +16,10 @@ import {
   CALENDAR_SHARING_IS_PER_MIGRATION,
   CALENDAR_SHARING_NOT_SAID,
   CALENDAR_SHARING_OF_NO_CALENDARS,
+  DROPBOX_SHARING_NEEDS_A_PERMISSION,
+  FILE_SHARING_OF_NO_FILES,
+  MAILBOX_ACCESS_OF_NO_MAIL,
+  SHARING_NEEDS_AN_ADDRESS,
   calendarSharingNotReadNow,
   fileSharingNotReadForThisSource,
   fileSharingNotReadForThisSourceSaid,
@@ -37,9 +41,9 @@ const whyACalendarsSharingWasNotRead = [
   CALENDAR_SHARING_NOT_SAID,
   googleCalendarSharingRefused('403 accessNotConfigured', true),
   googleCalendarSharingRefused('403 forbidden', false),
-  calendarSharingNotReadNow(503),
-  calendarSharingNotReadNow(),
-  CALENDAR_SHARING_OF_NO_CALENDARS,
+  calendarSharingNotReadNow(true, 503),
+  calendarSharingNotReadNow(true),
+  calendarSharingNotReadNow(false, 403),
   CALENDAR_SHARING_IS_PER_MIGRATION,
 ].map(notReadSaid);
 
@@ -82,6 +86,8 @@ describe('every sentence of ours is said in Dutch too (the owner, 2026-10-16)', 
       microsoftAccountMailboxAccessNotRead(),
       microsoftAccountCalendarSharingNotRead(),
       microsoftAccountFileSharingNotRead(),
+      notReadSaid(SHARING_NEEDS_AN_ADDRESS),
+      notReadSaid(DROPBOX_SHARING_NEEDS_A_PERMISSION),
     ];
     for (const pair of pairs) {
       expect(pair.en).toContain('nothing was looked at');
@@ -91,6 +97,17 @@ describe('every sentence of ours is said in Dutch too (the owner, 2026-10-16)', 
     // The English half is the sentence the report has always carried.
     expect(googleMailboxDelegationNotReadSaid().en).toBe(googleMailboxDelegationNotRead());
     expect(mailboxAccessNotReadForThisSourceSaid().en).toBe(mailboxAccessNotReadForThisSource());
+  });
+});
+
+describe('a kind of data that a migration does not copy (2027-01-01)', () => {
+  it('is said not to be read, and not that its access ends at the switch', () => {
+    // A Dropbox's report said that of a mailbox, and a Dropbox has none.
+    for (const { en, nl } of [MAILBOX_ACCESS_OF_NO_MAIL, CALENDAR_SHARING_OF_NO_CALENDARS, FILE_SHARING_OF_NO_FILES]) {
+      expect(en).toMatch(/^This migration does not copy \w+, so .* was not read\.$/);
+      expect(nl).toMatch(/^Deze migratie kopieert geen [\w']+, dus .* is niet gelezen\.$/);
+      expect(`${en} ${nl}`).not.toMatch(/switch over|stops working|overstapt|werkt/);
+    }
   });
 });
 
@@ -182,6 +199,6 @@ describe('who a calendar is shared with, where that was not read (workplan 0171 
       expect(text).toContain('(403 forbidden)');
       expect(text).not.toContain('Calendar API');
     }
-    for (const text of [CALENDAR_SHARING_NOT_SAID.en, calendarSharingNotReadNow(503).en]) expect(text).not.toMatch(/Google|Microsoft/);
+    for (const text of [CALENDAR_SHARING_NOT_SAID.en, calendarSharingNotReadNow(true, 503).en]) expect(text).not.toMatch(/Google|Microsoft/);
   });
 });

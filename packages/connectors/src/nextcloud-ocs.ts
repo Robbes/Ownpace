@@ -99,6 +99,27 @@ export function ocsOriginFrom(webdavUrl: string): string | undefined {
   }
 }
 
+/**
+ * The folder that the address of a Nextcloud's files ends in: `Backup` for
+ * `…/remote.php/dav/files/ada/Backup/`, and none for all of an account. A share
+ * names its file from the account's root, whatever address the files are read or
+ * written at. Undefined for an address that is not one of a Nextcloud's files,
+ * and cannot say.
+ */
+export function folderOfAFilesAddress(address: string): string | undefined {
+  let segments: string[];
+  try {
+    segments = new URL(address).pathname.split('/').filter((part) => part !== '').map(decodeURIComponent);
+  } catch {
+    return undefined;
+  }
+  const at = segments.indexOf('remote.php');
+  const [door, ...rest] = at < 0 ? [] : segments.slice(at + 1);
+  if (door === 'webdav') return rest.join('/');
+  if (door !== 'dav' || (rest.length > 0 && rest[0] !== 'files')) return undefined;
+  return rest.slice(2).join('/');
+}
+
 interface OcsEnvelope {
   readonly ocs?: {
     readonly meta?: { readonly status?: string; readonly statuscode?: number; readonly message?: string };

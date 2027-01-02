@@ -184,7 +184,7 @@ describe('the lookup finds the connection the customer actually made', () => {
 
   it('asks inside the organisation it was asked for (0138 T6)', async () => {
     await tenantInventoryScans(TENANT, MAILBOX);
-    expect(h.queries).toHaveLength(3);
+    expect(h.queries).toHaveLength(4);
     for (const q of h.queries) {
       expect(q.tenant, `asked outside withTenant for ${TENANT}:\n${q.text}`).toBe(TENANT);
     }

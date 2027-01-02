@@ -11,6 +11,9 @@ export const en = {
   'queue.itemId': 'ID',
   'queue.loadFailed': 'Could not load this list.',
   'queue.noMappings': 'No migrations configured.',
+  // `REPORTING_CLOSED` in shared, word for word, and its Dutch below.
+  'queue.reportingClosed':
+    'This migration is finished, so nothing here is still being watched. Anything listed was outstanding when it ended and is kept as a record.',
   'failures.withheld':
     "Item names and the provider's messages are not shown: the person connected this account themselves, and they can name their files. Each failure still says what kind it is and what to do.",
   'queue.waitingOnYou': 'Waiting on you',
@@ -294,6 +297,8 @@ export const nl: Record<keyof typeof en, string> = {
   'queue.itemId': 'ID',
   'queue.loadFailed': 'Deze lijst kon niet worden geladen.',
   'queue.noMappings': 'Geen migraties geconfigureerd.',
+  'queue.reportingClosed':
+    'Deze migratie is afgerond, dus hier wordt niets meer bijgehouden. Wat er staat, was nog open toen ze eindigde, en blijft ter informatie staan.',
   'failures.withheld':
     'Namen van items en de meldingen van de aanbieder worden niet getoond. De persoon heeft dit account zelf verbonden, en ze kunnen bestanden van die persoon vermelden. Elke fout zegt nog steeds welke fout het is en wat u zelf kunt doen.',
   'queue.waitingOnYou': 'Wacht op u',

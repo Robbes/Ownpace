@@ -20,7 +20,7 @@
  * deps return `PermissionListing` and never throw for a category's sake.
  */
 
-import type { PermissionListing } from '@openmig/shared';
+import type { DiscoveryDomain, PermissionListing } from '@openmig/shared';
 import type { CalendarTarget } from './permission-map.ts';
 import {
   renderPermissionReport,
@@ -83,6 +83,12 @@ export interface PermissionInventoryDeps {
   readonly delegationReason: string;
   /** The same in Dutch, where the edition wrote one (#1605); the report's `nl` says it. */
   readonly delegationReasonNl?: string;
+  /**
+   * What the migration copies. What it does not stands apart, at the end of the
+   * report, and not among what ends at the switch. Not said, as for an address
+   * asked for directly, everything stands where it did.
+   */
+  readonly copies?: ReadonlySet<DiscoveryDomain>;
   /** Calendar sharing. Omit for a source that has no calendars. */
   scanCalendars?(): Promise<PermissionListing>;
   /** File and folder sharing. Omit for a source that has no drive. */
@@ -102,6 +108,8 @@ export interface PermissionInventoryDeps {
 export async function runPermissionInventory(deps: PermissionInventoryDeps): Promise<string> {
   const lang = deps.lang ?? 'en';
   const w = WORDS[lang];
+  const ifCopied = (kind: DiscoveryDomain): Pick<PermissionSection, 'notCopied'> =>
+    deps.copies === undefined || deps.copies.has(kind) ? {} : { notCopied: true };
   const sections: PermissionSection[] = [
     // Always first in the array and always present. See the module comment.
     // Titled in words true of every source (the owner, 2026-10-14): it read
@@ -115,11 +123,12 @@ export async function runPermissionInventory(deps: PermissionInventoryDeps): Pro
         reason: deps.delegationReason,
         ...(deps.delegationReasonNl === undefined ? {} : { reasonNl: deps.delegationReasonNl }),
       },
+      ...ifCopied('email'),
     },
   ];
 
-  sections.push(await section(w.calendars, deps.scanCalendars, deps.error, lang));
-  sections.push(await section(w.drive, deps.scanDrive, deps.error, lang));
+  sections.push({ ...(await section(w.calendars, deps.scanCalendars, deps.error, lang)), ...ifCopied('calendar') });
+  sections.push({ ...(await section(w.drive, deps.scanDrive, deps.error, lang)), ...ifCopied('file') });
 
   let targetConduct: readonly string[] = [];
   // The target's measurements are English; this pass's own line is the reader's.
