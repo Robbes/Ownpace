@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { pgliteDriver, runMigrations, startOverOf, withTenant, type LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
 import {
-  answerStartOverPlaces, confirmStartOver, noteStartOverCounted, noteStartOverRemoved, orderStartOver, readStartOver, START_OVER_COUNTED_KEY, START_OVER_NAMES_KEY, START_OVER_ORDERED_KEY,
+  answerStartOverPlaces, confirmStartOver, noteOldCopiesGone, noteStartOverCounted, noteStartOverRemoved, orderStartOver, readStartOver, START_OVER_COUNTED_KEY, START_OVER_NAMES_KEY, START_OVER_ORDERED_KEY,
   START_OVER_REMOVED_KEY, startOverOrdered, startOverRemoved, type StartOverOf,
 } from '@openmig/shared';
 import { ordersToStartOver } from './orders-to-start-over.ts';
@@ -22,6 +22,7 @@ const COUNTED_AT = '2027-01-02T10:05:00.000Z';
 /** What is somebody's own, in everything that an order knows. */
 const THEIRS = ['bloedonderzoek', 'Psychiater', 'Ontslag', 'jan@example.org'];
 let owner: LedgerDriver;
+let tick: typeof import('./managed-sync-tick.ts');
 
 async function as<T = Record<string, unknown>>(role: string | undefined, text: string, params: unknown[] = []): Promise<T[]> {
   const conn = await owner.acquire();
@@ -36,6 +37,10 @@ async function as<T = Record<string, unknown>>(role: string | undefined, text: s
 const asItsOrganisation = <T>(run: (of: StartOverOf) => Promise<T>): Promise<T> => withTenant({ ...owner, role: 'app_user' }, TENANT, (db) => run(startOverOf(db, TENANT, MAPPING)));
 
 beforeAll(async () => {
+  // Importing the tick opens a pool, which is never used here.
+  process.env.SYSTEM_DATABASE_URL ??= 'postgres://unused:unused@localhost:5432/none';
+  process.env.APP_DATABASE_URL ??= 'postgres://unused:unused@tick.test.invalid/none';
+  tick = await import('./managed-sync-tick.ts');
   owner = pgliteDriver({});
   await runMigrations({ driver: owner, logger: () => {} });
   await runManagedMigrations({ driver: owner, logger: () => {} });
@@ -101,4 +106,26 @@ describe('the role of the jobs that span organisations', () => {
 
 it('the view is nobody else’s: it reads past row security, so the role of the doors has none of it', async () => {
   for (const sql of ['SELECT 1 FROM order_to_start_over', 'DELETE FROM order_to_start_over']) await expect(as('app_user', sql)).rejects.toThrow(/permission denied/);
+});
+
+/** The same of an order for old copies (workplan 0058 T32, managed 0086), of which the tick asks whether its next round follows at once. */
+describe('how far an order for old copies is', () => {
+  const GOES_ON = { of: '2027-01-02T09:00:00.000Z', removed: 900, stayed: { edited_on_target: 2 }, after: 'ef'.repeat(32), goesOnAt: '2027-01-02T09:15:00.000Z' };
+
+  it('is one row of a migration for that role, under the key that the passes keep it by, and nobody else reads it', async () => {
+    await asItsOrganisation((of) => noteOldCopiesGone(of, GOES_ON));
+    const read = await as<{ mapping_id: string; cursor_value: string }>('ownpace_system', 'SELECT * FROM old_copies_under_way');
+    expect(read.map(({ mapping_id, cursor_value }) => [mapping_id, JSON.parse(cursor_value)])).toEqual([[MAPPING, GOES_ON]]);
+    await expect(as('ownpace_system', `UPDATE old_copies_under_way SET cursor_value = ''`)).rejects.toThrow(/permission denied/);
+    for (const sql of ['SELECT 1 FROM old_copies_under_way', 'DELETE FROM old_copies_under_way']) await expect(as('app_user', sql)).rejects.toThrow(/permission denied/);
+  });
+
+  it('and the tick asks it of each migration by its organisation, where a round had no time left', async () => {
+    const asked = (organisation: string) => as('ownpace_system', tick.OLD_COPIES_THAT_GO_ON_SQL, [[organisation], [MAPPING]]);
+    expect(await asked(TENANT)).toEqual([{ mapping_id: MAPPING, cursor_value: JSON.stringify(GOES_ON) }]);
+    expect(await asked(`${P}02`)).toEqual([]);
+    const { goesOnAt: _at, ...rest } = GOES_ON;
+    await asItsOrganisation((of) => noteOldCopiesGone(of, rest));
+    expect(await asked(TENANT)).toEqual([]);
+  });
 });

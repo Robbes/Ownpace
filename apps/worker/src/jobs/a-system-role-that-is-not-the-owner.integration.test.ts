@@ -237,6 +237,8 @@ const EXPECTED: Record<string, readonly string[]> = {
   // Of the cursors, an order to start over and how far it is, which the tick reads (workplan 0190 T5, managed 0085): a view of three rows of a
   // migration, and no name or path in them. It writes none.
   order_to_start_over: ['SELECT'],
+  // And how far an order for old copies is (0058 T32, managed 0086): one row of a migration, in the same way.
+  old_copies_under_way: ['SELECT'],
   collection_mapping: PURGED_ONLY(),
   verification_run: PURGED_ONLY(),
   verification: PURGED_ONLY(),

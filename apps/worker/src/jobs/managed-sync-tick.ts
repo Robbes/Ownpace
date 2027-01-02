@@ -66,7 +66,6 @@ import {
   goesOnAtOnce,
   log,
   mapWithConcurrency,
-  OLD_COPIES_REMOVED_KEY,
   PASS_HARD_LIMIT_MS,
   PASS_RUNNING_STATES,
   UNREAD_NOTE_PREFIX,
@@ -183,14 +182,14 @@ export const VISITS_SQL = `SELECT v.mapping_id, v.visited_at
 
 /**
  * WHAT THE PASSES KEEP OF AN ORDER FOR OLD COPIES (workplan 0058 T32), for the migrations asked about: those whose last round got further with
- * it and had no time left, as far as the text says. `goesOnAtOnce` reads it. One probe of the cursors' unique key for each migration, and by
- * organisation and migration both, for the system role bypasses row security.
+ * it and had no time left, as far as the text says. `goesOnAtOnce` reads it. By organisation and migration both, for the system role reads past row
+ * security, and from a view with this one entry (managed 0086), in which nothing is called by its name. `OFFSET 0` keeps it one probe of the
+ * cursors' unique key for each migration, as in `orders-to-start-over.ts`.
  */
-export const OLD_COPIES_THAT_GO_ON_SQL = `SELECT c.mapping_id, c.cursor_value
-         FROM cursor c
-         JOIN unnest($1::uuid[], $2::uuid[]) AS asked(tenant_id, mapping_id)
-           ON asked.tenant_id = c.tenant_id AND asked.mapping_id = c.mapping_id
-        WHERE c.folder_path = $3 AND c.cursor_value LIKE '%"goesOnAt"%'`;
+export const OLD_COPIES_THAT_GO_ON_SQL = `SELECT asked.mapping_id, o.cursor_value
+         FROM unnest($1::uuid[], $2::uuid[]) AS asked(tenant_id, mapping_id)
+        CROSS JOIN LATERAL (SELECT u.cursor_value FROM old_copies_under_way u
+                             WHERE u.tenant_id = asked.tenant_id AND u.mapping_id = asked.mapping_id AND u.cursor_value LIKE '%"goesOnAt"%' OFFSET 0) o`;
 
 /**
  * Whose last visit can change their step this tick: a migration on the
@@ -968,7 +967,6 @@ export const managedSyncTickRun = leavesAReference(
         const { rows: kept } = await pool.query<{ mapping_id: string; cursor_value: string }>(OLD_COPIES_THAT_GO_ON_SQL, [
           free.map((m) => m.tenant_id),
           free.map((m) => m.id),
-          OLD_COPIES_REMOVED_KEY,
         ]);
         for (const one of kept) ofOldCopies.set(one.mapping_id, one.cursor_value);
       } catch (err) {
