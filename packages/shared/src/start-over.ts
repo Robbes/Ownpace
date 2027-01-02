@@ -674,18 +674,24 @@ export async function nothingToCopyAgain(of: StartOverOf, domains: readonly Disc
 /** The switch ends it: one data type past its own is enough. What cannot be read is no yes. */
 export const beforeEverySwitch = (phases: PassPhases): boolean => phases !== null && dataTypesPastCutover(phases).length === 0;
 
+/** Without asking about these places. They stay, and it says how many there are of each kind. */
+export function notAskingAbout({ places = [], ...order }: StartOver, which: (place: StartOverPlace) => boolean): StartOver {
+  const more: Partial<Record<DiscoveryDomain, number>> = { ...order.morePlaces };
+  for (const { domain } of places.filter(which)) more[domain] = (more[domain] ?? 0) + 1;
+  const asked = places.filter((one) => !which(one));
+  return { ...order, ...(asked.length > 0 ? { places: asked } : {}), ...(Object.keys(more).length > 0 ? { morePlaces: more } : {}) };
+}
+
 /**
  * Without the name of anything, for an account that is another person's. And without the places that it would ask about: what a writer
  * knows a folder by is its path, and nobody can say of a folder without a name whether it may go. So those stay, and it says how many.
  */
-export function startOverWithoutNames({ places = [], ...order }: StartOver): StartOver {
+export function startOverWithoutNames(startOver: StartOver): StartOver {
+  const order = notAskingAbout(startOver, () => true);
   const bare = (kinds: readonly StartOverKind[]): StartOverKind[] =>
     kinds.map((kind) => ({ ...kind, stays: kind.stays.map(({ why, count }) => ({ why, count })) }));
-  const more: Partial<Record<DiscoveryDomain, number>> = { ...order.morePlaces };
-  for (const { domain } of places) more[domain] = (more[domain] ?? 0) + 1;
   return {
     ...order,
-    ...(places.length > 0 ? { morePlaces: more } : {}),
     ...(order.counted ? { counted: { ...order.counted, kinds: bare(order.counted.kinds) } } : {}),
     ...(order.removed ? { removed: { ...order.removed, kinds: bare(order.removed.kinds) } } : {}),
   };

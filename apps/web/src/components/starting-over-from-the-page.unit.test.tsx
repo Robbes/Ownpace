@@ -15,7 +15,8 @@
  *
  * AND THAT WHAT IT SAYS IS SO (0190 T10). It said that everything was gone already while five hundred files stood there, with a press that gave them
  * up without a question. It said *what went by then* of an order that was stopped while it counted. It said *Close this* where the button is called
- * *Stop*, and where there is none. And it said *It starts in a moment* before half an hour of reading.
+ * *Stop*, and where there is none. And it said *It starts in a moment* before half an hour of reading. Of two accounts that are one it said that what
+ * went is copied again, so nobody had to look in the bin. And how many empty folders are left it told only whom it asked about them.
  *
  * Every name here is invented.
  */
@@ -310,7 +311,8 @@ describe('the count', () => {
 
     fireEvent.click(button('Verwijder 1.204 items'));
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Verwijder 1.204 items' }));
-    await screen.findByText(`${say('startOver.removing')} ${say('startOver.canClose')}`);
+    // With what comes after the last of the copies: there the number stands still.
+    await screen.findByText(`${say('startOver.removing', { places: 'mappen' })} ${say('startOver.canClose')}`);
     expect(server.pressed).toEqual([[`/migrations/${ID}/start-over/confirm`, { countedAt: '2027-01-02T10:05:00.000Z', goes: 1204 }]]);
     expect(document.activeElement).toBe(screen.getByRole('status'));
   });
@@ -532,6 +534,45 @@ describe('while it is carried out, and after', () => {
     cleanup();
     await page({ startOver: ended({ because: 'no_answer', removed: none }), offered: OFFERED });
     expect(await screen.findByRole('status')).toHaveTextContent(say('startOver.removed.none'));
+  });
+
+  it('does not say that what went is copied again where the old account can have it no more', async () => {
+    for (const because of ['one_account', 'old_account_has_less'] as const) {
+      await page({ startOver: ended({ because }), offered: OFFERED });
+      const said = await screen.findByRole('status');
+      expect(said).toHaveTextContent(new RegExp(`${say(`startOver.ended.${because}`)} ${say('startOver.paused')}$`));
+      expect(said, because).not.toHaveTextContent(say('startOver.paused.again'));
+      cleanup();
+    }
+  });
+
+  it('says how many empty folders are left where it asks this reader about none', async () => {
+    const places = [{ domain: 'file' as const, id: 'a', name: 'Vakantie' }, { domain: 'file' as const, id: 'b', name: 'Werk' }];
+    const done = { offered: { ok: false, why: 'nothing_copied' }, isADraft: true } as const;
+    const left = (kinds: string, names: string) => say('startOver.places.left', { places: names, kinds });
+    // Of an account that a person granted: what its folders are called is theirs.
+    await page({ startOver: ended({ morePlaces: { file: 12, calendar: 1 } }), ...done });
+    expect(await screen.findByText(left('Agenda (1) en Bestanden (12)', "agenda's en mappen"))).toBeTruthy();
+    cleanup();
+    // To who may not answer. With those that an owner is asked about, for they are there as well.
+    await page({ startOver: ended({ places, morePlaces: { file: 12 } }), ...done }, { role: 'admin' });
+    expect(await screen.findByText(left('Bestanden (14)', 'mappen'))).toBeTruthy();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    cleanup();
+    // Who is asked reads it with the question, and not twice. Where there are none nothing is said.
+    for (const startOver of [ended({ places, morePlaces: { file: 12 } }), ended()]) {
+      await page({ startOver, ...done });
+      await screen.findByText(/^Er zijn 1\.203 items verwijderd/);
+      expect(screen.queryByText(/^Er staan nog lege/)).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('who stopped it while the folders went reads that the migration is at its beginning, and of what was not checked that it stays', async () => {
+    const kinds = [{ domain: 'email' as const, goes: 1, alreadyGone: 0, stays: [{ why: 'not_read' as const, count: 2 }] }];
+    await page({ startOver: ended({ because: 'stopped_by_hand', removed: { goes: 1, places: 1, kinds } }), offered: { ok: false, why: 'nothing_copied' }, isADraft: true });
+    expect(await screen.findByRole('status')).toHaveTextContent(new RegExp(`${say('startOver.ended.stopped_by_hand')} ${say('startOver.draft')}$`));
+    expect(screen.getByText(`${say('startOver.why.not_read')} ${say('startOver.unsure.forGood')}`)).toBeTruthy();
   });
 
   it('asks about the empty folders with none of them ticked, and takes both answers', async () => {

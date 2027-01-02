@@ -32,7 +32,7 @@ import {
 import { domainsFromConfig, openForStartingOver } from '@openmig/orchestration';
 import { AFTER_NO_ANSWER_MS, startOverInThePlaceOfAPass } from '@openmig/orchestration/starting-over';
 import {
-  DISCOVERY_DOMAINS, HALT_IN_WORDS, log, loggableWords, startOverAsksOfAPass, startOverKindsAsked, startOverOrdered, startOverPlacesAsked,
+  DISCOVERY_DOMAINS, HALT_IN_WORDS, log, loggableWords, notAskingAbout, startOverAsksOfAPass, startOverKindsAsked, startOverOrdered, startOverPlacesAsked,
   type DiscoveryDomain, type MappingConfig, type MappingId, type PassPhases, type StartOverOf, type StartOverResponse, type TenantId,
 } from '@openmig/shared';
 import type { LoadedMapping } from './config-dir.ts';
@@ -52,7 +52,10 @@ export const namesOneSwitchedOff = (body: unknown, config: MappingConfig): boole
     switchedOffIn(config).includes(kind),
   );
 
-/** What the ledger tells of starting over, as this edition can carry it out: a kind that is switched off is named, and neither offered nor asked about. */
+/**
+ * What the ledger tells of starting over, as this edition can carry it out: a kind that is switched off is named, and neither offered nor asked about. How many
+ * empty folders of it are left is told.
+ */
 export function asToldHere(told: StartOverResponse, config: MappingConfig): StartOverResponse {
   const off = switchedOffIn(config);
   const { offered, startOver } = told;
@@ -60,7 +63,7 @@ export function asToldHere(told: StartOverResponse, config: MappingConfig): Star
   const kinds = copied.filter((kind) => !off.includes(kind));
   return {
     ...told,
-    ...(startOver?.places !== undefined ? { startOver: { ...startOver, places: startOver.places.filter(({ domain }) => !off.includes(domain)) } } : {}),
+    ...(startOver?.places !== undefined ? { startOver: notAskingAbout(startOver, ({ domain }) => off.includes(domain)) } : {}),
     ...(kinds.length < copied.length
       ? { offered: kinds.length > 0 ? { ok: true, kinds } : { ok: false, why: 'nothing_copied' }, switchedOff: copied.filter((kind) => off.includes(kind)) }
       : {}),

@@ -12296,7 +12296,8 @@ describe('Deletions and Failures, rows first, on a phone, in Dutch (0189 T14, F1
       await yes.focus();
       await page.keyboard.press('Enter');
 
-      await panel.getByText('Het is bevestigd. De kopieën gaan een voor een weg. U kunt deze pagina sluiten.').waitFor({ timeout: 10_000 }); // startOver.removing
+      await panel.getByText('Het is bevestigd. De kopieën gaan een voor een weg.').waitFor({ timeout: 10_000 }); // startOver.removing
+      expect(await line.innerText()).toContain("Daarna gaan de lege mappen en agenda's weg die Ownpace heeft gemaakt. U kunt deze pagina sluiten."); // startOver.canClose
       await hasTheFocus('the line that says it is removing', line);
       now(says({ state: 'removing', counted, removed: { goes: 310, places: 0, kinds: [] } }));
       await panel.getByText('310 van 1.204 weg.').waitFor({ timeout: 10_000 }); // startOver.removing.soFar

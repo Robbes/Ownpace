@@ -127,7 +127,8 @@ describe('a kind that the mapping file has switched off, and of which there are 
     const asked = [{ domain: 'calendar', id: '/cal/work/', name: 'Work' }, { domain: 'file', id: 'Work', name: 'Work' }];
     await keep(START_OVER_REMOVED_KEY, { of: COUNTED, kinds: {}, places: { removed: 0, asked }, endedAt: COUNTED });
     await theApplianceWith('calendar', async (ask) => {
-      expect((await ask()).body).toMatchObject({ isADraft: true, startOver: { state: 'ended', places: [asked[0]] } });
+      // How many of the other kind are left is told: nobody asks about those, and the question comes once.
+      expect((await ask()).body).toMatchObject({ isADraft: true, startOver: { state: 'ended', places: [asked[0]], morePlaces: { file: 1 } } });
       expect(await ask('/places', { which: asked })).toEqual({ status: 409, body: START_OVER_KIND_SWITCHED_OFF });
       const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       expect(await ask('/places', { which: [asked[0]] })).toMatchObject({ status: 202, body: { startOver: { state: 'removing', placesGoing: 1 } } });
