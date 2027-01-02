@@ -44,6 +44,8 @@ export function numberedFiles(kind: Numbered, Dropbox: typeof DropboxFileSource,
   /** Whether a listing hands over only what changed since the last one, and names the rest (OneDrive, where its drive does not say where it begins). */
   const how = { onlyWhatChanged: false };
   const handedOver = new Map<string, string>();
+  /** What a reader says of a document besides: the names that it would have in another format, and its own id (0042 T10). */
+  const about = new Map<string, { readonly formerPaths: readonly string[]; readonly sourceIdentity: string }>();
   const isNews = (id: string, { path, text }: { path: string; text: string }): boolean => {
     const now = `${path} ${text}`;
     const isSo = !how.onlyWhatChanged || handedOver.get(id) !== now;
@@ -95,7 +97,7 @@ export function numberedFiles(kind: Numbered, Dropbox: typeof DropboxFileSource,
       return {
         items: [...files]
           .filter(([id, file]) => dirOf(file.path) === folder.path && isNews(id, file))
-          .map(([id, { path, text }]) => ({ item: { path, name: nameOf(path), isDirectory: false, size: text.length, contentHash: `h:${text}`, etag: `hash:h:${text}`, modifiedAt: '2026-11-01T00:00:00Z', sourceRef: numbers ? id : path } })),
+          .map(([id, { path, text }]) => ({ item: { path, name: nameOf(path), isDirectory: false, size: text.length, contentHash: `h:${text}`, etag: `hash:h:${text}`, modifiedAt: '2026-11-01T00:00:00Z', sourceRef: numbers ? id : path, ...about.get(id) } })),
         nextCursor: { value: 'c' },
         ...(kind === 'onedrive' && folder.path === '' ? { removed: removed.splice(0) } : {}),
       };
@@ -144,6 +146,7 @@ export function numberedFiles(kind: Numbered, Dropbox: typeof DropboxFileSource,
     refuses,
     closed,
     how,
+    about,
     meanwhile,
     pass,
     passes,

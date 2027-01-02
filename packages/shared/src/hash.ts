@@ -52,7 +52,8 @@ export function placeKeyHash(itemKeyHash: string, collection: string): string {
 
 /**
  * The key that the row of a removed file goes on under, once another file has its name (0058 T26, 2027-01-01): made of the key that it had
- * under that name and the number that its provider gave it. So the name is free, and the file is known when it comes back.
+ * under that name and the number that its provider gave it. So the name is free, and the file is known when it comes back. So does the row
+ * of a file that its owner chose to migrate without (0058 T28).
  */
 export function removedFileKeyHash(itemKeyHash: string, number: string): string {
   return sha256Hex(`removed:${itemKeyHash}:${number}`);

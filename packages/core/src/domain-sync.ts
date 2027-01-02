@@ -14,6 +14,7 @@ import { categoryOfWhatThrew } from './our-database-fault.ts';
 import { copyIsAnothersToo, furtherCopies, hasACopy, LEFT_ITS_PLACE, liesElsewhere, whichOneMoved } from './further-places.ts';
 import { endFailuresOfWhatIsGone, endFailuresOfWhatLeft } from './failures-that-are-over.ts';
 import { KeysSeenAlive } from './keys-seen-alive.ts';
+import { LeftBehindFiles } from './left-behind-files.ts';
 import { anotherHasItsPlace, CopiesByPlace } from './two-names-in-one.ts';
 import { WhatLeftMeanwhile } from './what-left-meanwhile.ts';
 import {
@@ -1848,6 +1849,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   let askedRemovedKeys: Promise<Set<string>> | undefined;
   const removedKeys = (): Promise<Set<string>> =>
     (askedRemovedKeys ??= timed(phases, 'ledgerReadMs', async () => new Set((await ledger.removedKeys?.(tenantId, mappingId, domain)) ?? [])));
+  /** And what its owner chose to migrate without (0058 T28), asked as that is. */
+  const leftBehindFiles = new LeftBehindFiles(ledger, tenantId, mappingId, domain);
   /**
    * And those of the files a listing found and could not read: still at the
    * source, under a name this pass does not know. Never missing, and never
@@ -3068,13 +3071,22 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // And of every file that is listed, whatever becomes of it below. One that fails is there, and so is one that this pass stops before.
     /** Names of files whose copy was removed here on its owner's word, and that are back. The row under the name can be another file's by now. */
     const backAfterRemoval = new Set<string>();
+    /** And names of files that their owner chose to migrate without, and that are there again: the same. */
+    const backAndLeftBehind = new Set<string>();
     const wereRemoved = refStaysWithItem && items.length > 0 ? await removedKeys() : undefined;
+    const someWereLeftBehind = refStaysWithItem && items.length > 0 && (await timed(phases, 'ledgerReadMs', () => leftBehindFiles.areThere()));
     for (const item of gathersFileRefs ? items : []) {
       const ref = sourceRef?.(item);
       const key = ref ? naturalKey(item) : undefined;
       if (!ref || key === undefined) continue;
       listedFileRefs.set(ref, key);
       if (wereRemoved && wereRemoved.size > 0 && wereRemoved.has(removedFileKeyHash(key, ref))) backAfterRemoval.add(key);
+      const name = someWereLeftBehind ? naturalKeyText?.(item) : undefined;
+      if (name === undefined) continue;
+      const isBack = await timed(phases, 'ledgerWriteMs', () =>
+        leftBehindFiles.liesThere({ name, collection: collectionPath, itemKey: key, number: ref, goesByName: sourceIsAuthorityOnExistence }),
+      );
+      if (isBack) backAndLeftBehind.add(key);
     }
 
     // Seed the seen-set with everything the collection holds, so a
@@ -3082,7 +3094,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     if (listCollectionKeys) {
       try {
         for (const k of await timed(phases, 'collectionListingMs', () => listCollectionKeys(folder))) {
-          if (!backAfterRemoval.has(k)) seenHere.add(k);
+          if (!backAfterRemoval.has(k) && !backAndLeftBehind.has(k)) seenHere.add(k);
         }
         seenWhole.add(collectionPath);
       } catch (err) {
@@ -3272,8 +3284,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const handle = goesByNumber ? sourceRef?.(item) : undefined;
       if (handle === undefined) return undefined;
       const row = await timed(phases, 'ledgerReadMs', () => ledger.findBySourceRef(tenantId, mappingId, domain, handle));
-      // The same document in another format was asked for, by whoever chose that format (0042 T10).
-      if (!row || formerNaturalKeys?.(item).includes(row.naturalKeyHash)) return undefined;
+      // The same document in another format was asked for, by whoever chose that format (0042 T10). Also where another file has had the name of
+      // the format before since, and its row stands aside (0058 T26, T28).
+      const itWas = (former: string): boolean => row?.naturalKeyHash === former || row?.naturalKeyHash === removedFileKeyHash(former, handle);
+      if (!row || formerNaturalKeys?.(item).some(itWas)) return undefined;
+      // One that gave its name away is called by the one that it has now, or no list would say that it was left behind.
+      const name = naturalKeyText?.(item);
+      if (row.status === 'left_behind' && row.supersededByNaturalKeyHash !== undefined && name !== undefined) {
+        await timed(phases, 'ledgerWriteMs', () => leftBehindFiles.isCalledNow(row.naturalKeyHash, name, collectionPath));
+      }
       if (row.status === 'left_behind' || (row.status === 'tombstoned' && row.movedToNaturalKeyHash === undefined)) return row;
       // One whose name the new account had taken was never copied. Under the name it has now it can come over.
       if (row.status === 'adopted') return undefined;
@@ -3282,7 +3301,6 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         await timed(phases, 'ledgerWriteMs', async () => ledger.endFailure?.(tenantId, mappingId, domain, row.naturalKeyHash, itemKey));
         return undefined;
       }
-      const name = naturalKeyText?.(item);
       const renamed = await timed(phases, 'ledgerWriteMs', async () =>
         ledger.renameItem?.(tenantId, mappingId, domain, row.naturalKeyHash, {
           naturalKeyHash: itemKey,
@@ -3295,19 +3313,32 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       return timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, itemKey));
     };
     /**
+     * Whether the row under this name is another file's than the one that lies there, by the number that its provider gave it. Not where
+     * nobody can tell: a row of an early release has no number, or the path in its place.
+     */
+    const isOfAnotherFile = (row: LedgerRecord, item: Item): boolean => {
+      const number = refStaysWithItem ? sourceRef?.(item) : undefined;
+      return number !== undefined && row.sourceRef !== undefined && row.sourceRef !== naturalKeyText?.(item) && row.sourceRef !== number;
+    };
+    /**
      * WHAT WAS REMOVED HERE ON ITS OWNER'S WORD IS A FILE, AND NOT ITS NAME (0058 T26; the owner, 2027-01-01). Somebody has the copy of
      * *report.pdf* removed, and makes a new *report.pdf* later. That name was never copied again, whatever file had it, and nobody was
      * told. Now the row of the removed one steps aside, under a key with its number in it, and the new file has a row of its own.
      *
      * 'removed' where it is the removed file itself, or nobody can tell. Only a source that gives each file a number can. Anywhere else a new
      * file cannot be told from one that was put back and worked on, and the name stays closed (`classifyKnownItem`).
+     *
+     * AND SO IS WHAT ITS OWNER CHOSE TO MIGRATE WITHOUT (0058 T28; `left-behind-files.ts`).
      */
     const rowUnderThisName = async (row: LedgerRecord | undefined, item: Item, itemKey: string): Promise<LedgerRecord | 'removed' | undefined> => {
-      const number = refStaysWithItem ? sourceRef?.(item) : undefined;
-      if (row === undefined || number === undefined || !(await removedKeys()).has(itemKey)) return row;
-      // (A row of an early release has no number, or the path in its place.)
-      if (row.sourceRef === undefined || row.sourceRef === naturalKeyText?.(item) || row.sourceRef === number) return 'removed';
-      const aside = removedFileKeyHash(itemKey, row.sourceRef);
+      if (row === undefined || !refStaysWithItem || sourceRef?.(item) === undefined) return row;
+      if (row.status === 'left_behind') {
+        const givesWay = isOfAnotherFile(row, item) && (await timed(phases, 'ledgerReadMs', () => leftBehindFiles.has(itemKey)));
+        return givesWay && (await timed(phases, 'ledgerWriteMs', () => leftBehindFiles.stepsAside(itemKey, row.sourceRef!))) ? undefined : row;
+      }
+      if (!(await removedKeys()).has(itemKey)) return row;
+      if (!isOfAnotherFile(row, item)) return 'removed';
+      const aside = removedFileKeyHash(itemKey, row.sourceRef!);
       const isFree = await timed(phases, 'ledgerWriteMs', async () => ledger.renameItem?.(tenantId, mappingId, domain, itemKey, { naturalKeyHash: aside, placeOf: null }));
       if (!isFree) return 'removed';
       (await removedKeys()).add(aside);
@@ -3393,10 +3424,14 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     /** What this collection's items left to be asked again at the end. */
     const again: Array<() => Promise<void>> = [];
 
-    /** A file that this pass lists and does not come to. Who lies there is known all the same, and may have gone on by the next one. */
+    /**
+     * A file that this pass lists and does not come to. Who lies there is known all the same, and may have gone on by the next one. Not of one
+     * that stays away or behind, and is back under its name: the copy there is another file's, and its row would take the number of this one.
+     */
     const listedAndLeft = (item: Item): void => {
       const [number, key, version] = refStaysWithItem && sourceIsAuthorityOnExistence ? [sourceRef?.(item), naturalKey(item), sourceVersion?.(item)] : [];
-      if (number !== undefined && key !== undefined && version !== undefined) notComeTo.set(key, { number, version });
+      if (number === undefined || key === undefined || version === undefined || backAfterRemoval.has(key) || backAndLeftBehind.has(key)) return;
+      notComeTo.set(key, { number, version });
     };
     const copyOne = async (item: Item, index: number, last = false): Promise<void> => {
       // Paused: the rest of this folder's items are tomorrow's work. Not
@@ -3440,6 +3475,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       // Not seen here, for what has the row under this name is another file.
       if (naturalKeyHash !== undefined && backAfterRemoval.has(naturalKeyHash)) {
         staysAway(naturalKeyHash);
+        return;
+      }
+      if (naturalKeyHash !== undefined && backAndLeftBehind.has(naturalKeyHash)) {
+        leftBehind += 1;
         return;
       }
       if (naturalKeyHash !== undefined) {
@@ -3624,6 +3663,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           }
           const asItIs = classifyKnownItem(known, version, collectionPath, digestNow);
           triedOnceMore = await isTriedAgain(known, asItIs, naturalKeyText?.(item));
+          // IT WAITS FOR AN ANSWER, AND ANOTHER FILE IS IN ITS PLACE SINCE (0058 T28). That one waits along, so the answer is about that one.
+          if (asItIs === 'needs-decision' && known.targetId === '' && isOfAnotherFile(known, item)) {
+            await timed(phases, 'ledgerWriteMs', async () => ledger.recordSourceRef?.(tenantId, mappingId, domain, key, sourceRef!(item)!));
+          }
           // By the way of one that failed: fetched, and written where nothing stands.
           const action = triedOnceMore ? 'retry-failed' : asItIs;
           // WHAT THIS COPY WAITS FOR (workplan 0168 S3). A copy we wrote whose
