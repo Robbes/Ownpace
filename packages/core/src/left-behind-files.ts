@@ -15,6 +15,7 @@
  * Only files without a copy. Where they did without a change, the copy of before is in the new account and has the name.
  */
 
+import { hasACopy } from './further-places.ts';
 import { removedFileKeyHash, type DiscoveryDomain, type Ledger, type MappingId, type TenantId } from '@openmig/shared';
 
 /**
@@ -31,13 +32,13 @@ interface LeftBehind {
 }
 
 export class LeftBehindFiles {
-  readonly #ledger: Pick<Ledger, 'leftBehindFiles' | 'renameItem'>;
+  readonly #ledger: Pick<Ledger, 'leftBehindFiles' | 'renameItem' | 'find'>;
   readonly #of: readonly [TenantId, MappingId, DiscoveryDomain];
   #read: Promise<Map<string, LeftBehind>> | undefined;
   /** The keys of those of a name. One that has another name by now can stand under both. */
   readonly #named = new Map<string, Set<string>>();
 
-  constructor(ledger: Pick<Ledger, 'leftBehindFiles' | 'renameItem'>, tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain) {
+  constructor(ledger: Pick<Ledger, 'leftBehindFiles' | 'renameItem' | 'find'>, tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain) {
     this.#ledger = ledger;
     this.#of = [tenantId, mappingId, domain];
   }
@@ -110,12 +111,19 @@ export class LeftBehindFiles {
       const row = rows.get(key);
       if (row === undefined || key === aside || row.name !== file.name) continue;
       const nobodyCanTell = row.number === undefined || row.number === row.name;
-      const isIt = key === file.itemKey ? nobodyCanTell || row.number === file.number : row.number === file.number && !file.goesByName;
+      const isIt =
+        key === file.itemKey ? nobodyCanTell || row.number === file.number : row.number === file.number && !file.goesByName && !(await this.#wasCopiedSince(file));
       if (row.gaveWay === !isIt) continue;
       row.gaveWay = !isIt;
       await this.#ledger.renameItem?.(...this.#of, key, { naturalKeyHash: key, placeOf: null, gaveWayTo: isIt ? null : file.itemKey });
     }
     return itself !== undefined;
+  }
+
+  /** Once a switch was undone it was copied under the name that it got after that one, and a row of its own says so. */
+  async #wasCopiedSince(file: { readonly itemKey: string; readonly number: string }): Promise<boolean> {
+    const row = await this.#ledger.find(...this.#of, file.itemKey);
+    return row !== undefined && row.sourceRef === file.number && hasACopy(row);
   }
 
   /**

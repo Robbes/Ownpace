@@ -2044,7 +2044,8 @@ COPY (
          CASE WHEN NOT w.the_persons THEN regexp_replace(i.collection, '^([=+@\t\r-])', '''\1') END AS collection,
          CASE WHEN NOT w.the_persons THEN regexp_replace(i.natural_key, '^([=+@\t\r-])', '''\1') END AS item,
          CASE WHEN NOT w.the_persons THEN regexp_replace(i.display_name, '^([=+@\t\r-])', '''\1') END AS name,
-         CASE WHEN i.status = 'adopted' AND jsonb_typeof(i.target_ref->'taken') = 'string' THEN 'not copied: another file has its name there' ELSE
+         CASE WHEN i.status = 'adopted' AND jsonb_typeof(i.target_ref->'taken') = 'string' THEN 'not copied: another file has its name there'
+              WHEN i.status = 'tombstoned' AND i.deletion_applied_at IS NULL THEN 'yours since: you changed or removed our copy there' ELSE
          CASE i.status
            WHEN 'copied'         THEN 'copied'
            WHEN 'updated'        THEN 'updated'
@@ -2086,7 +2087,8 @@ COPY (
          CASE WHEN NOT w.the_persons THEN regexp_replace(i.repaired, '^([=+@\t\r-])', '''\1') END AS repaired,
          CASE
            -- The app's own list leaves these out: a try that is over, and a file that gave its name to another one.
-           WHEN i.status = 'superseded' OR (i.status = 'left_behind' AND i.superseded_by_natural_key_hash IS NOT NULL) THEN NULL
+           WHEN i.status = 'superseded' OR (i.superseded_by_natural_key_hash IS NOT NULL
+            AND (i.status = 'left_behind' OR (i.status = 'tombstoned' AND i.deletion_applied_at IS NULL))) THEN NULL
            WHEN i.confirmed_answer = 'unreachable' AND a.about_it THEN 'unchecked'
            WHEN i.status IN ('pending', 'skipped', 'failed', 'left_behind') THEN 'never-placed'
            WHEN i.status = 'adopted' AND jsonb_typeof(i.target_ref->'taken') = 'string' AND i.target_ref->>'taken' <> ''

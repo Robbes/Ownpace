@@ -275,6 +275,10 @@ describe.each(['dropbox', 'google', 'onedrive'] as const satisfies ReadonlyArray
     expect(await named(files)).toEqual(['film.zip']);
     await files.passes(2);
     expect([files.holds.get('Work/film.zip'), await named(files)]).toEqual(['far too large', []]);
+    // Nor after a second switch: it has its copy.
+    for (let n = 0; n < 2; n += 1) await files.pass(AFTER_THE_SWITCH);
+    expect(await named(files)).toEqual([]);
+    await files.pass();
     // And back under its first name it stays behind, as it was, and is called that again.
     files.throwAway('id:2');
     files.move('id:1', BIG);

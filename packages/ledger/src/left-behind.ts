@@ -14,8 +14,11 @@ import { item } from './schema-pg.ts';
 /** Left behind, and still the one that has its name. */
 export const IS_LEFT_BEHIND = and(eq(item.status, 'left_behind'), isNull(item.supersededByNaturalKeyHash))!;
 
+/** Its copy is not ours any more by its owner's own hand in the new account, and another file has its name since (0058 T30). No press is on that row. */
+const WENT_BY_THEIR_OWN_HAND = and(eq(item.status, 'tombstoned'), isNotNull(item.supersededByNaturalKeyHash), isNull(item.deletionAppliedAt))!;
+
 /**
  * Any row but one that gave its name away: no list speaks of that one. Nor of a try that is over (`superseded`). Its file has another name
  * by now, and a row of its own under that one. The confirmed list called it *Never placed*, with the file itself in the new account.
  */
-export const HAS_ITS_NAME = not(or(eq(item.status, 'superseded'), and(eq(item.status, 'left_behind'), isNotNull(item.supersededByNaturalKeyHash)))!);
+export const HAS_ITS_NAME = not(or(eq(item.status, 'superseded'), and(eq(item.status, 'left_behind'), isNotNull(item.supersededByNaturalKeyHash)), WENT_BY_THEIR_OWN_HAND)!);

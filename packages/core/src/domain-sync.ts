@@ -3323,6 +3323,18 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       return number !== undefined && row.sourceRef !== undefined && row.sourceRef !== naturalKeyText?.(item) && row.sourceRef !== number;
     };
     /**
+     * WHAT ITS OWNER DID WITH A COPY WAS DONE TO THAT FILE, AND NOT TO ITS NAME (0058 T30, 2027-01-02). They threw it away in the new account by
+     * hand, or worked on it, or it was theirs from the beginning. Then another file gets the name. Its row steps aside as the row of one that
+     * was removed here on a press does, and is known by its number from then on: that very file is not made again under this name.
+     */
+    const wentByTheirOwnHand = async (row: LedgerRecord, itemKey: string): Promise<boolean> => {
+      const aside = removedFileKeyHash(itemKey, row.sourceRef!);
+      const stepsAside = { naturalKeyHash: aside, placeOf: null, gaveWayTo: itemKey, removed: true } as const;
+      if (!(await timed(phases, 'ledgerWriteMs', async () => ledger.renameItem?.(tenantId, mappingId, domain, itemKey, stepsAside)))) return false;
+      (await removedKeys()).add(aside);
+      return true;
+    };
+    /**
      * WHAT WAS REMOVED HERE ON ITS OWNER'S WORD IS A FILE, AND NOT ITS NAME (0058 T26; the owner, 2027-01-01). Somebody has the copy of
      * *report.pdf* removed, and makes a new *report.pdf* later. That name was never copied again, whatever file had it, and nobody was
      * told. Now the row of the removed one steps aside, under a key with its number in it, and the new file has a row of its own.
@@ -3338,6 +3350,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         const givesWay = isOfAnotherFile(row, item) && (await timed(phases, 'ledgerReadMs', () => leftBehindFiles.has(itemKey)));
         return givesWay && (await timed(phases, 'ledgerWriteMs', () => leftBehindFiles.stepsAside(itemKey, row.sourceRef!))) ? undefined : row;
       }
+      // Theirs by now, or from the beginning. An update of the one before would leave it alone, and what comes after that one has nothing to
+      // do with it (0058 T30). Not where another file had the name of the one before: that one was never here, and its row is this one's (T23).
+      const isTheirs = row.status === 'adopted' && (row.targetVersion !== undefined || row.nameTaken === false);
+      if (isTheirs && sourceIsAuthorityOnExistence && isOfAnotherFile(row, item)) return (await wentByTheirOwnHand(row, itemKey)) ? undefined : row;
       if (!(await removedKeys()).has(itemKey)) return row;
       if (!isOfAnotherFile(row, item)) return 'removed';
       const aside = removedFileKeyHash(itemKey, row.sourceRef!);
@@ -3391,9 +3407,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         const aside = removedFileKeyHash(itemKey, row.sourceRef!);
         const isFree =
           (there === undefined || isOther) &&
-          (await timed(phases, 'ledgerWriteMs', async () => ledger.renameItem?.(tenantId, mappingId, domain, itemKey, { naturalKeyHash: aside, placeOf: null })));
+          // (Nobody is asked about a copy any more that they threw away themselves, or that is theirs by now: 0058 T30.)
+          (await timed(phases, 'ledgerWriteMs', async () =>
+            ledger.renameItem?.(tenantId, mappingId, domain, itemKey, { naturalKeyHash: aside, placeOf: null, gaveWayTo: itemKey, removed: true }),
+          ));
         if (isFree) {
-          await copiesByPlace?.stands(row.targetId!, aside);
           if (own) await timed(phases, 'ledgerWriteMs', async () => ledger.endFailure?.(tenantId, mappingId, domain, key, itemKey));
           return 'free';
         }
@@ -3410,9 +3428,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     const staysAway = (key: string): void => {
       reappearedAfterRemoval += 1;
       log.warn(
-        `[sync] ${domain}: item ${key.slice(0, 12)} was explicitly removed from the target ` +
-          '(apply) and the source is listing it again. NOT re-created — an operator decided ' +
-          'this item should go, and the row is left as tombstoned.',
+        `[sync] ${domain}: item ${key.slice(0, 12)} was removed from the target, by a press here (apply) ` +
+          'or by its owner there, and the source is listing it again. NOT re-created: somebody decided ' +
+          'that this item should go, and the row is left as tombstoned.',
       );
     };
     /**
@@ -3421,8 +3439,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
      * its first copy, so it is made after the switch as well. AND ONE THAT *CHANGED* IN THE OLD ACCOUNT since is held
      * against what stands there once more. It was the same file, and by now that can be an older version of it, which
      * read as *Yours already*. So is one that came back under that name. Nothing is written over what stands there, and where
-     * its owner threw that away nothing is made in its place. AND A NEW FILE under that name is held against it after the switch as well
-     * (0058 T29): *Yours already* was said of the one that had the name before. Not one that has a copy under another name.
+     * its owner threw that away nothing is made in its place. AND A NEW FILE under that name is tried by itself (0058 T29), for *Yours already*
+     * was said of the one that had the name before. After the switch not one that has a copy under another name: no file gets a second one
+     * then (T22).
      */
     let unanswered = 0;
     /** A change that nobody could hold against what stands there. Its source may name it this once, so the cursor stays. */
@@ -3432,12 +3451,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       // Not a copy of ours that its owner edited (hard rule 2): it has the version on its row that we wrote, and was theirs to
       // throw away. Made again, it came back.
       if (known.status !== 'adopted' || known.targetVersion !== undefined || whatStandsAt === undefined || name === undefined) return false;
-      // Of another file their having thrown it away says nothing, and its name is as free as one that was taken.
-      let isNew = action === 'leave-adopted' && isAnotherFile(known, item);
-      if (isNew) {
+      const another = isOfAnotherFile(known, item);
+      if (another && !sourceIsAuthorityOnExistence) {
         const own = await timed(phases, 'ledgerReadMs', () => ledger.findBySourceRef(tenantId, mappingId, domain, sourceRef!(item)!));
-        isNew = own === undefined || !hasACopy(own);
+        if (own !== undefined && hasACopy(own)) return false;
       }
+      const isNew = another && action === 'leave-adopted';
       const taken = typeof known.nameTaken === 'string' || isNew;
       const changed =
         known.nameTaken === '' || heldAgainstTheFile.has(known.naturalKeyHash) || isNew || (action === 'leave-adopted' && sourceIsAuthorityOnExistence);
@@ -3469,7 +3488,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       if (there === undefined || key === undefined || key === itemKey) return false;
       const row = await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, key));
       if (!row || !hasACopy(row)) return false;
-      const still = holdsNow(row.collection ?? '', key);
+      // Its own, by its number, whatever file has the name on that row by now (0058 T30).
+      const isItsOwn = refStaysWithItem && row.sourceRef !== undefined && row.sourceRef === sourceRef?.(item);
+      const still = isItsOwn ? false : holdsNow(row.collection ?? '', key);
       // A source that cannot say what a folder holds, as an export, never tells more than it has by the
       // end. Then the other file is taken to be there still, and this one says why it is not copied.
       if (still === undefined && !(last && wasRead(row.collection ?? ''))) return 'later';
@@ -3479,8 +3500,6 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       // row has the name that its file has now, or had last.
       const another = isAnotherFile(row, item);
       if (another && !last) return 'later';
-      // Nothing had that name when the row of an old copy stepped aside for this very file (0058 T29). So that is no copy of that one.
-      if (another && key === removedFileKeyHash(itemKey, row.sourceRef!)) return false;
       if (still !== false || another) throw anotherHasItsPlace(name ?? '', row.naturalKey ?? '', another ? 'the switch' : undefined);
       const renamed = await timed(phases, 'ledgerWriteMs', () =>
         ledger.renameItem!(tenantId, mappingId, domain, key, {
@@ -3492,6 +3511,23 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       );
       if (renamed) await copiesByPlace.stands(there, itemKey);
       return renamed;
+    };
+    /**
+     * A TRY OF ANOTHER FILE HAS THIS NAME, AND THE COPY THAT STANDS THERE IS THIS VERY FILE'S (0058 T30). After the switch a file went
+     * elsewhere and its copy stayed (T22), so a new one in its place could not be copied. Once the switch is undone the first one is back
+     * there. That try is of no use to it: its own row comes along (`hasACopyByAnotherName`), and closes that one. Where the new account does
+     * not say what stands there, the file's own write meets that, and no other file waits for it.
+     */
+    const itsOwnCopyIsHere = async (row: LedgerRecord, item: Item): Promise<boolean> => {
+      if (standsAt === undefined || !sourceIsAuthorityOnExistence || row.status !== 'failed' || hasACopy(row) || !isOfAnotherFile(row, item)) return false;
+      const own = await timed(phases, 'ledgerReadMs', () => ledger.findBySourceRef(tenantId, mappingId, domain, sourceRef!(item)!));
+      if (own === undefined || !hasACopy(own)) return false;
+      try {
+        await collectionIdOf();
+        return (await timed(phases, 'upsertMs', () => standsAt(item))) === own.targetId;
+      } catch {
+        return false;
+      }
     };
     /** What this collection's items left to be asked again at the end, and what comes after that. */
     const again: Array<() => Promise<void>> = [];
@@ -3672,17 +3708,26 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           skipped += 1;
           return;
         }
-        const found = await rowUnderThisName(await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, itemKey)), item, itemKey);
-        if (found === 'removed') {
+        const underThisName = await rowUnderThisName(await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, itemKey)), item, itemKey);
+        if (underThisName === 'removed') {
           staysAway(itemKey);
           return;
         }
+        const found = underThisName && (await itsOwnCopyIsHere(underThisName, item)) ? undefined : underThisName;
         // Another file has the name of one that was copied. Whether that one went elsewhere is known at the
         // end, when its row has gone along. If it did not, this is what became of it, by the name. So those that
         // went somewhere come first, and then what was put in their place (0058 T29).
         if (found && !last && isAnotherFile(found, item)) {
           const own = await timed(phases, 'ledgerReadMs', () => ledger.findBySourceRef(tenantId, mappingId, domain, sourceRef!(item)!));
           (own && hasACopy(own) ? again : afterThat).push(() => copyOne(item, index, true));
+          scanned -= 1;
+          return;
+        }
+        // And so it is once a switch was undone (0058 T30). The copy that this row speaks of can stand under another name then, and where its
+        // file is back under that one, its row goes along with it. Then this one has a row of its own, and is written over nothing.
+        const wasSwitched = sinceTheSwitch !== undefined && sourceIsAuthorityOnExistence;
+        if (found && !last && wasSwitched && hasACopy(found) && found.sourceVersion !== version && isOfAnotherFile(found, item)) {
+          again.push(() => copyOne(item, index, true));
           scanned -= 1;
           return;
         }
@@ -4392,6 +4437,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         // source version NOT advanced, since the change was not applied. So
         // the next pass asks again, and goes through the day the target no
         // longer mails guests.
+        if ((result.goneFromTarget || result.conflicted) && rewriteOf && isOfAnotherFile(rewriteOf, item)) {
+          // ANOTHER FILE HAS THIS NAME SINCE (0058 T30). What its owner did with the copy of the one before, thrown away in the new account or
+          // worked on, was done to that one. So this one is a new file: copied where nothing stands, and *Name taken* where something does.
+          if (await wentByTheirOwnHand(rewriteOf, rewriteOf.naturalKeyHash)) {
+            scanned -= 1;
+            await copyOne(item, index, last);
+            return;
+          }
+        }
         if (result.goneFromTarget && rewriteOf) {
           // THE COPY IS NOT ON THE TARGET ANY MORE (workplan 0168 B2): the
           // rewrite found nothing to rewrite, so somebody deleted it there.

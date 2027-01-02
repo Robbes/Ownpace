@@ -36,6 +36,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   its name in the new account. Give either of the two another name and press *Try again*, and it comes over.
 - **The confirmed list no longer names a try that is over** (0058 T21). Say a file could not be copied, you gave it another name, and then
   it came over. The list went on calling the old name *Never placed*.
+- **A new file under the name of one whose copy you threw away is copied** (0058 T30). Say you threw the copy of *report.pdf* away in
+  the new account yourself, and later made another *report.pdf* in the old one. We took it for the same file and left it out, and only
+  the check before the switch said *Missing*. Now it comes over. And where you had worked on that copy, yours stays and the new file is
+  told as *Name taken*. It was called *Yours already*. At Dropbox, OneDrive, Google Drive and Box, for those give each file a number.
+- **After you undo a switch, a file that is back under its old name keeps its copy** (0058 T30). Another file that got its name in
+  between could be written over it.
 
 ## [0.2.0-alpha.61] - 2027-01-02
 

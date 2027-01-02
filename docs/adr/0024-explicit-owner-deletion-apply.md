@@ -393,6 +393,8 @@ owner said *"Yes"*.
 - **The file that was removed stays away when it comes back under that name**, also when it is worked on after that, whatever
   file has had the name since, and also where it had been told as moved as well, to a copy that somebody made of it. A file that
   only moved has its own copy where it went, by its number. Whichever press took the old one, it is copied again when it goes back.
+- **A copy that its owner threw away by hand, in the new account, is no other case** (0058 T30, 2027-01-02): that was done to the
+  file, and another one under its name is copied. The very same file is not made again there.
 - **Only where the provider gives each file a number that no other one gets**: Dropbox, OneDrive, Google Drive and Box. Elsewhere, as
   at a Nextcloud, there is only its path. Nobody can tell a new file there from the one that was put back and worked on, so the
   name stays closed.

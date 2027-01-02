@@ -592,8 +592,9 @@ describe('an export on request: the migration records, from the same schema (015
               natural_key_hash: `h${n}`,
               display_name: NAMED,
               status,
-              // One that was left behind, and whose name another file has since (0058 T28).
-              superseded_by_natural_key_hash: status === 'left_behind' && n % 4 === 0 ? 'another' : null,
+              // One that was left behind, or whose copy its owner did away with there, and whose name another file has since (0058 T28, T30).
+              superseded_by_natural_key_hash: ['left_behind', 'tombstoned'].includes(status) && n % 4 === 0 ? 'another' : null,
+              deletion_applied_at: status === 'tombstoned' && n % 4 !== 0 ? new Date(read) : null,
               size_bytes: 10,
               repaired: NAMED,
               last_error: status === 'failed' ? `could not write ${NAMED}` : null,
@@ -620,10 +621,10 @@ describe('an export on request: the migration records, from the same schema (015
     const all = await asked(itemsOf, OWN);
     // The list leaves out a try that is over, and one that gave its name away. We hold them, so the export has them, and says nothing of that list.
     const notOnIt = all.filter((r) => r.state === null);
-    expect(new Set(notOnIt.map((r) => r.outcome))).toEqual(new Set(['replaced by a later version', 'left behind on your decision']));
+    expect(new Set(notOnIt.map((r) => r.outcome))).toEqual(new Set(['replaced by a later version', 'left behind on your decision', 'yours since: you changed or removed our copy there']));
     const ours = new Map(all.filter((r) => r.state !== null).map((r) => [String(r.item), [r.state, r.checked_at]]));
     expect(all).toHaveLength(10 * 6 * 12); // vacuity: every case is there
-    expect(notOnIt).toHaveLength(6 * 12 + (6 * 12) / 4);
+    expect(notOnIt).toHaveLength(6 * 12 + 2 * ((6 * 12) / 4));
     expect([...theirs.values()].filter(([state]) => state === 'verified').length).toBeGreaterThan(10);
     expect(ours).toEqual(theirs);
   });
