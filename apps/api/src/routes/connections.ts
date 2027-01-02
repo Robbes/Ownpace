@@ -97,7 +97,7 @@ import type { Answerable, AuthenticatedRequest } from '../types/api.ts';
 // whole point of workplan 0063's descriptor only describing INPUTS.
 import {
   CreateMappingBase,
-  sourceConnectionConfig,
+  sourceSettings,
   sourceCredentialRecord,
   knownConnectionValues,
   sourceKindFor,
@@ -566,7 +566,11 @@ function invalidValuesRefusal(error: z.ZodError): {
   return {
     error: 'invalid_values',
     fields: [...new Set(error.issues.map((i) => String(i.path[0] ?? '')).filter(Boolean))],
-    message: error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join(' '),
+    // A sentence that begins with its own field is not given it twice.
+    message: error.issues
+      .map((i) => ({ at: `${i.path.join('.')}: `, said: i.message }))
+      .map(({ at, said }) => (said.startsWith(at) ? said : at + said))
+      .join(' '),
   };
 }
 
@@ -673,11 +677,11 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
       return void writeRefusal(res, 400, { error: refused.error, message: refused.message }, { fields: refused.fields });
     }
     // WHICH export, checked by name before the shape (0116 T1). The shared
-    // parser behind `sourceConnectionConfig` throws on an export it does not
-    // read, and a throw there is a 500 wearing the wrong sentence. Refused
-    // here the way the create door refuses it — anchored to the field, naming
-    // the list — because the wrong reader does not fail, it finds none of its
-    // landmarks and reports an archive containing nothing.
+    // parser behind `sourceSettings` refuses one it does not read as well, in
+    // words for a mapping file. Refused here the way the create door refuses
+    // it — anchored to the field, naming the list — because the wrong reader
+    // does not fail, it finds none of its landmarks and reports an archive
+    // containing nothing.
     if (role === 'source' && type === 'archive' && !isArchiveProvider(values.provider)) {
       return void writeRefusal(
         res,
@@ -737,9 +741,14 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
     }
 
     const half = checked.data as never;
+    // A setting its kind cannot read is refused in the parser's words.
+    const read = role === 'source' ? sourceSettings({ sourceType: type as never, sourceConfig: half }) : undefined;
+    if (read !== undefined && 'refused' in read) {
+      return void writeRefusal(res, 400, { error: 'invalid_values', message: read.refused });
+    }
     const config =
-      role === 'source'
-        ? sourceConnectionConfig({ sourceType: type as never, sourceConfig: half })
+      read !== undefined
+        ? read.config
         : // WITH ITS TYPE (2026-09-03, the owner's "Unsupported target type:
           // undefined"): this call carried the fields alone, so the kind never
           // reached the shape builder — an imap target stored without

@@ -1024,7 +1024,9 @@ export function credentialFieldsFor(
       ? targetFieldsWithExample(type)
       : [];
   }
-  return SOURCE_FIELDS[type] ?? [];
+  // Only the table's own: the type is what somebody sent, and `constructor` or
+  // `__proto__` there found what every object has, which is no list of fields.
+  return Object.prototype.hasOwnProperty.call(SOURCE_FIELDS, type) ? SOURCE_FIELDS[type]! : [];
 }
 
 /** The wizard types each side offers — what an "add a connection" form can list. */
@@ -1194,7 +1196,7 @@ export function providerDisplayName(type: string, locale: ProviderNameLocale = '
   if (locale === 'nl' && Object.prototype.hasOwnProperty.call(PROVIDER_DISPLAY_NAMES_NL, type)) {
     return PROVIDER_DISPLAY_NAMES_NL[type]!;
   }
-  return PROVIDER_DISPLAY_NAMES[type] ?? type;
+  return Object.prototype.hasOwnProperty.call(PROVIDER_DISPLAY_NAMES, type) ? PROVIDER_DISPLAY_NAMES[type]! : type;
 }
 
 /** The types Dutch names its own way, for the test that holds them to the English table. */

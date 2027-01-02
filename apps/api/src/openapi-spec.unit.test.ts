@@ -39,7 +39,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
-import { DISCOVERY_DOMAINS } from '@openmig/shared';
+import { DISCOVERY_DOMAINS, credentialFieldsFor } from '@openmig/shared';
 import { GOOGLE_ACCOUNT_CONSENT_DOMAINS } from './routes/migrations/google-account-consent.ts';
 import { CreateMappingBase } from './routes/migrations/index.ts';
 import { MICROSOFT_CONSENT_DOMAINS } from './routes/migrations/microsoft-consent.ts';
@@ -376,10 +376,10 @@ describe('the spec says the things a reader would otherwise get wrong', () => {
   });
 
   it('marks every stored secret write-only', () => {
-    // Reads the component the create body $refs, rather than the ref itself.
+    // Reads the components the create body $refs, rather than the refs themselves.
     const components = (spec as { components?: { schemas?: Record<string, unknown> } }).components;
-    const create = components?.schemas?.CreateMappingRequest;
-    const schema = JSON.stringify(create ?? {});
+    const { SourceConfig, TargetConfig } = components?.schemas ?? {};
+    const schema = JSON.stringify([SourceConfig, TargetConfig]);
     // A generated client must not be told it will get these back; the API
     // masks them on every read.
     expect(schema).toContain('"writeOnly":true');
@@ -388,6 +388,60 @@ describe('the spec says the things a reader would otherwise get wrong', () => {
         new RegExp(`"${secret}":\\{[^}]*"writeOnly":true`),
       );
     }
+  });
+
+  /**
+   * A body that is described as *some object* is refused at the door, whoever makes it from the description: the scan of the running API
+   * asked five doors for nothing but their refusals, and somebody who wrote a program had to guess (workplan 0178 T7, 2027-01-02).
+   */
+  it('says what each body holds', () => {
+    const guessed: string[] = [];
+    for (const [path, item] of Object.entries(spec.paths ?? {})) {
+      for (const [method, op] of Object.entries(item ?? {})) {
+        const body = (op as { requestBody?: { content?: Record<string, { schema?: Record<string, unknown> }> } }).requestBody;
+        for (const { schema } of Object.values(body?.content ?? {})) {
+          if (schema && !['$ref', 'properties', 'oneOf', 'anyOf', 'allOf'].some((word) => word in schema)) guessed.push(`${method.toUpperCase()} ${path}`);
+        }
+      }
+    }
+    expect(guessed).toEqual([]);
+  });
+
+  /**
+   * The body of a new migration had its data types and its schedule beside the accounts. The door reads them under `syncConfig` and passes
+   * over what it does not know, so whoever went by the description had their mail copied and nothing else. It named no `sourceType` either,
+   * without which there is no migration at all.
+   */
+  it('names nothing in the body of a migration that the door does not read, and every kind that it takes', () => {
+    const schemas = (spec as { components: { schemas: Record<string, { properties?: Record<string, { properties?: object }>; enum?: string[]; required?: string[] }> } }).components.schemas;
+    const fieldsOf = (name: string) => Object.keys(schemas[name]!.properties!);
+    const shape = CreateMappingBase.shape;
+    for (const name of ['CreateMappingRequest', 'UpdateMappingRequest']) {
+      expect(Object.keys(shape), name).toEqual(expect.arrayContaining(fieldsOf(name)));
+    }
+    expect(Object.keys(shape.sourceConfig.shape)).toEqual(expect.arrayContaining(fieldsOf('SourceConfig')));
+    expect(Object.keys(shape.targetConfig.shape)).toEqual(expect.arrayContaining(fieldsOf('TargetConfig')));
+    const sync = Object.keys(schemas.CreateMappingRequest!.properties!.syncConfig!.properties!);
+    expect(sync).toEqual(['domains', 'schedule']);
+    expect(Object.keys(shape.syncConfig.unwrap().shape)).toEqual(expect.arrayContaining(sync));
+    // What it cannot do without is said to be so.
+    const needed = Object.entries(shape).filter(([, field]) => !(field as { isOptional(): boolean }).isOptional()).map(([name]) => name);
+    expect([...schemas.CreateMappingRequest!.required!].sort()).toEqual(needed.sort());
+    expect(schemas.SourceKind!.enum).toEqual(shape.sourceType.options);
+    expect(schemas.TargetKind!.enum).toEqual(shape.targetType.options);
+  });
+
+  it('names every field that the form of an account has, and its secrets as secrets', () => {
+    const schemas = (spec as { components: { schemas: Record<string, { properties?: Record<string, { writeOnly?: boolean }> }> } }).components.schemas;
+    const asked = [
+      ...CreateMappingBase.shape.sourceType.options.flatMap((kind) => credentialFieldsFor('source', kind)),
+      ...CreateMappingBase.shape.targetType.options.flatMap((kind) => credentialFieldsFor('target', kind)),
+    ];
+    const described = schemas.AccountValues!.properties!;
+    expect(Object.keys(described).sort()).toEqual([...new Set(asked.map((field) => field.key))].sort());
+    expect(Object.keys(described).filter((key) => described[key]!.writeOnly)).toEqual(
+      Object.keys(described).filter((key) => asked.some((field) => field.key === key && field.secret === true)),
+    );
   });
 
   it('offers no way to leave a server’s certificate unchecked, because no door takes one (2026-12-24)', () => {
