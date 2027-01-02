@@ -391,8 +391,8 @@ owner said *"Yes"*.
 - **Another file is a new file.** It is copied as any other is, and has a row of its own. The row of the one that was removed
   steps aside, under a key that its number is part of, so what was removed, and when, stays on record.
 - **The file that was removed stays away when it comes back under that name**, also when it is worked on after that, whatever
-  file has had the name since, and also where it had been told as moved as well. *Remove the old copy* says nothing of a file, only of
-  its old place, so a file that goes back there gets its copy.
+  file has had the name since, and also where it had been told as moved as well, to a copy that somebody made of it. A file that
+  only moved has its own copy where it went, by its number. Whichever press took the old one, it is copied again when it goes back.
 - **Only where the provider gives each file a number that no other one gets**: Dropbox, OneDrive, Google Drive and Box. Elsewhere, as
   at a Nextcloud, there is only its path. Nobody can tell a new file there from the one that was put back and worked on, so the
   name stays closed.

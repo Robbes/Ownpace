@@ -435,8 +435,15 @@ export class PgLedger implements Ledger {
           eq(schemaPg.item.mappingId, mappingId),
           eq(schemaPg.item.domain, domain),
           eq(schemaPg.item.status, 'tombstoned'),
-          // Not by *Remove the old copy*, which answers the move in the same statement (`listDeletions`, `removedByRelocation`).
-          sql`(${schemaPg.item.movedToNaturalKeyHash} IS NULL OR ${schemaPg.item.moveAcknowledgedAt} IS DISTINCT FROM ${schemaPg.item.deletionAppliedAt})`,
+          or(
+            isNull(schemaPg.item.movedToNaturalKeyHash),
+            and(
+              // Not by *Remove the old copy*, which answers the move in the same statement (`listDeletions`, `removedByRelocation`).
+              sql`${schemaPg.item.moveAcknowledgedAt} IS DISTINCT FROM ${schemaPg.item.deletionAppliedAt}`,
+              // Nor of a file that only moved, and has its copy where it went: by its number, that one is this very file.
+              sql`NOT EXISTS (SELECT 1 FROM ${schemaPg.item} AS went WHERE went.tenant_id = ${tenantId} AND went.mapping_id = ${mappingId} AND went.natural_key_hash = ${schemaPg.item.movedToNaturalKeyHash} AND went.source_ref_href = ${schemaPg.item.sourceRefHref} AND went.status <> 'tombstoned')`,
+            ),
+          ),
         ),
       );
     return rows.map(({ key }) => key);
