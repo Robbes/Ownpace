@@ -6,6 +6,10 @@
   texts. A change of words after the first tester accepts takes a new number again: 1.1, 1.2,
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
+  Still 1.0, edited in place on 2027-01-02: §4.2 says that we also keep "welke mappen, agenda's,
+  adresboeken en takenlijsten wij bij uw bestemming hebben gemaakt", as the English says "which
+  folders, calendars, address books and task lists we made at your target" (workplan 0190; the
+  owner, that day, of three sentences in three texts: "Yes"). privacy.md's briefing has why.
   Still 1.0, edited in place on 2026-12-30: the list under the Laatst bijgewerkt line of what
   changed since the launch is out, as in the English (the owner, that day: "Haal ook het noemen
   van de oudere wijzigingen weg, zodat die er alleen bij komen bij versie wijzigingen.";
@@ -125,7 +129,7 @@
 
 **Geldt voor:** de **beheerde Ownpace-dienst** op `ownpace.eu`, en deze website.
 **Versie:** 1.0
-**Laatst bijgewerkt:** 2026-12-30
+**Laatst bijgewerkt:** 2027-01-02
 
 > **Draait u Ownpace zelf**, dan geldt deze verklaring niet voor u en valt er voor ons niets
 > te verklaren: de software draait op uw eigen infrastructuur, uw gegevens bereiken ons nooit,
@@ -243,7 +247,8 @@ metagegevens die op zichzelf veelzeggend kunnen zijn — onderwerpregels, namen,
 bestandsnamen, de fouttekst van de aanbieder, en hashes die van inhoud zijn afgeleid — en dat
 zeggen we liever ronduit dan het te omschrijven als "technische gegevens".
 
-Bij elke migratie bewaren we daarnaast welke mappen ze koppelt, hoe ver elke ronde kwam, de
+Bij elke migratie bewaren we daarnaast welke mappen ze koppelt, welke mappen, agenda's,
+adresboeken en takenlijsten wij bij uw bestemming hebben gemaakt, hoe ver elke ronde kwam, de
 beslissingen die u over items nam, de uitkomsten van haar controles, en de lijst van wat er
 gedeeld was (§4.6). Bij uw organisatie bewaren we de distributielijsten die een migratie vond,
 met de adressen van hun leden.

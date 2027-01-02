@@ -7,6 +7,16 @@
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
 
+  Still 1.0, edited in place on 2027-01-02, on the owner's word that day (workplan 0190; workplan
+  0139). From 0.2.0-alpha.63 on an owner can have a migration start over, and then the empty
+  folders, calendars, address books and task lists go that Ownpace made in the new account, and no
+  other. To know which those are, each is written down as it is made: its kind, its name and what
+  the provider calls it (`place_made`, ledger migration 0084). §4.2's list of what is kept with a
+  migration did not have that. Asked "May I change these three sentences in the terms, the privacy
+  policy and the Alpha conditions, in Dutch and English, and keep version 1.0?", the owner
+  answered: "Yes". They are kept as long as the rest of the migration, which §9 says. The Last
+  updated line moved to 2027-01-02, in both languages; ACCEPTED_WORDS re-pins both files under 1.0.
+
   Still 1.0, edited in place on 2026-12-30, on the owner's word that day (workplan 0189 T18, small
   finding o). The list of what changed since the launch, which stood under the Last updated line
   of all three texts since 2026-12-29, is out, in both languages: "Haal ook het noemen van de
@@ -984,7 +994,7 @@
 
 **Applies to:** the Ownpace **managed service** at `ownpace.eu`, and this website.
 **Version:** 1.0
-**Last updated:** 2026-12-30
+**Last updated:** 2027-01-02
 
 > **If you run Ownpace yourself**, this policy does not apply to you and there is nothing for
 > us to state: the software runs on your infrastructure, your data never reaches us, and we
@@ -1095,8 +1105,9 @@ that can be revealing on its own — subjects, names, folder and file names, the
 text, and hashes derived from content — and we would rather say that plainly than describe it
 as "technical data".
 
-With each migration we also keep the folders it maps, how far each pass got, the decisions you
-made about items, the results of its checks, and the list of what was shared (§4.6). With your
+With each migration we also keep the folders it maps, which folders, calendars, address books and
+task lists we made at your target, how far each pass got, the decisions you made about items, the
+results of its checks, and the list of what was shared (§4.6). With your
 organisation we keep the distribution lists a migration found, with their members' addresses.
 
 ### 4.3 The count when you review your migration

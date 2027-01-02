@@ -4,6 +4,23 @@
 
 ## Status — 2027-01-02 (update this block at the end of every session)
 
+**2027-01-02, in the evening: three sentences for *Start over*, one in each text, under 1.0 (T3;
+0190).** From 0.2.0-alpha.63 on the owner of an organisation can have a migration start over: what
+it copied is counted, and taken out of the new account after one confirmation that names how many.
+That made three sentences untrue. §2 of the terms said where a customer approves a removal at their
+target, and named the pages *Deletions* and *Moves*. It names *Start over* as well now, and says in
+a sentence of its own that each deletion is approved, or a list after one confirmation. §4.2 of the
+privacy policy lists what we keep with a migration. It did not have which folders, calendars,
+address books and task lists we made there, which we write down so that only those go. And §8 of the
+Alpha conditions says that an admin can do everything but what it lists, and only an owner can do
+this. Each sentence was put to the owner in full, in Dutch. Asked *"May I change these three
+sentences in the terms, the privacy policy and the Alpha conditions, in Dutch and English, and keep
+version 1.0?"*, the owner answered: *"Yes"*.
+
+Nobody is asked to accept again. The words pinned on 2027-01-02, by the start of their digest:
+`terms.md` 866495f55f7d, `terms.nl.md` 9af4b6079fee, `privacy.md` a0eb93b9ec53, `privacy.nl.md`
+4f03eb7d00a3, `alpha.md` 4264982dbe0f, `alpha.nl.md` bc173bfd2416.
+
 **2027-01-02: the terms name the page *Moves* beside the page *Deletions*, under 1.0 (T3; 0058 T31).**
 §2 of the terms says that nothing is removed in the new account unless the customer approves it on
 the migration's *Deletions* page. The *Moves* page has such a press as well, since 2026-08-16:
@@ -17,7 +34,8 @@ without the customer's own approval. The agreement is a draft that nobody was of
 it in §2 and among its measures.
 
 Nobody is asked to accept again. The words pinned on 2027-01-02, by the start of their digest:
-`terms.md` c0d7519ec79e, `terms.nl.md` 74c0c9fb55cc. The other four are as they were.
+`terms.md` c0d7519ec79e, `terms.nl.md` 74c0c9fb55cc. The other four were as they had been. (All six
+changed once more that evening, above.)
 
 **2026-12-30, in the morning: the terms say what a year keeps of a plan somebody chose, and no legal
 text lists its edits in place any more, both under 1.0 (T3; 0189 T21, and T18, small finding o).**

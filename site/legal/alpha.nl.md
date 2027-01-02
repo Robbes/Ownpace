@@ -29,7 +29,9 @@
      (workplan 0176 T10); alpha.md's briefing has the owner's words. Edited in
      place again on 2026-12-30, still 1.0: the list under the *Laatst bijgewerkt*
      line is out (workplan 0189 T18, small finding o); alpha.md's briefing has the
-     owner's words.
+     owner's words. Edited in place again on 2027-01-02, still 1.0: §8 names *een
+     migratie opnieuw laten beginnen* among what a beheerder cannot do (workplan
+     0190); alpha.md's briefing has the owner's words.
      The briefing for the reviewing lawyer,
      including which language governs and which answer changed which section,
      is the comment at the top of alpha.md — it applies to both files.
@@ -41,7 +43,7 @@
 
 **Gelden voor:** de Alpha van de **beheerde Ownpace-dienst** op `ownpace.eu`.
 **Versie:** 1.0
-**Laatst bijgewerkt:** 2026-12-30
+**Laatst bijgewerkt:** 2027-01-02
 
 ---
 
@@ -145,9 +147,9 @@ Nodig tijdens de Alpha niemand anders uit in uw organisatie. Wil iemand een migr
 stuur die persoon dan de link van degene voor wie de migratie is: zodra elk account verbonden
 is, toont die aantallen en statussen, nooit de inhoud. Nodigt u toch iemand uit, geef die
 persoon dan de rol beheerder, en weet dat
-een beheerder alles kan wat u kunt, behalve de organisatie sluiten of heropenen, *het
-automatisch verwijderen van oude kopieën van inmiddels verplaatste bestanden* aan- of uitzetten,
-iemand eigenaar maken, en een eigenaar of een uitnodiging als eigenaar een andere rol geven of
+een beheerder alles kan wat u kunt, behalve de organisatie sluiten of heropenen, een migratie
+opnieuw laten beginnen, *het automatisch verwijderen van oude kopieën van inmiddels verplaatste
+bestanden* aan- of uitzetten, iemand eigenaar maken, en een eigenaar of een uitnodiging als eigenaar een andere rol geven of
 verwijderen. Tijdens de Alpha kan iemand alleen eigenaar of beheerder zijn. U bent zelf
 verantwoordelijk voor wie u uitnodigt.
 

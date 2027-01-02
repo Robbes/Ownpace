@@ -38,6 +38,16 @@
   member* / *een gezinslid* for the person a grant link goes to. The Last updated line moved to
   2026-12-19, in both languages; ACCEPTED_WORDS re-pins both files under 1.0.
 
+  STILL 1.0, EDITED IN PLACE ON 2027-01-02, on the owner's word that day (workplan 0190). From
+  0.2.0-alpha.63 on a migration can start over, which takes its copies out of the new account
+  again, and only an owner can order and confirm that (the owner, that day, of the plan for it:
+  "i take your advice"). §8 says that an admin can do everything except what it lists, and did not
+  list this. So it says "have a migration start over" / "een migratie opnieuw laten beginnen", in
+  the place where the app's own list has it (tenants.invite.adminCan). Asked "May I change these
+  three sentences in the terms, the privacy policy and the Alpha conditions, in Dutch and English,
+  and keep version 1.0?", the owner answered: "Yes". The Last updated line moved to 2027-01-02;
+  ACCEPTED_WORDS re-pins both files under 1.0.
+
   STILL 1.0, EDITED IN PLACE ON 2026-12-30, on the owner's word that day (workplan 0189 T18,
   small finding o): the list of what changed since the launch, which stood under the Last updated
   line since 2026-12-29, is out of all three texts, in both languages. The owner: "Haal ook het
@@ -274,7 +284,7 @@
 
 **Apply to:** the Alpha of the Ownpace **managed service** at `ownpace.eu`.
 **Version:** 1.0
-**Last updated:** 2026-12-30
+**Last updated:** 2027-01-02
 
 ---
 
@@ -377,8 +387,8 @@ During the Alpha, do not invite anyone else into your organisation. If somebody 
 a migration, send them the link of the person it is for: once every account is connected it
 shows counts and states, never content. If you do invite someone, invite them as an admin, and
 know that an admin can do
-everything you can except close or reopen the organisation, turn *the automatic removal of moved
-files' old copies* on or off, make somebody an owner, and change or remove an owner or an
+everything you can except close or reopen the organisation, have a migration start over, turn *the
+automatic removal of moved files' old copies* on or off, make somebody an owner, and change or remove an owner or an
 invitation as owner. During the Alpha, a person can only be an owner or an admin. You are
 responsible for whom you invite.
 

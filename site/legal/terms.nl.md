@@ -54,7 +54,10 @@
      why.
      Still 1.0, edited in place on 2027-01-02 (§2: the page *Verplaatsingen* beside
      *Verwijderingen*; workplan 0058 T31; the owner, that day: "Yes, add the verplaatsingen and
-     stick with version 1.0"); the end of terms.md's second comment has why. -->
+     stick with version 1.0"); the end of terms.md's second comment has why.
+     Still 1.0, edited in place on 2027-01-02 once more (§2: *Begin opnieuw* beside those two
+     pages; workplan 0190; the owner, that day, of three sentences in three texts: "Yes"); the
+     end of terms.md's second comment has why. -->
 
 # Servicevoorwaarden
 
@@ -101,9 +104,9 @@ over te stappen. Ook biedt het inzicht in en overzicht van wat er is gemigreerd.
 **Wat het niet doet:**
 
 - **Het verwijdert nooit iets bij uw bron.** In uw bestemming wordt ook niets verwijderd, tenzij u dat
-  zelf goedkeurt op de pagina *Verwijderingen* of *Verplaatsingen* van de migratie: elke verwijdering,
-  of een lijst ervan na één bevestiging die zegt hoeveel. Zet u *het automatisch verwijderen van oude kopieën van
-  inmiddels verplaatste bestanden* aan, dan wordt de oude kopie van een bestand dat bij uw bron is
+  zelf goedkeurt: op de pagina *Verwijderingen* of *Verplaatsingen* van de migratie, of met *Begin
+  opnieuw*. U keurt elke verwijdering goed, of een lijst ervan na één bevestiging die zegt hoeveel.
+  Zet u *het automatisch verwijderen van oude kopieën van inmiddels verplaatste bestanden* aan, dan wordt de oude kopie van een bestand dat bij uw bron is
   verplaatst, na strenge controles in uw nieuwe bestemming weggehaald, zonder dat we het u elke keer
   vragen. Dat staat standaard uit, tot u het expliciet aanzet.
 - **Het synchroniseert niet terug.** Gegevens gaan van bron naar nieuwe bestemming, nooit anders. Uw bron blijft
