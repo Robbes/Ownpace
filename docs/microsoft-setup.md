@@ -69,7 +69,11 @@ exactly:
 | `Contacts.Read` | their contacts |
 | `Files.Read` | their own OneDrive |
 | `Tasks.Read` | their Microsoft To Do lists — asked for only when Tasks is ticked |
-| `offline_access` | the refresh token, without which the grant dies in an hour |
+| `offline_access` | nothing by itself: it is what the refresh token comes with, without which the grant dies in an hour |
+| `openid`, `email`, `profile` | who signed in, which is compared with the account under **Username** |
+| `User.Read` | their own entry in the directory: the sign-in name and the addresses that receive mail |
+
+Entra puts `User.Read` on a new registration by itself. The ones without a dot stand under *OpenId permissions*.
 
 **Nothing else, and specifically not the `.All` variants.** `Files.Read.All` would read the
 whole tenant's OneDrive; `Files.Read` reads the signed-in user's own. This product migrates
