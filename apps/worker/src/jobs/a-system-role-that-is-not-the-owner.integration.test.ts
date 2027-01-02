@@ -256,6 +256,8 @@ const EXPECTED: Record<string, readonly string[]> = {
   apply_receipt: PURGED_ONLY(),
   setup_step: PURGED_ONLY(),
   backup_target: PURGED_ONLY(),
+  // The folders a migration made in the new account (workplan 0190 T2, managed 0084): only the purge.
+  place_made: PURGED_ONLY(),
   mapping_link: PURGED_ONLY(),
   vat_consultation: PURGED_ONLY(),
   // The three a tier is read from: the tick reads the tier each month bills,

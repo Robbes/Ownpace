@@ -400,7 +400,9 @@ list is a snapshot and those tests are the check.
 `platform_operator`, `platform_pause`, `support_read`, `tenant_closure`,
 `tenant_member`, `tenant_pricing`, `usage_metric`, `vat_consultation`.
 
-Since then, among others: `site_visit_day` (managed `0073`), the website's visits
+Since then, among others: `place_made` (ledger `0084`), the folders that a migration
+made in the new account, with the four policies of every tenant table.
+And `site_visit_day` (managed `0073`), the website's visits
 a day, which has row security FORCEd and no policy at all, and no `tenant_id`.
 `app_user` holds no privilege on it; `site-visits.sh` writes it over the owner's
 connection, and an operator reads it through the view `support_site_visits`,
