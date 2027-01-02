@@ -130,10 +130,8 @@ describe('the appliance answers one decision over a group of failures', () => {
     );
     expect(groupHandler).toContain('resolveFailureGroup');
     expect(groupHandler).toContain('cursorStore.startOver');
-    // And it must narrow: a press naming neither is refused, not widened,
-    // under the managed route's code (workplan 0182 T4).
-    expect(groupHandler).toContain("error: 'match_required'");
-    expect(groupHandler).toContain('A group decision has to say WHICH failures it is for.');
+    // That it must narrow, and that a press naming nothing is refused under
+    // `match_required`, is the shared reader's (below).
   });
 });
 
@@ -201,7 +199,7 @@ describe('both editions answer through the SAME read', () => {
   });
 });
 
-describe('both editions read the SAME three fields off a group press', () => {
+describe('both editions read a group press with the SAME reader', () => {
   /**
    * The narrowing fields, not just the URL.
    *
@@ -211,36 +209,33 @@ describe('both editions read the SAME three fields off a group press', () => {
    * the appliance, its press widens to whatever is left of the match, and it
    * changes more rows than the count on screen promised. `category` was added
    * on 2026-09-17 and is exactly that shape of field.
+   *
+   * Each edition read the fields by itself, and this looked for each of them in
+   * the appliance's source. They are read in one place now (`failureGroupAsked`,
+   * workplan 0178 T7): what it reads, what it refuses and that it leaves nothing
+   * out is held beside it, in `failure-group.unit.test.ts`. Held here: both
+   * editions hand it the whole body, and hand on the whole match.
    */
-  const FIELDS = ['domain', 'category', 'errorContains'] as const;
+  const MANAGED = readFileSync(join(import.meta.dirname, '../../api/src/routes/migrations/operating-routes.ts'), 'utf8');
+  const press = (source: string, from: string, to: string) => {
+    const at = source.indexOf(from);
+    expect(at, `no handler at ${from}`).toBeGreaterThan(-1);
+    return source.slice(at, source.indexOf(to, at));
+  };
+  const HANDLERS = [
+    ['the appliance', press(SOURCE, 'const failureGroupMatch =', 'const failureMatch ='), 'failureGroupAsked(await readJson(req).catch(unlessRefused({})))'],
+    ['the managed API', press(MANAGED, "router.post('/:mappingId/failures'", '\n});'), 'failureGroupAsked(req.body)'],
+  ] as const;
 
-  it.each(FIELDS)('reads %s out of the request body', (field) => {
-    expect(
-      SOURCE,
-      `apps/selfhost does not read '${field}' from a group-decision body. The managed route ` +
-        'does, and one React bundle serves both editions — so the same press would narrow on ' +
-        'the managed side and silently widen here.',
-    ).toContain(`body.${field} === undefined`);
+  it.each(HANDLERS)('%s hands the whole body to it, and answers its refusal', (_edition, handler, read) => {
+    expect(handler).toContain(read);
+    expect(handler).toMatch(/if \(!asked\.ok\) return (void )?writeRefusal\(res, 400, asked\.refusal\);/);
+    // And reads nothing of it a second time.
+    expect(handler).not.toMatch(/body\.(domain|category|errorContains)/);
   });
 
-  it('passes each of them into the ledger match', () => {
-    // Reading it and not forwarding it is the same defect one step along.
-    for (const field of FIELDS) {
-      expect(SOURCE, `'${field}' is read but never put in the match`).toMatch(
-        new RegExp(`\\.\\.\\.\\(${field} !== undefined`),
-      );
-    }
-  });
-
-  it('refuses a category it does not recognise', () => {
-    // An unknown word matches no row, so the press would report "nothing
-    // happened" instead of saying the request was wrong.
-    expect(SOURCE).toContain('isFailureCategory(category)');
-  });
-
-  it('counts a category ALONE as narrowing enough', () => {
-    // The whole point of offering a group: pressing one must not be refused
-    // for lack of a domain it already implies.
-    expect(SOURCE).toContain('category === undefined &&');
+  it.each(HANDLERS)('%s hands the whole match to the ledger', (_edition, handler) => {
+    expect(handler).toMatch(/const \{ action, match \} = asked;/);
+    expect(handler).toMatch(/resolveFailureGroup\([^)]*\baction,\s*match,?\s*\)/);
   });
 });
