@@ -12,6 +12,8 @@
  *     the question about empty folders. Ticked after the change, a folder of the same name would have gone from the other account.
  *  3. While it starts over, and where copies are left, the appliance refuses the file as ever. And it says no more that what was copied stays
  *     where it is, for some of it went, or is about to go.
+ *  4. Somebody can stop it while the last of it goes, the empty folders that they ticked. Its copies are gone by then, so its file may change all the
+ *     same. Until 2027-01-02 that appliance did not start either.
  *
  * PGlite has one connection, so what a pass would write is written while the appliance is stopped.
  */
@@ -149,6 +151,17 @@ describe('the mapping file of a migration that started over', () => {
     expect(refused).toMatch(/It then goes on starting over, and once its page says that it is back at the beginning, its file may say anything\.$/);
     expect(refused).not.toMatch(/stays (exactly )?where it is|is moved or removed/);
     expect(await startedWith('third@invalid')).toMatchObject({ startOver: { state: 'counting' } });
+  }, 120_000);
+
+  it('may name another one where somebody stopped it while only its empty folders went', async () => {
+    const copied = await sql(`DELETE FROM item WHERE mapping_id = $1 RETURNING domain, collection, natural_key, natural_key_hash`, [ROW]);
+    await anOrder({ confirmed, places: { at: '2027-01-02T10:25:00.000Z', which: [0] }, stoppedAt: '2027-01-02T10:30:00.000Z' }, true);
+    expect(await startedWith('fourth@invalid')).toMatchObject({ isADraft: true, startOver: { state: 'ended', because: 'stopped_by_hand', removed: { goes: 1 } } });
+    expect(await itsNewAccount()).toBe('fourth@invalid');
+    // As it was, for what comes after this.
+    await startedWith('third@invalid');
+    const { domain, collection, natural_key: key, natural_key_hash: hash } = copied[0]!;
+    await sql(`INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, status) VALUES ($1,$2,$3,$4,$5,$6,'copied')`, [TENANT, ROW, domain, collection, key, hash]);
   }, 120_000);
 
   it('may not either once it was stopped halfway, for copies are left', async () => {

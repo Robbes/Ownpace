@@ -159,12 +159,13 @@ export type WhyNotOffered = 'finished' | 'after_cutover' | 'nothing_copied' | 'g
 
 /** What the doors answer, in both editions. */
 export interface StartOverResponse {
+  /** The last order. Not any more once the migration ran again after it. */
   readonly startOver?: StartOver;
   /** Whether the button stands there, and why not. */
   readonly offered: { readonly ok: true; readonly kinds: readonly DiscoveryDomain[] } | { readonly ok: false; readonly why: WhyNotOffered };
   /** Of which kinds there are copies too, and an appliance's mapping file has switched them off. They are named, and not offered: nobody can open them. */
   readonly switchedOff?: readonly DiscoveryDomain[];
-  /** Whether the migration is a draft after what was removed, for the page to say so. Not once it was started again. */
+  /** Whether the migration is a draft after what was removed, for the page to say so. Not while it runs, nor once it copied something again. */
   readonly isADraft?: true;
 }
 
@@ -254,6 +255,8 @@ export interface StartOverOrdered {
   readonly places?: { readonly at: string; readonly which: readonly number[] };
   readonly stoppedAt?: string;
   readonly because?: WhyItEnded;
+  /** The migration ran again since (`theMigrationRunsAgain`). What went was copied again by then, or is about to be, so no page tells of this order any more. */
+  readonly ranAgain?: true;
 }
 
 /** One kind, as a pass keeps it. */
@@ -475,8 +478,16 @@ export async function noteStartOverRemoved(of: StartOverOf, removed: StartOverSo
   await keep(of, START_OVER_REMOVED_KEY, startOverInNumbers(removed));
   if (names) await keep(of, START_OVER_NAMES_KEY, { ...(await namesKept(of)), [removed.of]: inNames(removed) } satisfies Record<string, Names>);
 }
-/** The migration runs again, and no page tells of its last order any more. So nothing of it is kept by name either. */
-export async function forgetStartOverNames({ cursors, tenantId, mappingId }: StartOverOf): Promise<void> {
+/**
+ * The migration runs again, and no page tells of its last order any more. So nothing of it is kept by name either.
+ *
+ * THAT IT RAN IS WRITTEN WITH THE ORDER (2027-01-02). The page went by the status alone, and had the whole result once more as soon as somebody paused
+ * the migration, weeks later: so many items were removed, and *once you start it again Ownpace copies again what is gone*, while all of it was back.
+ */
+export async function theMigrationRunsAgain(of: StartOverOf): Promise<void> {
+  const { cursors, tenantId, mappingId } = of;
+  const order = await startOverOrdered(of);
+  if (order !== undefined && order.ranAgain !== true) await keep(of, START_OVER_ORDERED_KEY, { ...order, ranAgain: true } satisfies StartOverOrdered);
   if (!(await cursors.get(tenantId, mappingId, START_OVER_NAMES_KEY))?.value) return;
   await cursors.set(tenantId, mappingId, START_OVER_NAMES_KEY, { value: '' });
 }

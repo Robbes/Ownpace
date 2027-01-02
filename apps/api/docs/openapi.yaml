@@ -7267,7 +7267,7 @@ paths:
         nothing else, and then it is a draft again. `offered` says whether it
         can be pressed, and for which kinds of data, or why not: then the press
         is refused too. `startOver` is the last order and how far it is, and is
-        absent where nobody pressed it.
+        absent where nobody pressed it, and once the migration ran again.
 
         Any member may read it. What stays is named, at most a hundred of each
         kind and reason, and not for an account that a person granted through
@@ -15310,7 +15310,10 @@ components:
         isADraft:
           type: boolean
           enum: [true]
-          description: The migration is a draft after what was removed. Absent otherwise.
+          description: |
+            The migration is a draft after what was removed, also where somebody
+            stopped it while the empty folders went. Absent while it runs, and
+            once it copied something again.
       required: [offered]
 
     VerificationRunReport:
