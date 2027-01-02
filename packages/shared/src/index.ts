@@ -39,6 +39,7 @@ export * from './queue-guidance.ts';
 // through the single press's own path; the breaker, deleting by hand turned
 // off, or a removal the ledger could not record stopping the whole run.
 export * from './apply-each-in-turn.ts';
+export * from './old-copies.ts';
 // And its harmless sister (T6): one press that leaves many as they are.
 export * from './keep-many.ts';
 // Workplan 0122 T1 — what a progress-link holder may see. Beside the

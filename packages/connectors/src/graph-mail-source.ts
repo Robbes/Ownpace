@@ -43,8 +43,9 @@ import type {
   TokenProvider,
   ThrottleLimiter,
   SpecialUse,
+  SaysHowLargeAFolderIs,
 } from '@openmig/shared';
-import { inSeconds, inTheLog, specialUseFromName, log } from '@openmig/shared';
+import { aboutThese, inSeconds, inTheLog, loggableWords, specialUseFromName, log } from '@openmig/shared';
 import { textBodyOf } from '@openmig/shared';
 import type { GraphMailFolder, GraphMessage, GraphMessageHeaders, GraphPage } from './graph-mail-source.types.ts';
 import { MailReadRefused, onlyTheLinesRead } from '@openmig/shared';
@@ -76,6 +77,12 @@ const DELTA_SELECT = 'id,internetMessageId,receivedDateTime,sentDateTime,lastMod
  * asks for it: a migration that copies everything decides nothing by a subject.
  */
 const TITLED_SELECT = `${DELTA_SELECT},subject`;
+
+/**
+ * The size of all messages of a folder together, as Graph names a property of Exchange: by its type and its tag.
+ * It is `PidTagMessageSizeExtended`, and *Long* is a whole number of eight bytes, so a folder over 2 GB fits in it.
+ */
+const FOLDER_SIZE = 'Long 0x0E08';
 
 /** The prefix distinguishing our persisted deltaLink cursors. */
 const CURSOR_PREFIX = 'graph-mail-delta:';
@@ -156,7 +163,7 @@ function folderIn(link: string): string | undefined {
   }
 }
 
-export class GraphMailSource implements SourceConnector, HeaderLineReader {
+export class GraphMailSource implements SourceConnector, HeaderLineReader, SaysHowLargeAFolderIs {
   /** A folder's delta names what left it, as `@removed` (`SourceConnector.namesWhatLeft`). */
   readonly namesWhatLeft = true as const;
   private readonly tokenProvider: TokenProvider;
@@ -177,6 +184,11 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
    * path it does not know, so a stale map self-heals instead of erroring.
    */
   private folderIds = new Map<string, string>();
+
+  /** A folder was asked for its size and gave none. From then on no folder is asked (`bytesIn`). */
+  private givesNoFolderSize = false;
+  /** How large a folder is, by its id, where the listing of the folders held it (`bytesIn`). */
+  private readonly listedSizes = new Map<string, number>();
 
   constructor(
     tokenProvider: TokenProvider,
@@ -265,6 +277,7 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
         const page = JSON.parse(res.body) as GraphPage<GraphMailFolder>;
         for (const f of page.value) {
           if (isSearchFolder(f)) continue;
+          if (Number.isSafeInteger(f.sizeInBytes) && f.sizeInBytes! > 0) this.listedSizes.set(f.id, f.sizeInBytes!);
           const specialUse = roleOf(f);
           const one: FoundFolder = {
             id: f.id,
@@ -305,9 +318,9 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
    * Graph puts on every folder it lists (workplan 0114 T10) — the same
    * breadth-first walk `listFolders` makes, reading one more field, and no
    * message is ever fetched. Exact, not estimated: Exchange keeps the count
-   * itself. Bytes are deliberately not claimed — a folder has no size on
-   * Graph and a message's size is an extended property this product would
-   * have to read per message, which is the walk a measure must not make.
+   * itself. Bytes are deliberately not claimed: a folder has no size among
+   * Graph's fields, and the count before the start asks for it otherwise
+   * (`bytesIn`).
    */
   async countMessages(): Promise<{ messages: number }> {
     let messages = 0;
@@ -336,6 +349,47 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
       }
     }
     return { messages };
+  }
+
+  /**
+   * How large a folder's messages are together (`SaysHowLargeAFolderIs`, 0171 T14), for the count before the start.
+   *
+   * Graph has no field for it, and gives no size with a message in a listing either. Exchange keeps the sum on the
+   * folder, in the property that holds a message's own size on a message (`PidTagMessageSizeExtended`), and Graph
+   * gives a property by its tag where it is asked for. Microsoft's pages describe the two apart and not together. So
+   * where it does not come, the size is not known, as it was before this, and no other folder is asked. And where the
+   * listing of the folders held a size, which those pages do not name either, nothing is asked.
+   *
+   * It never throws: that a size is missing is no reason for a count to fail. The log says why once, and names
+   * neither a folder nor an address: of a refusal it has the status alone.
+   */
+  async bytesIn(folder: MailFolder): Promise<number | undefined> {
+    let why = 'the answer held none';
+    try {
+      const id = await this.resolveFolderId(folder.path);
+      const listed = this.listedSizes.get(id);
+      if (listed !== undefined) return listed;
+      if (this.givesNoFolderSize) return undefined;
+      const size = encodeURIComponent(`singleValueExtendedProperties($filter=id eq '${FOLDER_SIZE}')`);
+      const res = await this.request({
+        url: `${this.scope}/mailFolders/${id}?$select=id&$expand=${size}`,
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+      });
+      if (res.status === 200) {
+        const said = (JSON.parse(res.body) as GraphMailFolder).singleValueExtendedProperties?.[0]?.value ?? '';
+        // Digits and nothing else: an empty text would be read as the number nought.
+        const bytes = /^\d+$/.test(said) ? Number(said) : Number.NaN;
+        if (Number.isSafeInteger(bytes)) return bytes;
+      } else {
+        why = `HTTP ${res.status}`;
+      }
+    } catch (err) {
+      why = err instanceof MailReadRefused ? `HTTP ${err.status}` : loggableWords(aboutThese(err, [folder.path, folder.name]));
+    }
+    this.givesNoFolderSize = true;
+    log.info(`[graph] mail: the account does not say how large a folder is, so the count gives no size for the mail (${why}).`);
+    return undefined;
   }
 
   /**

@@ -28,6 +28,45 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - ***Migrate without all of these* arrives, however long the list** (0164 T6). On *Could not be copied* we sent a request for each row,
   all at the same moment. On a list of more than a thousand, some of them were refused. Now it is one answer for 500 rows at a time,
   and the page says so once if it stops on its way.
+- **Five failures are five in a row now** (0125 T9). We counted them over all the time of your migration. So an appointment or a file that
+  had failed now and then, and was copied each time after that, came on *Could not be copied* at the fifth hiccup, and waited for you.
+- **After the switch a new file in the place of one that had moved is not passed over** (0058 T29). Say you gave *cv.pdf* another
+  name, switched over, and made a new *cv.pdf* in your old account. We took that one for a change of the first, and after the switch
+  a change is not copied. So it stayed behind, and no list said so. Now it is on *Could not be copied*, with the file whose copy has
+  its name in the new account. Give either of the two another name and press *Try again*, and it comes over.
+- **The confirmed list no longer names a try that is over** (0058 T21). Say a file could not be copied, you gave it another name, and then
+  it came over. The list went on calling the old name *Never placed*.
+- **A new file under the name of one whose copy you threw away is copied** (0058 T30). Say you threw the copy of *report.pdf* away in
+  the new account yourself, and later made another *report.pdf* in the old one. We took it for the same file and left it out, and only
+  the check before the switch said *Missing*. Now it comes over. And where you had worked on that copy, yours stays and the new file is
+  told as *Name taken*. It was called *Yours already*. At Dropbox, OneDrive, Google Drive and Box, for those give each file a number.
+- **After you undo a switch, a file that is back under its old name keeps its copy** (0058 T30). Another file that got its name in
+  between could be written over it.
+- **All old copies of moved files go with one press** (0058 T31). Give a large folder another name in Dropbox, OneDrive, Google
+  Drive or Box, and each file in it gets a new copy in the new account, beside the old one. You could remove the old ones one by
+  one, and not at all when there were very many. *Remove all old copies* on *Moved in the old account* takes them with one press.
+  It is only for files of which it is sure: Ownpace made both copies, the old account has one number for the file, and what is in
+  both is the same. So a photo that you keep in two folders stays in both. What somebody changed in the new account stays as well,
+  and you read why. The next syncs do the work. You can close the page, and you can stop it. Folders that are left empty stay.
+- **An old copy goes only while the new one is as we wrote it** (0058 T31). You moved a file, and worked on its new copy in the new
+  account, or put another file in its place. *Remove the old copy* then removed the last one that held what came over. In a
+  Nextcloud it went to the bin, and the file in your old account was never touched. Now the old copy stays, and you read why.
+- **A moved file says where its two copies are** (0058 T31). Until 0.2.0-alpha.58 a file from Dropbox could go into a folder with
+  other capitals than the folder's own name. At a Nextcloud it is there twice by now, and the page named one place two times and
+  said that somebody had moved the file. Now you see both places, and read that nobody needs to have moved it.
+- ***Sharing* says what a press shares** (0052 T9). For some items in a folder that is not shared itself it said *Share this folder in the
+  new account*. It always shared those items, and never the folder. Now it says *Share these items in the new account*.
+- **API** (0058 T31): `GET` and `POST /api/migrations/{mappingId}/moves/old-copies`, and `POST …/old-copies/stop`. A row of the list of
+  moves has `sameFile` where both its copies are of one file beyond doubt.
+- **The terms name the page *Moves* as well** (0139, 0058 T31). Section 2 says that nothing is removed in your new account unless
+  you approve it on the migration's *Deletions* page. The *Moves* page has such a press too, for the old copies of files that
+  moved. Now it says *on the migration's Deletions or Moves page*. The version stays 1.0.
+- **The size of your Microsoft mail is on the last screen before a start** (0171 T14). In a list of emails Microsoft gives no size, so
+  that screen had a dash there. Now we ask how large each folder is, and add that up. Where you copy the last 90 days alone there is
+  still no size, for that is less than a folder holds. And where Microsoft does not say it, you read that.
+- **That screen no longer says that there is 0 B to copy** (0171 T14). It did so of a full mailbox, under a table with two columns of
+  dashes. Now a column is there only where something is in it. Where your old account gives the size of a part, you read *At least
+  2.0 GB to copy*, and below it what has no size.
 
 ## [0.2.0-alpha.61] - 2027-01-02
 

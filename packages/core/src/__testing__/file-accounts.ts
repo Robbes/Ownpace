@@ -6,7 +6,7 @@
  * alone. Another WebDAV server may do neither.
  */
 
-import type { FileTargetWriter, Ledger, MappingId, TenantId } from '@openmig/shared';
+import { withoutTrailing, type FileTargetWriter, type Ledger, type MappingId, type TenantId } from '@openmig/shared';
 import { CirruxDriveApi } from '../../../connectors/src/cirrux-drive-api.ts';
 import { CirruxDriveTarget } from '../../../connectors/src/cirrux-drive-target.ts';
 import { CirruxTokenProvider } from '../../../connectors/src/cirrux-token-provider.ts';
@@ -30,6 +30,10 @@ export function cirruxDrive() {
     loses: (path: string): void => {
       for (const [uuid, file] of fake.files) if (`${pathOf(file.folder_uuid)}${file.name}` === path) fake.files.delete(uuid);
     },
+    /** Its owner throws a whole folder away there, with all that is in it. It is in the trash then. */
+    throwsAway: (folder: string): void => {
+      for (const [uuid] of fake.folders) if (pathOf(uuid) === `${folder}/`) fake.trashFolder(uuid);
+    },
     /** Its owner gives a file another name there. It stays the file it is, with the number it has. */
     renames: (path: string, name: string): void => {
       for (const file of fake.files.values()) if (`${pathOf(file.folder_uuid)}${file.name}` === path) file.name = name;
@@ -45,7 +49,21 @@ export function cirruxDrive() {
 /** A WebDAV server. A Nextcloud keeps an accent in one way, whatever it is given; another one keeps what it is given. */
 export function webdavFiles(
   migration: { readonly ledger: Ledger; readonly tenantId: TenantId; readonly mappingId: MappingId },
-  options: { readonly keepsAccents: 'in one way' | 'as they come' },
+  options: {
+    readonly keepsAccents: 'in one way' | 'as they come';
+    /** A server on a disk that takes `Photos` and `photos` for one, and drops a dot or a space at the end of a name. */
+    readonly onAWindowsDisk?: true;
+    /** One that drops a dot or a space at the end of a name, and keeps capitals apart. */
+    readonly dropsAnEnd?: true;
+    /** One with names of its own over a disk that counts no capitals: two names, each with a version, and one file beneath them. */
+    readonly overADiskWithoutCapitals?: true;
+    /** One that passes `If-None-Match` and `If-Match` by, as some small servers do: it writes and removes whatever is there. */
+    readonly looksAtNoCondition?: true;
+    /** One that takes a file's version from what is in it, so the same content has the same version. */
+    readonly versionOfContent?: true;
+    /** One that tells a file's version as it is written, and not when it is asked for it later. */
+    readonly tellsNoVersionLater?: true;
+  },
 ) {
   const ROOT = '/remote.php/dav/files/ana';
   const folders = new Set<string>([ROOT]);
@@ -53,27 +71,44 @@ export function webdavFiles(
   const asked: string[] = [];
   /** Folders that the server does not list, by their paths. What it is asked about one file it says. */
   const cannotList = new Set<string>();
+  /** Files of which it answers 503, whatever it is asked, or `everything`. */
+  const answersNothing = new Set<string>();
   let n = 0;
   const say = (status: number, headers: Record<string, string> = {}, body = '') => ({ status, headers, body, bodyBytes: new Uint8Array() }) as HttpResponse;
   const entry = (at: string, collection: boolean) =>
     `<d:response><d:href>${encodeURI(at)}${collection ? '/' : ''}</d:href><d:propstat><d:prop><d:resourcetype>${collection ? '<d:collection/>' : ''}</d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`;
   const request = async ({ method, url, body, headers = {} }: HttpRequestOptions): Promise<HttpResponse> => {
     const given = decodeURIComponent(new URL(url).pathname).replace(/\/$/, '');
-    const at = options.keepsAccents === 'in one way' ? given.normalize('NFC') : given;
+    const sent = options.keepsAccents === 'in one way' ? given.normalize('NFC') : given;
+    const onDisk = (path: string) => (options.onAWindowsDisk ? path.toUpperCase() : path).split('/').map((part) => withoutTrailing(part, '. ')).join('/');
+    const standing = (path: string) => [...folders, ...files.keys()].find((one) => onDisk(one) === onDisk(path)) ?? path;
+    const at = options.onAWindowsDisk || options.dropsAnEnd ? standing(`${standing(sent.slice(0, sent.lastIndexOf('/')))}${sent.slice(sent.lastIndexOf('/'))}`) : sent;
     const parent = at.slice(0, at.lastIndexOf('/'));
+    const header = (name: string) =>
+      options.looksAtNoCondition ? undefined : Object.entries(headers as Record<string, string>).find(([key]) => key.toLowerCase() === name)?.[1];
     asked.push(`${method} ${at.slice(ROOT.length)}`);
+    const beneath = options.overADiskWithoutCapitals ? [...files.keys()].filter((one) => one !== at && one.toLowerCase() === at.toLowerCase()) : [];
+    // It finds the file on its disk, and has one name more for it from then on.
+    if (beneath.length > 0 && !files.has(at) && method === 'HEAD') files.set(at, { text: files.get(beneath[0]!)!.text, etag: `"${(n += 1)}"` });
     const there = files.get(at);
-    if (method === 'DELETE') return say(files.delete(at) ? 204 : 404);
+    if (answersNothing.has(at.slice(ROOT.length + 1)) || answersNothing.has('everything')) return say(503);
+    // As a server does: with a version that is not the file's, or for a file that is gone, it removes nothing.
+    if (method === 'DELETE') {
+      if (header('if-match') !== undefined && header('if-match') !== there?.etag) return say(412);
+      for (const one of beneath) files.delete(one);
+      return say(files.delete(at) ? 204 : 404);
+    }
     if (method === 'MKCOL') return folders.has(at) || there ? say(405) : folders.has(parent) ? (folders.add(at), say(201)) : say(409);
     if (method === 'PUT') {
       if (!folders.has(parent)) return say(409, {}, '<d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns"><s:message>Parent node does not exist</s:message></d:error>');
-      const header = (name: string) => Object.entries(headers as Record<string, string>).find(([key]) => key.toLowerCase() === name)?.[1];
       if (header('if-none-match') === '*' && there) return say(412);
       if (header('if-match') !== undefined && header('if-match') !== there?.etag) return say(412);
-      files.set(at, { text: new TextDecoder().decode(body as Uint8Array), etag: `"${(n += 1)}"` });
+      const text = new TextDecoder().decode(body as Uint8Array);
+      files.set(at, { text, etag: options.versionOfContent ? `"${text}"` : `"${(n += 1)}"` });
+      for (const one of beneath) files.set(one, { text, etag: files.get(one)!.etag });
       return say(there ? 204 : 201, { etag: files.get(at)!.etag });
     }
-    if (method === 'HEAD') return there ? say(200, { etag: there.etag }) : say(404);
+    if (method === 'HEAD') return there ? say(200, options.tellsNoVersionLater ? {} : { etag: there.etag }) : say(404);
     if (method !== 'PROPFIND') return say(405);
     if (there) return say(207, {}, `<d:multistatus xmlns:d="DAV:">${entry(at, false)}</d:multistatus>`);
     if (!folders.has(at)) return say(404);
@@ -84,6 +119,12 @@ export function webdavFiles(
   return {
     asked,
     cannotList,
+    answersNothing,
+    /** Its owner throws a whole folder away there, with all that is in it. */
+    throwsAway: (folder: string): void => {
+      const goes = (at: string) => at === `${ROOT}/${folder}` || at.startsWith(`${ROOT}/${folder}/`);
+      for (const held of [files, folders]) for (const at of [...held.keys()]) if (goes(at)) held.delete(at);
+    },
     has: (path: string, text: string) => files.set(`${ROOT}/${path}`, { text, etag: `"${(n += 1)}"` }),
     /** Its owner takes a file away there, or gives it another name. */
     loses: (path: string) => files.delete(`${ROOT}/${path}`),

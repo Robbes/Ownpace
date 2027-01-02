@@ -244,7 +244,7 @@ const Confirm: React.FC = () => {
               <>
                 <DiscoveryCounts domains={domains} />
                 {/* Free space at the destination, once a count is in (0171 T9). */}
-                <DestinationSpaceLines mappingId={m.mappingId} enabled={domains.length > 0} onHolds={onSpaceHolds} />
+                <DestinationSpaceLines mappingId={m.mappingId} enabled={domains.length > 0} counted={domains} onHolds={onSpaceHolds} />
                 {/* HOW LONG (0154 T3 (a)), once a count is in: the data types
                     are the ones the count answered for, since the appliance's
                     status names none before a first pass. */}

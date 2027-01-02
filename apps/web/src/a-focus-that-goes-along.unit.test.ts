@@ -25,6 +25,7 @@ const LATER: Readonly<Record<string, readonly [number, string]>> = {
   'components/BroughtIntoView.tsx': [1, 'it waits until everything on the page is read'],
   'components/Layout.tsx': [1, 'the drawer slides in, and cannot take focus before it does'],
   'components/queues/DeleteAllPanel.tsx': [1, 'it listens for focus that leaves the dialog'],
+  'components/queues/OldCopiesPanel.tsx': [1, 'it listens for focus that leaves the question'],
   'components/queues/primitives.tsx': [1, 'the row may stay for a while after its answer'],
   'pages/Sharing.tsx': [1, 'it looks after each drawing whether the button is still there'],
 };

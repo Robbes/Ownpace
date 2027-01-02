@@ -173,12 +173,14 @@ describe('every 500 carries a reference', () => {
     // one-go press has never had. Twenty-seventh and twenty-eighth: many left
     // as they are with one press, 0164 T6, on Deletions and on Moves. They have
     // codes of their own beside the row's *keep*, because a piece of five
-    // hundred that did not land is another question than one row.)
+    // hundred that did not land is another question than one row.
+    // Twenty-ninth to thirty-first: the old copies of all files that moved,
+    // 0058 T31, which are how far they are, the order for them, and its end.)
     const source = readFileSync(join(SRC, 'routes/migrations/operating-routes.ts'), 'utf8');
     const codes = [...source.matchAll(/serverError\(res, '([a-z_]+)',/g)].flatMap((m) =>
       m[1] ? [m[1]] : [],
     );
-    expect(codes.length).toBe(28);
+    expect(codes.length).toBe(31);
     // Named, not counted: a Set-size comparison would report "18 !== 19" and
     // leave the next person to find WHICH two collided.
     const seen = new Set<string>();

@@ -24,10 +24,13 @@ import {
   copyingThe,
   failureSideOf,
   itemsHandled,
+  OLD_COPIES_IN_ONE_PASS_MS,
+  OLD_COPIES_UNTIL_IN_A_PASS_MS,
   passCounts,
+  removeOldCopiesAsOrdered,
   textToKeep,
 } from '@openmig/core';
-import { budgetPauseToReason, HALT_IN_WORDS, isWindowedDomain, loggableWords, leftOutInTheLog } from '@openmig/shared';
+import { budgetPauseToReason, HALT_IN_WORDS, isWindowedDomain, loggableWords, leftOutInTheLog, oldCopiesUnderWay } from '@openmig/shared';
 import {
   aRunRowForAMigrationGone,
   migrationIsGone,
@@ -160,6 +163,63 @@ async function autoApplyOpenRelocations(
       autoApplied: report.applied.length,
       leftForReview: report.leftForReview.length,
     });
+  });
+}
+
+/**
+ * THE OLD COPIES THAT SOMEBODY ORDERED WITH ONE PRESS (0058 T31), after a file pass: this edition's half of core's
+ * `removeOldCopiesAsOrdered`. Each removal has its receipt, as a press for one has, and the run log says how many.
+ */
+async function removeOrderedOldCopies(
+  tenantId: string,
+  mappingId: string,
+  runId: string,
+  deps: Pick<FileSyncDeps, 'ledger' | 'target' | 'stillTheAuthority' | 'cursors'>,
+  passBegan: number,
+): Promise<void> {
+  if (!deps.cursors) return;
+  const of = { cursors: deps.cursors, tenantId: tenantId as TenantId, mappingId: mappingId as MappingId };
+  if ((await oldCopiesUnderWay(of)) === undefined) return;
+  const [row] = await withTenant(pool, tenantId, (db) =>
+    db.select({ prefix: schemaPg.mailboxMapping.targetFolderPrefix }).from(schemaPg.mailboxMapping).where(eq(schemaPg.mailboxMapping.id, mappingId)),
+  );
+  const report = await removeOldCopiesAsOrdered(
+    {
+      ...of,
+      domain: 'file',
+      ledger: deps.ledger,
+      target: deps.target,
+      // Asked fresh, for each of them: after cutover none is removed.
+      stillTheAuthority: deps.stillTheAuthority,
+      ...(row?.prefix ? { targetFolderPrefix: row.prefix } : {}),
+      whyItStops: () => whyThisDataTypeStops(pool, of.tenantId, of.mappingId, 'file'),
+      onRemoved: async ({ naturalKeyHash, kind }) => {
+        await withTenant(pool, tenantId, (db) =>
+          db.insert(schemaPg.applyReceipt).values({
+            tenantId,
+            mappingId,
+            naturalKeyHash,
+            action: 'relocation',
+            state: 'applied',
+            finishedAt: new Date(),
+            kind,
+            reason: 'removed by one press of its owner for all old copies (workplan 0058 T31)',
+          }),
+        );
+      },
+    },
+    Math.min(Date.now() + OLD_COPIES_IN_ONE_PASS_MS, passBegan + OLD_COPIES_UNTIL_IN_A_PASS_MS),
+  );
+  if (report === undefined) return;
+  await withTenant(pool, tenantId, async (db) => {
+    await new RunStore(db).logEvent(
+      tenantId as TenantId,
+      runId,
+      'info',
+      `old copies of files that moved: ${report.removed} removed by one press, ${report.stayed} left where they are` +
+        (report.ended === 'goes_on' ? ', and the next pass goes on with the rest' : ''),
+      { domain: 'file', removed: report.removed, leftForReview: report.stayed, ...(report.because !== undefined ? { because: report.because } : {}) },
+    );
   });
 }
 
@@ -311,7 +371,8 @@ export const runDeltaSyncRun = leavesAReference(
      * a database round trip, and anchoring to the later of the two is the
      * direction that runs OVER the budget.
      */
-    const deadline = passDeadlineFrom(Date.now());
+    const passBegan = Date.now();
+    const deadline = passDeadlineFrom(passBegan);
 
     /**
      * A PASS FOR A MIGRATION THAT IS GONE ends here, without an error (the
@@ -968,6 +1029,8 @@ export const runDeltaSyncRun = leavesAReference(
               const toldToStop =
                 result.haltPause?.reason ?? (await whyThisDataTypeStops(pool, tenantId, mappingId, 'file'));
               if (toldToStop === null) {
+                // What a person ordered first, and then what goes by itself.
+                await removeOrderedOldCopies(tenantId, mappingId, runId, deps, passBegan);
                 await autoApplyOpenRelocations(tenantId, mappingId, runId, deps, passStartedAt);
               } else {
                 const told = HALT_IN_WORDS[toldToStop];

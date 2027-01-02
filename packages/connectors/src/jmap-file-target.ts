@@ -74,7 +74,9 @@ import type {
   UpsertResult,
   UpsertOptions,
   TargetReindexer,
+  StandsAs,
   TargetPresenceCheck,
+  TargetStandsAs,
   TargetEntry,
   RemovalResult,
   FileNodeRef,
@@ -271,8 +273,13 @@ interface TreeSnapshot {
   readonly directories: Map<string, FileNode>;
 }
 
-export class JmapFileTarget implements FileTargetWriter, TargetReindexer, TargetPresenceCheck {
+/** For how long it is taken that a folder is where it was: a run over thousands of files asks it for each of them. */
+const A_FOLDER_STANDS_FOR_MS = 30_000;
+
+export class JmapFileTarget implements FileTargetWriter, TargetReindexer, TargetPresenceCheck, TargetStandsAs {
   private readonly config: JmapFileTargetConfig;
+  /** Where a folder is, as `folderNow` found it. */
+  private readonly foldersNow = new Map<string, { readonly at: number; readonly path: Promise<string | undefined> }>();
   private accountId: string | null = null;
   private apiUrl: string | null = null;
   private authHeader: string | null = null;
@@ -1239,18 +1246,18 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
 
   /** The fingerprint itself, with nothing caught: see `storedNodeVersion` for what it is. */
   private async fingerprintOf(targetId: string): Promise<string | undefined> {
+    const node = await this.nodeNow(targetId);
+    return node ? fingerprintOfNode(node) : undefined;
+  }
+
+  /** One node as the server has it now. */
+  private async nodeNow(id: string): Promise<FileNode | undefined> {
     const response = await this.apiRequest<NodeGetResponse>('FileNode/get', {
       accountId: this.accountId,
-      ids: [targetId],
+      ids: [id],
       properties: [...this.wire.properties],
     });
-    const node = response.list?.[0];
-    if (!node) return undefined;
-    // `id` is excluded: it is the server's handle, not part of what the node
-    // says about its content, and including it would make the fingerprint
-    // agree with itself for the wrong reason.
-    const { id: _id, ...rest } = node;
-    return createHash('sha256').update(canonicalJson(rest)).digest('hex');
+    return response.list?.[0];
   }
 
   /**
@@ -1280,6 +1287,45 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
       `FileNode/get said neither that ${targetId} exists nor that it does not, so the target ` +
         'cannot confirm the copy is there. Nothing was removed.',
     );
+  }
+
+  /**
+   * Is the node still what was written, and where? (`TargetStandsAs`, 0058 T31.) By the fingerprint that every write records. A read that
+   * fails throws. One that finds no node asks `hasItem`, which tells a node that is gone from an answer that says nothing.
+   *
+   * A node knows the folder that it is in, and not where that one is. Whoever throws a whole folder away moves it under their trash, and each
+   * file in it is as it was. So the folders above it have to be those of its path, and its name the one in it.
+   */
+  async standsAs(targetId: string, recordedVersion: string | undefined, path?: string): Promise<StandsAs> {
+    await this.ensureConnected();
+    const node = await this.nodeNow(targetId);
+    if (node === undefined) return (await this.hasItem(targetId)) ? 'unknown' : 'gone';
+    if (recordedVersion === undefined) return 'unknown';
+    if (fingerprintOfNode(node) !== recordedVersion) return 'changed';
+    if (path === undefined) return 'unknown';
+    const its = normalizeRelativePath(path);
+    return node.name === lastSegment(its) && (await this.folderNow(node.parentId ?? null)) === parentPathOf(its) ? 'written' : 'changed';
+  }
+
+  /** The path of a folder as it is now, by the folders above it, and nothing where one of them is gone. */
+  private folderNow(id: string | null): Promise<string | undefined> {
+    if (id === null) return Promise.resolve('');
+    const known = this.foldersNow.get(id);
+    if (known && Date.now() - known.at < A_FOLDER_STANDS_FOR_MS) return known.path;
+    const path = (async () => {
+      const chain = new Map<string, FileNodeRef>();
+      for (let at: string | null = id; at !== null && !chain.has(at); ) {
+        const node = await this.nodeNow(at);
+        if (typeof node?.name !== 'string') return undefined;
+        chain.set(at, { id: at, name: node.name, parentId: node.parentId ?? null });
+        at = node.parentId ?? null;
+      }
+      const found = reconstructFileNodePath(id, chain);
+      return found.ok ? found.path : undefined;
+    })();
+    path.catch(() => this.foldersNow.delete(id));
+    this.foldersNow.set(id, { at: Date.now(), path });
+    return path;
   }
 
   // ---------------------------------------------------------------------
@@ -1430,6 +1476,14 @@ function lastSegment(path: string): string {
 /** `''` is the account root, which is `parentId: null` on the wire. */
 function parentIdFor(nodeId: string): string | null {
   return nodeId === '' ? null : nodeId;
+}
+
+/**
+ * What a write records of a node, to know later whether somebody changed it. `id` is left out: it is the server's handle, not part of what the
+ * node says about its content, and with it the fingerprint would agree with itself for the wrong reason.
+ */
+function fingerprintOfNode({ id: _id, ...rest }: FileNode): string {
+  return createHash('sha256').update(canonicalJson(rest)).digest('hex');
 }
 
 /** JSON with object keys sorted at every depth, so equal nodes hash equal. */

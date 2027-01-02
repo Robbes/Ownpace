@@ -7874,7 +7874,7 @@ describe('a calendar shared again in the new account, on a phone (0171 T7)', () 
       const rowOf = (who: string) => page.getByRole('listitem').filter({ hasText: 'Agenda' }).filter({ hasText: who });
       await rowOf('anna').waitFor({ timeout: 15_000 });
       await expectItFitsAPhone(page, 'the sharing list with a calendar');
-      expect(await rowOf('koor').innerText()).toContain('een groep had deze toegang, niet één persoon');
+      expect(await rowOf('koor').innerText()).toContain('Een groep had deze toegang, niet één persoon');
       expect(await rowOf('koor').getByRole('button', { name: 'Delen in het nieuwe account' }).count()).toBe(0);
 
       // One press shares nothing; it says what the second does.
@@ -11954,6 +11954,90 @@ describe('Deletions and Failures, rows first, on a phone, in Dutch (0189 T14, F1
     } finally {
       delete FIXTURES[QUEUE];
       delete FIXTURES[LEAVE_ALL];
+    }
+  });
+
+  /**
+   * AND ONE PRESS REMOVES ALL OLD COPIES (workplan 0058 T31). An order that the
+   * migration's passes carry out, so the page says how far it is. The unit tests
+   * hold what is sent and every way in which it ends. What only a browser shows
+   * is the question on a phone, a real double click that is no answer, and the
+   * keyboard from the press to the line that says what became of it.
+   */
+  it('Moves: one press removes all old copies, asks first, and says how far it is and what came of it (0058 T31)', async () => {
+    const QUEUE = `GET /api/migrations/${MAPPING}/moves`;
+    const DOOR = `/api/migrations/${MAPPING}/moves/old-copies`;
+    const rows = ['strand.jpg', 'duinen.jpg', 'haven.jpg'].map((displayName, i) => ({
+      naturalKeyHash: String(i + 1).repeat(64),
+      domain: 'file',
+      // The folder as its two copies stand in: one name, in other capitals.
+      from: '2016/foto’s',
+      to: '2016/Foto’s',
+      displayName,
+      toDisplayName: displayName,
+      toNaturalKeyHash: String(i + 4).repeat(64),
+      recordedAt: `2027-01-01T08:00:0${i}.000Z`,
+      sameFile: true,
+    }));
+    const order = (more: object) => ({ orderedAt: '2027-01-02T10:00:00.000Z', count: 3, removed: 0, stayed: [], state: 'going', ...more });
+    const list = (open: unknown[], oldCopies?: unknown) => ({
+      [MAPPING]: { migrationStatus: 'active', afterCutover: [], open, acknowledged: [], whatThisMeans: MOVES_MEANING, howToResolve: MOVE_GUIDANCE, ...(oldCopies ? { oldCopies } : {}) },
+    });
+    FIXTURES[QUEUE] = list(rows);
+    FIXTURES[`POST ${DOOR}`] = new FromBody(() => {
+      FIXTURES[`GET ${DOOR}`] = { oldCopies: order({ removed: 1 }) };
+      return new Answer(202, {}, { oldCopies: order({}) });
+    });
+    const [missesBefore, sentBefore] = [apiMisses.length, apiBodies.length];
+    try {
+      const l = await open(`/mappings/${MAPPING}/moves`, { locale: 'nl', phone: true });
+      const { page } = l;
+      const press = page.getByRole('button', { name: 'Verwijder alle oude kopieën (3)', exact: true }); // moves.removeAll
+      await press.waitFor({ timeout: 15_000 });
+      // moves.capitals.many
+      await page.getByText(/^Bij 3 hiervan verschillen alleen hoofdletters/).waitFor({ timeout: 5_000 });
+      const first = page.getByRole('listitem').filter({ hasText: 'strand.jpg' });
+      expect(await first.innerText()).toContain('/2016/foto’s/strand.jpg');
+      expect(await first.innerText()).toContain('/2016/Foto’s/strand.jpg');
+      await expectItFitsAPhone(page, 'Moves, with one press for all old copies');
+
+      await press.focus();
+      await page.keyboard.press('Enter');
+      const question = page.getByRole('alertdialog', { name: 'Deze 3 oude kopieën verwijderen in het nieuwe account?' }); // moves.removeAll.question
+      await question.waitFor({ timeout: 5_000 });
+      const no = question.getByRole('button', { name: 'Annuleren' }); // moves.removeAll.no
+      await expect.poll(() => no.evaluate((el) => el === document.activeElement), { timeout: 5_000 }).toBe(true);
+      await expectItFitsAPhone(page, 'the question before all old copies are removed');
+      const yes = question.getByRole('button', { name: 'Verwijder 3' }); // moves.removeAll.yes
+      await yes.dblclick();
+      expect(await question.count(), 'a double click answered the question').toBe(1);
+      expect(apiBodies.slice(sentBefore)).toEqual([]);
+      await page.waitForTimeout(CONFIRM_GUARD_MS + 100);
+      await yes.focus();
+      await page.keyboard.press('Enter');
+
+      const said = page.locator('[data-old-copies] [role="status"]');
+      await page.getByText('Ownpace verwijdert de oude kopieën in het nieuwe account.').waitFor({ timeout: 10_000 }); // moves.removeAll.going
+      await expect.poll(() => said.evaluate((el) => el === document.activeElement), { timeout: 5_000 }).toBe(true);
+      expect(apiBodies.slice(sentBefore)).toEqual([{ key: `POST ${DOOR}`, body: { count: 3, upTo: '2027-01-01T08:00:02.000Z' } }]);
+      await page.getByText('Tot nu toe 1 van de 3.', { exact: true }).waitFor({ timeout: 10_000 }); // moves.removeAll.soFar
+      expect(await first.getByRole('button').count(), 'a row has a button while they are being removed').toBe(0);
+      await expectItFitsAPhone(page, 'Moves, while the old copies are being removed');
+
+      const ended = order({ removed: 2, state: 'done', endedAt: '2027-01-02T10:09:00.000Z', stayed: [{ code: 'edited_on_target', count: 1 }] });
+      FIXTURES[QUEUE] = list(rows.slice(2), ended);
+      FIXTURES[`GET ${DOOR}`] = { oldCopies: ended };
+      await page.getByText('2 oude kopieën zijn verwijderd in het nieuwe account.').waitFor({ timeout: 10_000 }); // moves.removeAll.removed.many
+      await page.getByRole('heading', { name: /^Wacht op u\s*\(1\)/ }).waitFor({ timeout: 10_000 }); // queue.waitingOnYou
+      expect(await l.text()).toContain('1 oude kopie is blijven staan:'); // moves.removeAll.left.one
+      await expectItFitsAPhone(page, 'Moves, after the old copies were removed');
+
+      await l.settled();
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Moves, all old copies removed, on a phone');
+      await page.close();
+    } finally {
+      for (const key of [QUEUE, `GET ${DOOR}`, `POST ${DOOR}`]) delete FIXTURES[key];
     }
   });
 

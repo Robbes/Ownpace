@@ -35,6 +35,8 @@ import {
   applyDeletion,
   applyRelocation,
   autoApplyRelocations,
+  OLD_COPIES_IN_ONE_PASS_MS,
+  removeOldCopiesAsOrdered,
   type ApplyDeletionOutcome,
   failureSideOf,
   categoryOfAnAccountsFailure,
@@ -50,6 +52,7 @@ import {
   fileNaturalKeyHash,
   budgetPauseToReason,
   HALT_IN_WORDS,
+  oldCopiesUnderWay,
   type BudgetPause,
   type HaltPause,
   type PassStopReason,
@@ -74,6 +77,7 @@ import {
   DOMAIN_CONFIG_KEY,
   mailFolderLeftOut,
   notOwnedInTheCount,
+  saysHowLargeAFolderIs,
   type CalendarFolder,
   type MailFolder,
 } from '@openmig/shared';
@@ -927,9 +931,27 @@ export async function runAllDomains(
           // hears. Only when there is an apply to withhold, so a mapping that
           // never opted in pays nothing for it, and only when somebody handed
           // the question in.
-          if (config.autoApplyRelocations === true) {
+          //
+          // And before that the old copies that somebody ordered with one press (0058 T31), by the same rule.
+          const mine = deps.cursors === undefined ? undefined : { cursors: deps.cursors, tenantId, mappingId };
+          const ordered = mine !== undefined && (await oldCopiesUnderWay(mine)) !== undefined;
+          if (config.autoApplyRelocations === true || ordered) {
             const toldToStop = haltPause?.reason ?? (whyItStops ? await whyItStops('file') : null);
-            if (toldToStop === null) {
+            if (toldToStop === null && ordered && mine !== undefined) {
+              await removeOldCopiesAsOrdered(
+                {
+                  ...mine,
+                  domain: 'file',
+                  ledger: deps.ledger,
+                  target: deps.target,
+                  stillTheAuthority: deps.stillTheAuthority,
+                  ...(whyItStops ? { whyItStops: () => whyItStops('file') } : {}),
+                  ...(config.targetFolderPrefix !== undefined ? { targetFolderPrefix: config.targetFolderPrefix } : {}),
+                },
+                Date.now() + OLD_COPIES_IN_ONE_PASS_MS,
+              );
+            }
+            if (toldToStop === null && config.autoApplyRelocations === true) {
               await autoApplyRelocations(
                 {
                   tenantId,
@@ -948,7 +970,8 @@ export async function runAllDomains(
                 },
                 passStartedAt,
               );
-            } else {
+            }
+            if (toldToStop !== null) {
               log.info(
                 `[Worker] file: relocation auto-apply not run, because ${HALT_IN_WORDS[toldToStop]}: ` +
                   'removing an old copy on the target is work too. The moves stay open, and a later ' +
@@ -1295,16 +1318,24 @@ export async function discoverAllDomains(
         const reindexer = asReindexer<CountableTarget>(opened.target);
         const sourceKeys = reindexer ? new Set<string>() : undefined;
 
+        // A 90-day migration counts its window (workplan 0170 §3.2).
+        const window = discoveryWindowFor(domain, config.recentOnly);
+        const source = opened.source;
         const discovery = await discoverSource(
-          opened.source as Parameters<typeof discoverSource>[0],
+          source as Parameters<typeof discoverSource>[0],
           {
             itemBytes,
-            // A 90-day migration counts its window (workplan 0170 §3.2).
-            ...((window) => (window ? { window } : {}))(discoveryWindowFor(domain, config.recentOnly)),
+            ...(window ? { window } : {}),
             // Mail in Trash and Spam is counted apart, as the pass leaves it
             // behind: by the mapping file's own answer where it has one.
             ...(domain === 'email'
               ? { isExcluded: (folder: unknown) => mailFolderLeftOut(folder as MailFolder, config.excludeSpecialUse) }
+              : {}),
+            // Microsoft's listing of mail gives no size, so its folders are
+            // asked for theirs (0171 T14). Not where only the last 90 days are
+            // copied: that is less than a folder holds.
+            ...(domain === 'email' && !window && saysHowLargeAFolderIs(source)
+              ? { folderBytes: (folder: unknown) => source.bytesIn(folder as MailFolder) }
               : {}),
             // And a calendar somebody else shares, as the pass leaves it (0171 T6).
             ...(domain === 'calendar'

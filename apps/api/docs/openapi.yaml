@@ -7024,6 +7024,14 @@ paths:
         and `to` both `Docs`. Read from the rows, never stored for this;
         absent on a row from before a name or a path was recorded.
         `naturalKeyHash` stays the handle.
+
+        For a file `from` and `to` name the folder as its copy stands there,
+        where that differs from the folder's own name in capitals alone.
+        `sameFile` is on a relocation whose two copies are of one file beyond
+        doubt: both written by this migration, with one number in the old
+        account and the same content. The press for all old copies is for
+        those rows, and `oldCopies` says how far the last one is (workplan
+        0058 T31).
       responses:
         '200':
           description: The move queue.
@@ -7039,8 +7047,9 @@ paths:
         The keep route below, for up to 500 items in one request (workplan 0164
         T6). Each is decided by that route's own rule: a move that was decided
         already, or undone in the old account, is passed over, and so is a key
-        of another migration. Nothing changes on either side. There is no such
-        request that removes old copies.
+        of another migration. Nothing changes on either side. To remove old
+        copies there is another press, and it names no keys
+        (`.../moves/old-copies`).
       requestBody:
         required: true
         content:
@@ -7066,6 +7075,105 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /api/migrations/{mappingId}/moves/old-copies:
+    parameters:
+      - $ref: '#/components/parameters/MappingId'
+    get:
+      tags: [Operating]
+      summary: How far the removal of all old copies is
+      description: |
+        The last press for the old copies of all files that moved (workplan
+        0058 T31), as `oldCopies`. Absent where nobody pressed it.
+      responses:
+        '200':
+          description: How far it is.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OldCopiesResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Operating]
+      summary: Remove the old copies of all files that moved, with one press
+      description: |
+        ADR-0030, as amended 2027-01-02. For the open rows of the queue that
+        carry `sameFile`: this migration wrote both copies, the old account
+        gives the file one number, and what is in both is the same. So a file
+        that somebody keeps in two folders is never among them.
+
+        It is an order, and the next passes carry it out after they have read
+        the files: one copy after another, each through every check of the
+        press for one (`.../moves/{hash}/apply`) but the one of how many moved
+        at once, which asks whether the pairs are right. An old copy goes only
+        while the new one is as this migration wrote it, and while the two are
+        surely two files. What is refused stays on the queue, and is counted by
+        its code.
+
+        `count` and `upTo` say what was on the page: how many such rows, and
+        the latest `recordedAt` among them. Where that is not so any more,
+        nothing is ordered (`list_changed`). A press while one is going is
+        answered with that one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OldCopiesAsked' }
+      responses:
+        '202':
+          description: Ordered, or going already. A pass was asked for.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OldCopiesResponse' }
+        '400':
+          description: No whole number above zero, or no time (`count_required`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: |
+            Nothing was ordered. Files are past their cutover
+            (`after_cutover`), or the queue of deletions looks like a mistake
+            of the old account (`mass_deletion_suspected`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: |
+            Nothing was ordered. The queue changed since it was read
+            (`list_changed`). Or no pass copies the files of this migration
+            now: it is paused (`paused`), files were stopped or are finished
+            (`not_running`), its grant was taken back (`grant_withdrawn`), the
+            organisation was closed (`account_closed`, `AccountClosed`), or an
+            operator holds it (`organisation_held`) or everybody
+            (`platform_held`, `PlatformHeld`). `anyOf`, not `oneOf`: those two
+            bodies are an `Error` too.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - { $ref: '#/components/schemas/Error' }
+                  - { $ref: '#/components/schemas/PlatformHeld' }
+                  - { $ref: '#/components/schemas/AccountClosed' }
+  /api/migrations/{mappingId}/moves/old-copies/stop:
+    parameters:
+      - $ref: '#/components/parameters/MappingId'
+    post:
+      tags: [Operating]
+      summary: Stop the removal of all old copies
+      description: |
+        Nothing more goes after the copy that is being removed. What is gone
+        stays gone, and the other rows stay on the queue. Where none is going,
+        the last one is the answer.
+      responses:
+        '200':
+          description: How far it came.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OldCopiesResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/migrations/{mappingId}/moves/{hash}/keep:
     parameters:
       - $ref: '#/components/parameters/MappingId'
@@ -14675,6 +14783,53 @@ components:
           maxItems: 500
           items: { type: string, pattern: '^[0-9a-f]{64}$' }
       required: [action, naturalKeyHashes]
+
+    OldCopiesAsked:
+      type: object
+      description: |
+        Which old copies one press is for (workplan 0058 T31): those of the
+        open rows with `sameFile` that were on the page.
+      properties:
+        count: { type: integer, minimum: 1, description: How many there are. }
+        upTo: { type: string, format: date-time, description: The latest `recordedAt` among them. }
+      required: [count, upTo]
+
+    OldCopiesResponse:
+      type: object
+      properties:
+        oldCopies:
+          type: object
+          properties:
+            orderedAt: { type: string, format: date-time }
+            count: { type: integer, minimum: 1, description: How many it is for. }
+            removed: { type: integer, minimum: 0, description: How many are gone from the new account. }
+            stayed:
+              type: array
+              description: |
+                How many stay, by why: a refusal's code as for one move, or
+                `no_answer` where the new account said nothing.
+              items:
+                type: object
+                properties:
+                  code: { type: string }
+                  count: { type: integer, minimum: 1 }
+                required: [code, count]
+            state: { type: string, enum: [going, done, stopped] }
+            stoppedBecause:
+              type: string
+              description: |
+                Why it ended before each was asked about: `stopped_by_hand`,
+                `no_answer` several times in a row, `not_running` where the
+                migration is finished, or the code of a refusal that is about
+                all of them.
+            endedAt: { type: string, format: date-time }
+            waits:
+              type: boolean
+              description: |
+                `true` on one that is going while no pass copies files: the
+                migration is paused, or its files were stopped. It goes on
+                once one does. Absent otherwise.
+          required: [orderedAt, count, removed, stayed, state]
 
     VerificationRunReport:
       type: object

@@ -207,7 +207,8 @@ export const en = {
   // replacement: opening a folder shows the very same rows with the very same
   // presses, and anything that differs from its folder never goes under a lid
   // at all.
-  'sharing.group.items': 'items',
+  'sharing.group.items.one': '1 item',
+  'sharing.group.items.many': '{count} items',
   'sharing.group.unnamedFolder': 'One folder (not itself shared)',
   // A folder we have no name for is identified by something inside it, and the
   // grant set is said in WORDS: `grantee:role` is the comparison key, and the
@@ -224,6 +225,11 @@ export const en = {
   // folder the moment it lands, so every address is shown, editable and
   // confirmed before it is offered at all (ADR-0032 §6, at folder scale).
   'sharing.group.applyFolder': 'Share this folder in the new account',
+  // Where the folder itself is not shared, the same press shares each of these
+  // items and never the folder around them, which holds more than is listed
+  // (2027-01-02). So it does not say that it shares the folder.
+  'sharing.group.applyItems.one': 'Share this item in the new account',
+  'sharing.group.applyItems.many': 'Share these items in the new account',
   'sharing.group.applyFolderArmed': 'Press again to invite them all',
   'sharing.group.confirmFirst': 'First check each address: one press invites them all.',
   'sharing.group.confirmFirst.why':
@@ -550,7 +556,8 @@ export const nl: Record<keyof typeof en, string> = {
   'sharing.state.doneManual': 'handmatig gedaan',
   'sharing.state.skipped': 'overgeslagen',
   'sharing.loadFailed': 'De deel-checklist kon niet worden gelezen.',
-  'sharing.group.items': 'items',
+  'sharing.group.items.one': '1 item',
+  'sharing.group.items.many': '{count} items',
   'sharing.group.unnamedFolder': 'Eén map (zelf niet gedeeld)',
   'sharing.group.holds': 'bevat',
   'sharing.group.sharedWith': 'Gedeeld met',
@@ -559,6 +566,8 @@ export const nl: Record<keyof typeof en, string> = {
   'sharing.group.skipAll': 'Alles overslaan',
   'sharing.group.applyInside': 'Open de map om items in het nieuwe account te delen.',
   'sharing.group.applyFolder': 'Deze map delen in het nieuwe account',
+  'sharing.group.applyItems.one': 'Dit item delen in het nieuwe account',
+  'sharing.group.applyItems.many': 'Deze items delen in het nieuwe account',
   'sharing.group.applyFolderArmed': 'Bevestig nogmaals om iedereen uit te nodigen',
   'sharing.group.confirmFirst': 'Controleer elk adres voordat u ze allemaal uitnodigt.',
   'sharing.group.confirmFirst.why':

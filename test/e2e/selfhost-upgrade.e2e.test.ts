@@ -31,8 +31,8 @@
  *
  * THREE SCANS UNDER ONE MESSAGE-ID (workplan 0092 T17) lie in the source before the
  * released appliance starts. A release before alpha.61 has one row for the three, whatever it
- * wrote: alpha.60 brings one of them and passes the others by in silence, alpha.27 writes all
- * three and knows of one. This build reads all mail from its beginning once after such an
+ * wrote: alpha.60 brings one of them and passes the others by in silence, alpha.27 writes those
+ * that are on their way together, two or all three, and knows of one. This build reads all mail from its beginning once after such an
  * upgrade. It brings what was passed by, and finds what stands there already. From alpha.61 on
  * the release before has a row for each, and then none of the counts changes.
  *
@@ -332,7 +332,9 @@ describe('the upgrade gate: the previous release, with data, upgraded in place t
       expect(rows.length, `the released appliance's ledger has no ${domain} row`).toBeGreaterThan(0);
     }
     console.log(`[upgrade] of three scans with one Message-ID the release brought ${broughtByTheRelease.join(', ') || 'none'}`);
-    expect([1, 3], 'one of the scans, or all of them').toContain(broughtByTheRelease.length);
+    // One at least. A release from before 0092 T17 takes a scan for one that it has once the row of another one is written. It copies
+    // several at once, so it brings as many as are on their way together: one, all three, and two on a night of 2027-01-02.
+    expect(broughtByTheRelease.length, 'the scans that the release brought').toBeGreaterThan(0);
   });
 
   it("this build starts on the released appliance's database, and its migrations apply on top", () => {

@@ -30,6 +30,7 @@ import type {
   SourceConnector,
   TrashListing,
 } from '@openmig/shared';
+import { saysHowLargeAFolderIs } from '@openmig/shared';
 import {
   MarkedOnlyCalendar,
   MarkedOnlyContacts,
@@ -267,6 +268,12 @@ describe('mail', () => {
     expect('countMessages' in bare).toBe(false);
     expect(bare.markedOnly).toBe(true);
     expect(bare.marker).toBe(MARKER);
+  });
+
+  it('does not say how large a folder is, where the source under it does: that is not the size of the marked mail in it (0171 T14)', () => {
+    const graph = Object.assign(inner([]), { bytesIn: async () => 3_400_000_000 });
+    expect(saysHowLargeAFolderIs(graph)).toBe(true);
+    expect(saysHowLargeAFolderIs(new MarkedOnlyMail(graph, MARKER))).toBe(false);
   });
 });
 

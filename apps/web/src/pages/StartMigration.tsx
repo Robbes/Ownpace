@@ -4149,7 +4149,7 @@ const MigrationCheck: React.FC<{
         ackId={`start-ack-${mappingId}`}
       />
       {/* Free space at the destination, once the count (the need) is in. */}
-      <DestinationSpaceLines mappingId={mappingId} enabled={!count.stillCounting} onHolds={onSpaceHolds} />
+      <DestinationSpaceLines mappingId={mappingId} enabled={!count.stillCounting} counted={count.domains} onHolds={onSpaceHolds} />
       {count.countUnfinished && (
         <p className="mt-2 text-sm text-amber-700" role="note">
           {t('confirm.countUnfinished')}

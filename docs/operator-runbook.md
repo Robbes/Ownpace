@@ -2044,7 +2044,8 @@ COPY (
          CASE WHEN NOT w.the_persons THEN regexp_replace(i.collection, '^([=+@\t\r-])', '''\1') END AS collection,
          CASE WHEN NOT w.the_persons THEN regexp_replace(i.natural_key, '^([=+@\t\r-])', '''\1') END AS item,
          CASE WHEN NOT w.the_persons THEN regexp_replace(i.display_name, '^([=+@\t\r-])', '''\1') END AS name,
-         CASE WHEN i.status = 'adopted' AND jsonb_typeof(i.target_ref->'taken') = 'string' THEN 'not copied: another file has its name there' ELSE
+         CASE WHEN i.status = 'adopted' AND jsonb_typeof(i.target_ref->'taken') = 'string' THEN 'not copied: another file has its name there'
+              WHEN i.status = 'tombstoned' AND i.deletion_applied_at IS NULL THEN 'yours since: you changed or removed our copy there' ELSE
          CASE i.status
            WHEN 'copied'         THEN 'copied'
            WHEN 'updated'        THEN 'updated'
@@ -2085,8 +2086,11 @@ COPY (
          CASE WHEN NOT w.the_persons THEN to_char(i.last_synced_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS last_copied_at,
          CASE WHEN NOT w.the_persons THEN regexp_replace(i.repaired, '^([=+@\t\r-])', '''\1') END AS repaired,
          CASE
+           -- The app's own list leaves these out: a try that is over, and a file that gave its name to another one.
+           WHEN i.status = 'superseded' OR (i.superseded_by_natural_key_hash IS NOT NULL
+            AND (i.status = 'left_behind' OR (i.status = 'tombstoned' AND i.deletion_applied_at IS NULL))) THEN NULL
            WHEN i.confirmed_answer = 'unreachable' AND a.about_it THEN 'unchecked'
-           WHEN i.status IN ('pending', 'skipped', 'failed', 'left_behind', 'superseded') THEN 'never-placed'
+           WHEN i.status IN ('pending', 'skipped', 'failed', 'left_behind') THEN 'never-placed'
            WHEN i.status = 'adopted' AND jsonb_typeof(i.target_ref->'taken') = 'string' AND i.target_ref->>'taken' <> ''
             AND i.deletion_reported_at IS NULL AND i.deletion_trashed_at IS NULL AND i.moved_to_collection IS NULL
             AND i.absent_passes < 2 THEN 'name-taken'
@@ -2237,6 +2241,7 @@ delete `$D` and start step 2 again. The files, and their columns:
   when the target was asked. `unchecked` with no `checked_at` is an item no
   confirmation pass has reached, or one that was copied again since it was
   checked.
+  Empty for a row that the list leaves out: a try that is over, and a file that gave its name to another one.
 - `summary.csv` takes the place of the completion report's counts, which only a
   member can download: its `items` add up, per migration, to the `items` of that
   migration's file.
@@ -2931,7 +2936,7 @@ identical; only how you reach it differs:
 ## Items that would not migrate
 
 One unmigratable item does not stop its domain: the pass records it, steps over
-it and carries on. Failures are retried automatically for 5 attempts, then park
+it and carries on. Failures are retried automatically for 5 attempts in a row, then park
 and wait for a person.
 
 Two kinds of item stand here since 2026-12-23 that no queue showed before: a
@@ -3500,8 +3505,20 @@ Two answers for every move, and a third that exists only for one kind:
   is refused while it is true. A relocation whose old copy was already removed
   through Deletions is not open: it reads *Old copy removed* under *Already
   decided*, and is not counted (workplan 0164). If the reorganisation is real (you moved a big
-  folder), press *Leave them all where they are*, which closes the entries with
-  `keep`, and remove the old copies in the target system yourself.
+  folder), *all at once* below is for it. Where that is not offered, press *Leave them all where they
+  are*, which closes the entries with `keep`, and remove the old copies in the target system yourself.
+- **apply, all at once** (`POST /mappings/{id}/moves/old-copies`, *Remove all old copies* on the page;
+  workplan 0058 T31) — for the rows with `sameFile`: both copies are this migration's, the old account
+  gives the file one number, and what is in them is the same. The body says what was on the page:
+  `count`, how many of those rows, and `upTo`, the latest `recordedAt` among them. It is an order: the
+  next passes remove them at the end of their reading, one by one, each through the checks of the
+  press for one but the breaker above. An old copy goes only while the new one is as we wrote it, here and
+  for the press for one: one that somebody changed or replaced there is `relocation_unconfirmed`. So is
+  one whose two names can be one file there, on a server that does not keep names apart which differ only
+  in capitals, as a Windows or a Mac disk: then the old copy is the new one. `GET` on the same path says how far it is, and
+  `POST …/old-copies/stop` ends it between two. What is refused stays on the list, and the answer counts
+  it by its code; `no_answer` is a file about which the target said nothing. Folders that are left
+  empty stay. The appliance's log and the managed run's own log have a line for each pass.
 
 Three things worth knowing. For **files** the item is keyed by its path, so the
 pass that first sees the move has already copied the file to its new path — the

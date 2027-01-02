@@ -99,6 +99,12 @@ export function newAccount() {
       after.write?.(path);
       return say(there ? 204 : 201, '', { headers: { etag: files.get(path)!.etag } });
     }
+    if (o.method === 'DELETE') {
+      if (!there) return say(404);
+      if (header('if-match') !== undefined && header('if-match') !== there.etag) return say(412);
+      files.delete(path);
+      return say(204);
+    }
     return say(501);
   };
   return {

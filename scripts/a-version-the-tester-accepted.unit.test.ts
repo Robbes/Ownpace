@@ -431,13 +431,19 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // Die is waarschijnlijk de laatste keer dat dit kan/ we dit zo doen." So §8 gains it in both
   // languages. Workplan 0139 has the day and these words.
   // And once more that day with the other four, without the list (the comment above the alpha pins).
+  // TERMS RE-PINNED UNDER 1.0 on 2027-01-02, for one page's name (workplan 0058 T31). §2 says that
+  // nothing is removed at the target unless the customer approves it on the migration's *Deletions*
+  // page. The *Moves* page has such a press too, for the old copy of a file that moved, and since
+  // that day one for all of them, and the terms did not name it. Asked whether to add it in both
+  // languages, with both texts staying at 1.0, the owner answered: "Yes, add the verplaatsingen and
+  // stick with version 1.0". Workplan 0139 has the day and these words.
   'terms.md@1.0': {
-    words: '631cc44012b04f732f89886aa8dc5575f0b587da0f5b13aa35672a9a7011799e',
-    kept: { by: 'the owner', on: '2026-12-30', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
+    words: 'c0d7519ec79ec457d1efa876efc66a9e813862837729d1600db4153e705ef951',
+    kept: { by: 'the owner', on: '2027-01-02', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   'terms.nl.md@1.0': {
-    words: '6d03f32be83f3a84d6269e31379b40f0856db400836aab12c69a617a0b146652',
-    kept: { by: 'the owner', on: '2026-12-30', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
+    words: '74c0c9fb55cca62f9d9a70947c8be2602f64aadfea35ccb611ad1e5da4274c03',
+    kept: { by: 'the owner', on: '2027-01-02', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
 };
 

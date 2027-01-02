@@ -65,8 +65,15 @@ import {
   failureGroupEffect,
   manyToKeep,
   movesKeptEffect,
+  OLD_COPIES_NOT_RUNNING,
+  oldCopiesAsked,
+  readOldCopiesOrder,
   shareDecisionAsked,
   sourceStillDecides,
+  stepFrom,
+  stopOldCopies,
+  tellOldCopies,
+  withdrawOldCopies,
   type DiscoveryDomain,
   type GroupDecisionAccepted,
   type ManyKeptAccepted,
@@ -123,11 +130,14 @@ import type {
   MappingId,
   TenantId,
   NotificationLocale,
+  OldCopiesResponse,
 } from '@openmig/shared';
 import { authenticate, getDbPool, requireRole, withTenantDb } from '../../middleware/auth.ts';
 import { enqueueFailedSentence, enqueueUnlessHeld } from '../../enqueue-unless-held.ts';
 import { goesOnInTheQueue } from '../../job-runner.ts';
 import { resolveConfirmationJob } from './job-resolution.ts';
+import { freePaceRefusal } from './free-pace.ts';
+import { enqueueAPass, mayRunAPass } from './sync-now.ts';
 import {
   announceByHandShares,
   applyAllOpenShareGrants,
@@ -136,6 +146,7 @@ import {
   asJudgedNow,
   evaluateApplyDeletion,
   evaluateApplyRelocation,
+  pressForOldCopies,
   markShareGrant,
   inTheTenseOfNow,
   lastSharingReading,
@@ -373,6 +384,16 @@ router.get('/:mappingId/deletions', authenticate, async (req: AuthenticatedReque
   }
 });
 
+/** The last order for the old copies of this migration's files that moved, how far a pass is with it, and whether one still can be. */
+const oldCopiesOrderOf = (s: Scoped) =>
+  withTenantDb(s.tenantId, pool(), async (db) => {
+    const of = { cursors: new PgCursorStore(db), tenantId: s.tenantId as TenantId, mappingId: s.mappingId as MappingId };
+    const order = await readOldCopiesOrder(of);
+    if (order?.state !== 'going') return order;
+    const phases = await readPathPhases(db, s.tenantId, s.mappingId);
+    return tellOldCopies(of, order, { decides: sourceStillDecides(phases, 'file'), runs: 'run' in stepFrom(phases, 'file'), finished: s.lifecycle === 'done' }, new Date());
+  });
+
 router.get('/:mappingId/moves', authenticate, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const s = await scope(req, res);
@@ -380,6 +401,7 @@ router.get('/:mappingId/moves', authenticate, async (req: AuthenticatedRequest, 
     const all = await withLedger(s.tenantId, (l) =>
       l.listMoves(s.tenantId as TenantId, s.mappingId as MappingId),
     );
+    const oldCopies = await oldCopiesOrderOf(s);
     // Each row names its item where the ledger holds a name (`displayName`,
     // `toDisplayName`), and keeps it for an account a person granted too:
     // ADR-0035 decision 5 keeps this queue, and Deletions, naming that
@@ -393,6 +415,8 @@ router.get('/:mappingId/moves', authenticate, async (req: AuthenticatedRequest, 
         afterCutover: await afterCutoverOf(s),
         open: all.filter((m) => !m.acknowledgedAt),
         acknowledged: all.filter((m) => m.acknowledgedAt),
+        // The last press for all old copies at once, and how far it is (0058 T31).
+        ...(oldCopies ? { oldCopies } : {}),
         whatThisMeans: MOVES_MEANING,
         howToResolve: MOVE_GUIDANCE,
       },
@@ -2110,6 +2134,94 @@ router.get(
     }
   },
 );
+
+/**
+ * ONE PRESS FOR THE OLD COPIES OF ALL FILES THAT MOVED (0058 T31; ADR-0030,
+ * amended): how far it is, the press, and that nothing more goes.
+ *
+ * The press keeps an order and starts a pass, which carries it out once it has
+ * read the files: no job of its own, so nothing of this migration runs beside
+ * it. What the press is checked for is core's, one for both editions
+ * (`pressForOldCopies`). Each removal goes through every gate there.
+ */
+router.get('/:mappingId/moves/old-copies', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const s = await scope(req, res);
+    if (!s) return;
+    const oldCopies = await oldCopiesOrderOf(s);
+    const body: OldCopiesResponse = oldCopies ? { oldCopies } : {};
+    res.json(body);
+  } catch (error) {
+    serverError(res, 'old_copies_failed', 'reading how far the old copies are', error);
+  }
+});
+
+router.post('/:mappingId/moves/old-copies', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const request = oldCopiesAsked(req.body);
+    if (!request.ok) return void writeRefusal(res, 400, request.refusal);
+    const s = await scope(req, res);
+    if (!s) return;
+
+    // A pass carries it out. So what stops a pass stops the press, in the words of *Sync now*; and a hold stops both.
+    if (!(await mayRunAPass(res, s.tenantId, s.mappingId, pool()))) return;
+    const enqueue = await enqueueUnlessHeld(res, s.tenantId, pool());
+    if (!enqueue) return;
+
+    const pressed = await withTenantDb(s.tenantId, pool(), async (db) => {
+      const phases = await readPathPhases(db, s.tenantId, s.mappingId);
+      // After the switch files can still run, and then the press's own refusal is the one that says why.
+      if (sourceStillDecides(phases, 'file') && !('run' in stepFrom(phases, 'file'))) {
+        return { ok: false as const, status: 409 as const, refusal: OLD_COPIES_NOT_RUNNING };
+      }
+      return pressForOldCopies(
+        {
+          tenantId: s.tenantId as TenantId,
+          mappingId: s.mappingId as MappingId,
+          domain: 'file',
+          ledger: new PgLedger(db),
+          cursors: new PgCursorStore(db),
+          stillTheAuthority: stillTheAuthorityIn(db, s, 'file'),
+        },
+        request.asked,
+        { decidedBy: req.userId ?? 'unknown' },
+      );
+    });
+    if (!pressed.ok) return void writeRefusal(res, pressed.status, pressed.refusal);
+
+    // Free's pace holds back the pass, and not the order: the next pass begins with it.
+    if (pressed.isNew && !(await freePaceRefusal(s.tenantId, s.mappingId, pool()))) {
+      try {
+        await enqueueAPass(enqueue, s.tenantId, s.mappingId, {});
+      } catch (err) {
+        // As every press whose job could not be queued: it did nothing, and says so as a fault of ours.
+        await withTenantDb(s.tenantId, pool(), (db) =>
+          withdrawOldCopies({ cursors: new PgCursorStore(db), tenantId: s.tenantId as TenantId, mappingId: s.mappingId as MappingId }),
+        );
+        throw err;
+      }
+    }
+    log.warn(`[api] ${s.mappingId}: ${pressed.oldCopies.count} old copies of files that moved ordered to be removed with one press`);
+    const body: OldCopiesResponse = { oldCopies: pressed.oldCopies };
+    res.status(202).json(body);
+  } catch (error) {
+    serverError(res, 'old_copies_order_failed', 'ordering the removal of all old copies', error);
+  }
+});
+
+router.post('/:mappingId/moves/old-copies/stop', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const s = await scope(req, res);
+    if (!s) return;
+    const oldCopies = await withTenantDb(s.tenantId, pool(), (db) =>
+      stopOldCopies({ cursors: new PgCursorStore(db), tenantId: s.tenantId as TenantId, mappingId: s.mappingId as MappingId }, new Date()),
+    );
+    const body: OldCopiesResponse = oldCopies ? { oldCopies } : {};
+    res.json(body);
+  } catch (error) {
+    serverError(res, 'old_copies_stop_failed', 'stopping the removal of all old copies', error);
+  }
+});
 
 /**
  * The one switch on the destructive path, as a readable fact (workplan 0019

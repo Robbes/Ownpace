@@ -11,8 +11,8 @@
  * back as the exact bytes — never through a UTF-8 string round-trip.
  */
 
-import { describe, it, expect, vi } from 'vitest';
-import type { TokenProvider } from '@openmig/shared';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { log, type MailFolder, type TokenProvider } from '@openmig/shared';
 import type { HttpClient, HttpResponse } from './dav-http.types.ts';
 import { GraphMailSource } from './graph-mail-source.ts';
 
@@ -713,5 +713,120 @@ describe('countMessages', () => {
       [`${BASE}/me/mailFolders`]: json(403, { error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }),
     });
     await expect(source(client).countMessages()).rejects.toThrow(/Mail\.Read|ErrorAccessDenied|denied/);
+  });
+});
+
+/**
+ * HOW LARGE A FOLDER IS (workplan 0171 T14, 2027-01-02), for the count before
+ * the start: Graph gives no size with a message in a listing, and the last
+ * screen had none to show for a Microsoft account.
+ *
+ * Graph's answer on a mail folder is written here as its pages describe it for
+ * any property asked for by its tag. That a real account gives this one on a
+ * folder, they do not say. So what comes when it does not is held as well.
+ */
+describe('bytesIn', () => {
+  const INBOX: MailFolder = { path: 'Inbox', name: 'Inbox', specialUse: 'inbox' };
+  const LETTERS: MailFolder = { path: 'Divorce lawyer', name: 'Divorce lawyer', specialUse: 'normal' };
+  const SIZE = "?$select=id&$expand=singleValueExtendedProperties(%24filter%3Did%20eq%20'Long%200x0E08')";
+  const said = (value?: unknown) =>
+    json(200, { id: 'x', ...(value === undefined ? {} : { singleValueExtendedProperties: [{ id: 'Long 0xe08', value }] }) });
+
+  /** An account with the two folders, and what it says of the size of each. */
+  function account(sizes: Record<string, HttpResponse>, listed: Record<string, unknown> = {}) {
+    const made = fakeClient({
+      ...wellKnownRoutes(),
+      [`${BASE}/me/mailFolders`]: json(200, {
+        value: [
+          { id: 'id-inbox', displayName: 'Inbox', ...('id-inbox' in listed ? { sizeInBytes: listed['id-inbox'] } : {}) },
+          { id: 'id-letters', displayName: 'Divorce lawyer', ...('id-letters' in listed ? { sizeInBytes: listed['id-letters'] } : {}) },
+        ],
+      }),
+      ...Object.fromEntries(Object.entries(sizes).map(([id, answer]) => [`${BASE}/me/mailFolders/${id}`, answer])),
+    });
+    return { ...made, sizesAsked: () => made.seen.filter((url) => url.includes('$expand')) };
+  }
+
+  const lines: string[] = [];
+  beforeEach(() => {
+    lines.length = 0;
+    for (const level of ['info', 'warn', 'error'] as const) {
+      vi.spyOn(log, level).mockImplementation((...args: unknown[]) => void lines.push(args.map(String).join(' ')));
+    }
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('asks Graph for the size that Exchange keeps on the folder, by its tag, and says it as a number', async () => {
+    const { client, sizesAsked } = account({ 'id-inbox': said('3400000000'), 'id-letters': said('0') });
+    const graph = source(client);
+    const folders = await graph.listFolders();
+    expect(await graph.bytesIn(folders[0]!)).toBe(3_400_000_000);
+    expect(await graph.bytesIn(folders[1]!)).toBe(0);
+    // Word for word: the tag and its filter are one value, so they go encoded.
+    expect(sizesAsked()).toEqual([`${BASE}/me/mailFolders/id-inbox${SIZE}`, `${BASE}/me/mailFolders/id-letters${SIZE}`]);
+    expect(lines).toEqual([]);
+  });
+
+  it('asks nothing of a folder whose size the list of folders held, and the others by the tag', async () => {
+    const { client, sizesAsked } = account({ 'id-letters': said('1200') }, { 'id-inbox': 3_400_000_000, 'id-letters': 0 });
+    const graph = source(client);
+    await graph.listFolders();
+    expect([await graph.bytesIn(INBOX), await graph.bytesIn(LETTERS)]).toEqual([3_400_000_000, 1200]);
+    expect(sizesAsked()).toEqual([`${BASE}/me/mailFolders/id-letters${SIZE}`]);
+  });
+
+  it.each([
+    ['a refusal', json(400, { error: { code: 'ErrorInvalidProperty', message: 'No "Divorce lawyer".' } }), 'HTTP 400'],
+    ['an answer without the property', said(), 'the answer held none'],
+    ['a value that is no number', said('a lot'), 'the answer held none'],
+    ['an empty value, which is not nought', said(''), 'the answer held none'],
+    ['a number below nought', said('-1'), 'the answer held none'],
+    ['more than a number can hold', said('99999999999999999999'), 'the answer held none'],
+  ])('%s: the size is not known, no other folder is asked, and the log says so once', async (_what, answer, why) => {
+    const { client, sizesAsked } = account({ 'id-letters': answer, 'id-inbox': said('3400000000') });
+    const graph = source(client);
+    await graph.listFolders();
+    expect(await graph.bytesIn(LETTERS)).toBeUndefined();
+    expect(await graph.bytesIn(INBOX)).toBeUndefined();
+    expect(await graph.bytesIn(LETTERS)).toBeUndefined();
+    expect(sizesAsked()).toEqual([`${BASE}/me/mailFolders/id-letters${SIZE}`]);
+    expect(lines).toEqual([
+      `[graph] mail: the account does not say how large a folder is, so the count gives no size for the mail (${why}).`,
+    ]);
+  });
+
+  it('never throws, whatever the answer is or where none comes', async () => {
+    const answers: Array<() => HttpResponse> = [
+      () => ({ status: 200, body: '<html>', headers: {} }),
+      () => json(200, null),
+      () => {
+        throw new Error('fetch failed');
+      },
+    ];
+    for (const answer of answers) {
+      const { client } = account({});
+      const graph = source({ request: async (options) => (options.url.includes('$expand') ? answer() : client.request(options)) });
+      await graph.listFolders();
+      lines.length = 0;
+      await expect(graph.bytesIn(INBOX)).resolves.toBeUndefined();
+      expect(lines).toHaveLength(1);
+    }
+    expect(lines[0]).toContain('(fetch failed)');
+  });
+
+  it('names neither a folder nor an address in its line', async () => {
+    // A mailbox read by its address, which Graph repeats in its refusal.
+    const address = 'info@contoso.example';
+    const gone = json(404, { error: { code: 'ErrorInvalidUser', message: `The requested user '${address}' is invalid.` } });
+    const shared = new GraphMailSource(tokenProvider(), 'tenant-1', { mailbox: address }, { httpClient: { request: async () => gone } });
+    expect(await shared.bytesIn(LETTERS)).toBeUndefined();
+
+    // A folder that the account does not list: our own words for that name it.
+    const { client } = account({});
+    expect(await source(client).bytesIn({ path: 'Divorce lawyer/2026', name: '2026', specialUse: 'normal' })).toBeUndefined();
+
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toContain('unknown folder path');
+    for (const line of lines) expect(line).not.toMatch(/contoso|info@|Divorce|lawyer|2026/);
   });
 });

@@ -126,7 +126,7 @@ describe('drive shares', () => {
     // anybody — migrating it silently would carry that access across without
     // anybody choosing to.
     expect(m.verdict).toBe('manual');
-    expect(m.target).toContain('whether this link should exist at all');
+    expect(m.target).toContain('whether this link should still exist');
   });
 });
 
@@ -178,7 +178,7 @@ describe('the words of a Dropbox', () => {
     for (const role of ['editor', 'viewer', 'unknown']) {
       const link = mapGrant(file(role, { viaLink: true, grantee: undefined }));
       expect(link.verdict, role).toBe('manual');
-      expect(link.target, role).toContain('whether this link should exist at all');
+      expect(link.target, role).toContain('whether this link should still exist');
     }
   });
 

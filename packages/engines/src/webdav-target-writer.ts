@@ -19,6 +19,9 @@ import type {
   MappingId,
   TargetReindexer,
   TargetPresenceCheck,
+  TargetKeepsNamesApart,
+  TargetStandsAs,
+  StandsAs,
   TargetEntry,
   TargetHashScheme,
   RemovalResult,
@@ -30,7 +33,7 @@ import { dateOf, firstElementText, parseMultiStatus, isCollection, hrefRelativeT
 import { firstWriteTo } from './dav-first-write.ts';
 import { collectionRefused, requestWithDavRetry, isTransientDavStatus } from './dav-retry.ts';
 import { heardBy, noneYet, orWhatLanded, type Tries } from './landed-unheard.ts';
-import { readEtag, readVersion, ifMatchFor, goneOrEdited, ownershipOf, rewritePrecondition, type RewritePrecondition } from './dav-target-version.ts';
+import { readEtag, readVersion, ifMatchFor, isWeakVersion, goneOrEdited, ownershipOf, rewritePrecondition, type RewritePrecondition } from './dav-target-version.ts';
 import { removeDavResource, assertRemovableTargetId } from './dav-remove.ts';
 import {
   ChunkSlicer,
@@ -129,10 +132,26 @@ function ownDate(item: FileItem): { 'X-OC-Mtime'?: string } {
   return at === undefined ? {} : { 'X-OC-Mtime': String(Math.floor(at.getTime() / 1000)) };
 }
 
+/** What a server answers that does not know the method it was asked with. */
+const KNOWS_NO_HEAD: ReadonlySet<number> = new Set([405, 501]);
+
+/** A file's name with every other letter in the other capitals: one that nobody gives a file. Undefined where it has too few letters for that. */
+function inOddCapitals(name: string): string | undefined {
+  let letters = 0;
+  const odd = [...name].map((sign) => {
+    const other = sign === sign.toLowerCase() ? sign.toUpperCase() : sign.toLowerCase();
+    if (other === sign || other.length !== sign.length) return sign;
+    return (letters += 1) % 2 === 0 ? other : sign;
+  });
+  return letters < 2 ? undefined : odd.join('');
+}
+
 /**
  * WebDAV target writer implementation
  */
-export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, TargetPresenceCheck {
+export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, TargetPresenceCheck, TargetStandsAs, TargetKeepsNamesApart {
+  /** Whether names that differ in capitals alone are kept apart, by the folder it was asked in (`keepsNamesApart`). */
+  private readonly namesApartIn = new Map<string, boolean>();
   private readonly config: WebDAVTargetConfig;
   /** This writer, among those that take turns (`firstWriteTo`). */
   private readonly itsName = aNameForAWriter();
@@ -1703,12 +1722,16 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     return verdict === 'gone' ? { path: filePath, gone: true } : { path: filePath, conflicted: true };
   }
 
-  /** One HEAD of a root-relative path, with this writer's credentials. */
+  /**
+   * One HEAD of a root-relative path, with this writer's credentials. `identity`, because `fetch` asks for a compressed answer by itself,
+   * and an Apache in front marks the version of one: `"abc-gzip"` for the file that it called `"abc"` when it was written (0058 T31).
+   */
   private headOf(filePath: string): Promise<HttpResponse> {
     return this.requestWithRetry({
       method: 'HEAD',
       url: this.buildUrl(filePath),
       headers: {
+        'Accept-Encoding': 'identity',
         Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
       },
     });
@@ -1829,6 +1852,17 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
   ): Promise<RemovalResult> {
     assertRemovableTargetId(targetId, 'this file');
     const path = this.normalizeRelativePath(targetId);
+    // LOOKED AT FIRST, AND NOT LEFT TO THE SERVER ALONE (0058 T31, 2027-01-02). The DELETE carries the version, and a Nextcloud removes
+    // nothing that is in another one. But there are WebDAV servers that pass `If-Match` by. Such a one removes what somebody worked on
+    // there, and on a disk that takes `photos` and `Photos` for one it removes a file's new copy by the name of its old one. What
+    // changes after this look is the server's to refuse, where it does. So is all of it where the server tells no version now, or a front
+    // server made it a weak one, or it knows no HEAD at all: nothing says that somebody changed it.
+    if (ifMatchFor(options?.expectedTargetVersion) !== undefined) {
+      const answer = await this.headOf(path);
+      const stands = KNOWS_NO_HEAD.has(answer.status) ? 'unknown' : this.standsBy(answer, path, options?.expectedTargetVersion);
+      if (stands === 'gone') return { kind: 'deleted' };
+      if (stands === 'changed') return { conflicted: true };
+    }
     return removeDavResource({
       url: this.buildUrl(path),
       authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
@@ -1864,6 +1898,53 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
       `The target could not say whether ${targetId} is still there (HTTP ${response.status}). ` +
         'Nothing was removed.',
     );
+  }
+
+  /**
+   * Is the file still what was written there? (`TargetStandsAs`, 0058 T31.) One HEAD, and its version against the one on the row. A weak version
+   * says that two are much the same, and not that they are the same, so it is no proof.
+   */
+  async standsAs(targetId: string, recordedVersion: string | undefined): Promise<StandsAs> {
+    const path = this.normalizeRelativePath(targetId);
+    return this.standsBy(await this.headOf(path), path, recordedVersion);
+  }
+
+  /** The same, by what a HEAD answered. */
+  private standsBy(answer: HttpResponse, path: string, recordedVersion: string | undefined): StandsAs {
+    if (answer.status === 404 || answer.status === 410) return 'gone';
+    if (answer.status < 200 || answer.status >= 300) {
+      throw new Error(`The target could not say how ${path} stands there (HTTP ${answer.status}). Nothing was removed.`);
+    }
+    const now = readVersion(answer);
+    if (now === undefined || ifMatchFor(recordedVersion) === undefined) return 'unknown';
+    return ownershipOf(recordedVersion, readEtag(answer)) === 'changed' ? 'changed' : isWeakVersion(now) ? 'unknown' : 'written';
+  }
+
+  /**
+   * Does this server keep two names apart that differ in capitals alone? (`TargetKeepsNamesApart`, 0058 T31.) On a Windows or a Mac disk they are
+   * one file, and so they can be in a folder that stands on such a disk, under a server that keeps them apart elsewhere. So it is asked in the
+   * folder of a file that is there, once: for that file, under a name that nobody gives one (`pHoTo.JpG`). Where something answers to
+   * it, the server took it for the same. The folder's own name stays as it is, for what is above a disk can take it to the letter.
+   *
+   * To be asked only where it matters: such a server can have the odd name in its list from then on.
+   */
+  async keepsNamesApart(targetId: string): Promise<boolean | undefined> {
+    const path = this.normalizeRelativePath(targetId);
+    const cut = path.lastIndexOf('/') + 1;
+    const [folder, oddName] = [path.slice(0, cut), inOddCapitals(path.slice(cut))];
+    const known = this.namesApartIn.get(folder);
+    if (known !== undefined || oddName === undefined) return known;
+    const isThere = async (at: string): Promise<boolean | undefined> => {
+      const { status } = await this.headOf(at);
+      return status >= 200 && status < 300 ? true : status === 404 || status === 410 ? false : undefined;
+    };
+    // Where the file itself is not there, nothing under its odd name says nothing. And then nothing can go with it.
+    const itself = await isThere(path);
+    if (!itself) return itself === false ? true : undefined;
+    const found = await isThere(`${folder}${oddName}`);
+    if (found === undefined) return undefined;
+    this.namesApartIn.set(folder, !found);
+    return !found;
   }
 
   /**

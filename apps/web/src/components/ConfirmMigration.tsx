@@ -555,7 +555,7 @@ export function ConfirmMigration({ mappingId, onStarted }: ConfirmMigrationProps
         asksNoTick={continues}
       />
       {/* Free space at the destination, once the count (the need) is in (0171 T9). */}
-      <DestinationSpaceLines mappingId={mappingId} enabled={!stillCounting} onHolds={onSpaceHolds} />
+      <DestinationSpaceLines mappingId={mappingId} enabled={!stillCounting} counted={domains} onHolds={onSpaceHolds} />
 
       {/* Scope manifest (§11.2) */}
       {scoped && <ScopeManifestPanel manifest={scoped} />}

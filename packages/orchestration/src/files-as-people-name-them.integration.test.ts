@@ -25,15 +25,19 @@
  * And a file that was saved anew in an old account at Nextcloud and then moved, while the one before it lies in the real bin
  * there (0058 T27): it is told as moved, and not as thrown away.
  *
+ * And the old copies of a whole folder whose name got other capitals, all removed with one press (0058 T31): a real Nextcloud
+ * keeps the two folders apart and says so, and what its owner changed there stays.
+ *
  * UUID family: `00580014-e29b-41d4-a716-44665544XXXX`, built from two prefixes.
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { asMappingId, asTenantId, fileNaturalKeyHash, type FileFolder, type FileItem, type FileSource, type RawFileItem } from '@openmig/shared';
+import { asMappingId, asTenantId, fileNaturalKeyHash, oldCopiesOf, orderOldCopies, readOldCopiesOrder, type FileFolder, type FileItem, type FileSource, type RawFileItem } from '@openmig/shared';
 import { WebdavFileSource } from '../../connectors/src/webdav-source.ts';
 import { applyDeletion, applyRelocation } from '../../core/src/apply-deletion.ts';
 import { runFileSync } from '../../core/src/dav-sync.ts';
+import { removeOldCopiesAsOrdered } from '../../core/src/old-copies.ts';
 import { runVerification } from '../../core/src/verification.ts';
 import { createRealVerificationDeps } from '../../core/src/verification-implementations.ts';
 import { WebDAVTargetWriter } from '../../engines/src/webdav-target-writer.ts';
@@ -75,6 +79,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
   const IN_TWO_FOLDERS = migration('00580014-e29b-41d4-a716-4466554404');
   const REMOVED = migration('00580014-e29b-41d4-a716-4466554405');
   const SAVED_ANEW = migration('00580014-e29b-41d4-a716-4466554406');
+  const WITH_ONE_PRESS = migration('00580014-e29b-41d4-a716-4466554407');
   const DAV = NEXTCLOUD_WEBDAV_URL.replace(/\/$/, '');
 
   const RUN = randomUUID().slice(0, 8);
@@ -233,7 +238,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
     };
 
     beforeAll(async () => {
-      for (const { prefix } of [FROM_NEXTCLOUD, FROM_A_MAC, OF_ONE_NAME, TAKEN_AWAY, IN_TWO_FOLDERS, REMOVED, SAVED_ANEW]) {
+      for (const { prefix } of [FROM_NEXTCLOUD, FROM_A_MAC, OF_ONE_NAME, TAKEN_AWAY, IN_TWO_FOLDERS, REMOVED, SAVED_ANEW, WITH_ONE_PRESS]) {
         await seedMigration(db.$pool, prefix, { source: { kind: 'webdav' }, target: { kind: 'nextcloud' } });
       }
       for (const user of [OLD, NEW]) {
@@ -260,7 +265,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
     }, 180_000);
 
     afterAll(async () => {
-      for (const { tenantId } of [FROM_NEXTCLOUD, FROM_A_MAC, OF_ONE_NAME, TAKEN_AWAY, IN_TWO_FOLDERS, REMOVED, SAVED_ANEW]) await db.$pool.query('DELETE FROM tenant WHERE id = $1', [tenantId]);
+      for (const { tenantId } of [FROM_NEXTCLOUD, FROM_A_MAC, OF_ONE_NAME, TAKEN_AWAY, IN_TWO_FOLDERS, REMOVED, SAVED_ANEW, WITH_ONE_PRESS]) await db.$pool.query('DELETE FROM tenant WHERE id = $1', [tenantId]);
       await db.close();
       for (const user of [OLD, NEW]) await asAdmin('DELETE', `/${encodeURIComponent(user)}`);
     }, 120_000);
@@ -415,6 +420,34 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       const now = Object.fromEntries([...files.values()].map(({ path, text }) => [path, Buffer.from(text)]));
       expect(await compared(now, `${IN}/`)).toEqual(allTheSame(now));
       expect(await pass(IN_TWO_FOLDERS, source, IN)).toMatchObject({ created: 0, updated: 0, failed: 0 });
+    }, 240_000);
+
+    it('and the old copies of a folder whose name got other capitals all go with one press, and the one that its owner changed there stays (0058 T31)', async () => {
+      // Every other one is a long text. An Apache in front compresses what it says of those, and marks their version.
+      const name = (n: number) => `${n}.${n % 2 === 0 ? 'txt' : 'jpg'}`;
+      const files = new Map<string, { path: string; text: string }>(Array.from({ length: 25 }, (_, n) => [`p${n}`, { path: `foto's/${name(n)}`, text: `photo ${n} `.repeat(400) }] as const));
+      const source = byNumber(files);
+      const IN = 'With one press';
+      const { tenantId, mappingId } = WITH_ONE_PRESS;
+      expect(await pass(WITH_ONE_PRESS, source, IN)).toMatchObject({ created: 25, failed: 0 });
+      for (const file of files.values()) file.path = file.path.replace(/^f/, 'F');
+      expect(await pass(WITH_ONE_PRESS, source, IN)).toMatchObject({ created: 25, failed: 0 });
+
+      const deps = { tenantId, mappingId, domain: 'file' as const, ledger, target: writer(WITH_ONE_PRESS, IN), stillTheAuthority: async () => true };
+      expect(await applyRelocation(deps, fileNaturalKeyHash("foto's/0.txt"))).toMatchObject({ ok: false, code: 'mass_relocation_suspected' });
+      expect((await dav(NEW, 'PUT', `${IN}/foto's/3.jpg`, { body: Buffer.from('somebody drew on it') })).status).toBe(204);
+
+      const of = { cursors, tenantId, mappingId };
+      const rows = oldCopiesOf(await ledger.listMoves(tenantId, mappingId, 'file'));
+      expect(rows.map(({ from, to }) => `${from} to ${to}`)).toEqual(Array(25).fill("foto's to Foto's"));
+      await orderOldCopies(of, rows, new Date());
+      expect(await removeOldCopiesAsOrdered({ ...deps, cursors }, Date.now() + 120_000)).toMatchObject({ removed: 24, stayed: 1, ended: 'done' });
+      expect(await readOldCopiesOrder(of)).toMatchObject({ count: 25, removed: 24, stayed: [{ code: 'edited_on_target', count: 1 }], state: 'done' });
+
+      for (let n = 0; n < 25; n += 1) expect((await dav(NEW, 'GET', `${IN}/foto's/${name(n)}`)).status, name(n)).toBe(n === 3 ? 200 : 404);
+      const now = Object.fromEntries([...files.values()].map(({ path, text }) => [path, Buffer.from(text)]));
+      expect(await compared(now, `${IN}/`)).toEqual(allTheSame(now));
+      expect(await pass(WITH_ONE_PRESS, source, IN)).toMatchObject({ created: 0, updated: 0, failed: 0 });
     }, 240_000);
 
     it('and a new file under the name of one that was removed there on a press is copied, and the one that was removed is not when it comes back (0058 T26)', async () => {

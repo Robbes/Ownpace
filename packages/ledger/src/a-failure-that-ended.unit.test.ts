@@ -14,7 +14,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { runFileSync } from '@openmig/core';
 import { DELETION_CONFIRMATIONS, fileNaturalKeyHash } from '@openmig/shared';
 import type { DiscoveryDomain, FileSource, FileTargetWriter, LedgerRecord, MappingId, RawFileItem, TenantId } from '@openmig/shared';
-import { createLedgerVerificationReader, PgCursorStore, pgliteDriver, PgLedger, runMigrations, withTenant } from './index.ts';
+import { ConfirmationStore, createLedgerVerificationReader, PgCursorStore, pgliteDriver, PgLedger, runMigrations, withTenant } from './index.ts';
 import type { LedgerDriver } from './index.ts';
 
 const P = '0058a21d-e29b-41d4-a716-4466554402';
@@ -75,6 +75,8 @@ describe('a failure that is ended', () => {
     expect(await as((ledger) => ledger.listFailures(TENANT, MAPPING, 'file'))).toEqual([]);
     expect(await as((ledger) => ledger.placedItems(TENANT, MAPPING, 'file'))).toEqual([]);
     expect(await withTenant(driver, TENANT, async (db) => createLedgerVerificationReader({ db }).countItems(TENANT, MAPPING, 'file')), 'the check expects nothing').toBe(0);
+    // The list that somebody empties the old account by called it *Never placed*, with its file in the new account under the other name.
+    expect(await withTenant(driver, TENANT, async (db) => new ConfirmationStore(db).rowsFor({ tenantId: TENANT, mappingId: MAPPING }))).toEqual([]);
   });
 
   it('where nothing did, says nothing of it', async () => {

@@ -107,6 +107,9 @@ const DOORS: ReadonlyArray<readonly ['GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   ['POST', `/mappings/{${MAPPING}}/moves`],
   ['POST', `/mappings/{${MAPPING}}/moves/{${key(2)}}/keep`],
   ['POST', `/mappings/{${MAPPING}}/moves/{${key(2)}}/apply`],
+  ['GET', `/mappings/{${MAPPING}}/moves/old-copies`],
+  ['POST', `/mappings/{${MAPPING}}/moves/old-copies`],
+  ['POST', `/mappings/{${MAPPING}}/moves/old-copies/stop`],
   ['POST', `/mappings/{${MAPPING}}/failures`],
   ['POST', `/mappings/{${MAPPING}}/failures/{${key(3)}}/retry`],
   ['POST', `/mappings/{${MAPPING}}/domains/{email}/stop`],
@@ -271,7 +274,7 @@ const ACTIONS = [undefined, 'apply', 'done', 'skip', 'keep', 'retry', 'accept', 
 const FIELDS = [
   'reason', 'grantee', 'note', 'confirmed', 'parentKey', 'confirmResend', 'locale', 'naturalKeyHashes', 'domain',
   'category', 'errorContains', 'digest', 'state', 'resolution', 'autoApplyRelocations', 'reference', 'notice',
-  'pattern', 'status', 'oldAddress', 'newAddress', 'confirm',
+  'pattern', 'status', 'oldAddress', 'newAddress', 'confirm', 'count', 'upTo',
 ] as const;
 
 /** A body with `odd` in each of its fields, or in those that are named. */

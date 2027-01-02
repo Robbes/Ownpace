@@ -48,6 +48,8 @@ import {
   DELETION_CONFIRMATIONS,
   classifyFailure,
   isAlsoElsewhere,
+  areOneFile,
+  folderOnRow,
   nameOnRow,
   type FailureSide,
   type FailureCategory,
@@ -603,13 +605,23 @@ export class MemoryLedger implements Ledger {
       const went = this.rows.get(this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash: r.movedToNaturalKeyHash! }));
       return went !== undefined && went.status !== 'tombstoned' && went.sourceRef !== undefined && went.sourceRef === r.sourceRef;
     };
+    /** By its owner's own hand, and it has a copy of its own under another name. */
+    const hasOneElsewhere = (r: LedgerRecord): boolean =>
+      r.deletionAppliedAt === undefined &&
+      r.supersededByNaturalKeyHash !== undefined &&
+      [...this.rows.values()].some(
+        (own) =>
+          own !== r && own.tenantId === tenantId && own.mappingId === mappingId && own.itemType === domain && own.sourceRef === r.sourceRef &&
+          !['tombstoned', 'superseded', 'left_behind'].includes(own.status ?? '') && own.targetId !== '',
+      );
     const removed = [...this.rows.values()].filter(
       (r) =>
         r.tenantId === tenantId &&
         r.mappingId === mappingId &&
         r.itemType === domain &&
         r.status === 'tombstoned' &&
-        (r.movedToNaturalKeyHash === undefined || (r.moveAcknowledgedAt !== r.deletionAppliedAt && !isWhereItWent(r))),
+        !hasOneElsewhere(r) &&
+        (r.movedToNaturalKeyHash === undefined || ((r.deletionAppliedAt === undefined || r.moveAcknowledgedAt !== r.deletionAppliedAt) && !isWhereItWent(r))),
     );
     return Promise.resolve(removed.map((r) => r.naturalKeyHash));
   }
@@ -633,7 +645,7 @@ export class MemoryLedger implements Ledger {
     mappingId: LedgerRecord['mappingId'],
     domain: LedgerRecord['itemType'],
     naturalKeyHash: string,
-    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'> & { readonly placeOf?: string | null; readonly gaveWayTo?: string | null },
+    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'> & { readonly placeOf?: string | null; readonly gaveWayTo?: string | null; readonly removed?: true },
   ): Promise<boolean> {
     const keyOf = (key: string) => this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash: key });
     const taken = this.rows.get(keyOf(now.naturalKeyHash));
@@ -666,6 +678,9 @@ export class MemoryLedger implements Ledger {
       ...(now.collection !== undefined ? { collection: now.collection } : {}),
       ...(now.sourceRef !== undefined ? { sourceRef: now.sourceRef } : {}),
       ...(now.gaveWayTo !== undefined ? { supersededByNaturalKeyHash: now.gaveWayTo ?? undefined } : {}),
+      ...(now.removed
+        ? { status: 'tombstoned' as const, movedRecordedAt: undefined, deletionReportedAt: undefined, deletionTrashedAt: undefined, deletionAcknowledgedAt: undefined, absentPasses: 0 }
+        : {}),
     });
     for (const [key, other] of this.rows) {
       if (other.tenantId !== tenantId || other.mappingId !== mappingId || other.itemType !== domain || key === keyOf(now.naturalKeyHash)) continue;
@@ -827,6 +842,8 @@ export class MemoryLedger implements Ledger {
       contentHash: record.contentHash,
       sizeBytes: record.sizeBytes,
       status: record.status ?? 'updated',
+      // Written from the same item as before, so the run of failures is over: `itsRunIsOver` of PgLedger.
+      ...(record.status === 'failed' || existing.sourceRef !== record.sourceRef ? {} : { attemptCount: 0, parkedAt: undefined }),
       targetId: record.targetId,
       // Beside the id in `target_ref`, so it goes with the id it was about.
       nameTaken: record.nameTaken,
@@ -1629,6 +1646,11 @@ export class MemoryLedger implements Ledger {
     domain?: LedgerRecord['itemType'],
   ): Promise<ItemMove[]> {
     const out: ItemMove[] = [];
+    // The file is under a name by now under which something stood that is no copy of ours, as PgLedger says it.
+    const wentOn = ({ itemType, sourceRef }: LedgerRecord) =>
+      itemType === 'file' && [...this.rows.values()].some((other) =>
+        other.tenantId === tenantId && other.mappingId === mappingId && other.itemType === 'file' && other.sourceRef === sourceRef &&
+        other.status === 'adopted' && !other.movedToCollection);
     for (const r of this.rows.values()) {
       if (r.tenantId !== tenantId || r.mappingId !== mappingId) continue;
       if (domain && r.itemType !== domain) continue;
@@ -1641,6 +1663,7 @@ export class MemoryLedger implements Ledger {
           )
         : undefined;
       const toName = arrival ? named(arrival).displayName : undefined;
+      const folder = (row: LedgerRecord, collection: string) => folderOnRow({ domain: row.itemType, collection, naturalKey: row.naturalKey });
       // Decided by its own answer, or, for a relocation whose old copy a
       // deletion removed, at that removal (PgLedger's `closedAt`, workplan 0164).
       const closedAt =
@@ -1650,10 +1673,11 @@ export class MemoryLedger implements Ledger {
         domain: r.itemType,
         naturalKeyHash: r.naturalKeyHash,
         ...named(r),
-        from: r.collection ?? '',
-        to: r.movedToCollection,
+        from: folder(r, r.collection ?? ''),
+        to: arrival ? folder(arrival, r.movedToCollection) : r.movedToCollection,
         ...(r.movedToNaturalKeyHash ? { toNaturalKeyHash: r.movedToNaturalKeyHash } : {}),
         ...(toName ? { toDisplayName: toName } : {}),
+        ...(arrival && areOneFile(r, arrival) && !wentOn(r) ? { sameFile: true as const } : {}),
         ...(r.movedRecordedAt ? { recordedAt: r.movedRecordedAt } : {}),
         ...(closedAt ? { acknowledgedAt: closedAt } : {}),
         // What a decided move did on the new system, as PgLedger says it.
@@ -1946,7 +1970,7 @@ export class MemoryLedger implements Ledger {
         domain: r.itemType,
         naturalKeyHash: r.naturalKeyHash,
         ...named(r),
-        collection: r.collection ?? '',
+        collection: folderOnRow({ domain: r.itemType, collection: r.collection ?? '', naturalKey: r.naturalKey }),
         absentPasses: r.absentPasses ?? 0,
         confirmed:
           r.deletionReportedAt !== undefined ||

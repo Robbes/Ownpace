@@ -33,8 +33,8 @@
  *   (rule 9): the operator sees the whole picture, not just the second half.
  */
 
-import type { ListOptions, SourceConnector, MailFolder, MailItem, RawMessage, SyncCursor } from '@openmig/shared';
-import { log, statedFailureCategoryOf } from '@openmig/shared';
+import type { ListOptions, SaysHowLargeAFolderIs, SourceConnector, MailFolder, MailItem, RawMessage, SyncCursor } from '@openmig/shared';
+import { log, saysHowLargeAFolderIs, statedFailureCategoryOf } from '@openmig/shared';
 import { readsHeaderLines } from '@openmig/shared';
 import type { HeaderLineReadOptions, HeaderLineReader, HeaderLineReading, MessageRead } from '@openmig/shared';
 
@@ -67,7 +67,7 @@ export function isImapAuthFailure(error: unknown): boolean {
   );
 }
 
-export class MailSourceWithGraphFallback implements SourceConnector, HeaderLineReader {
+export class MailSourceWithGraphFallback implements SourceConnector, HeaderLineReader, SaysHowLargeAFolderIs {
   private active: SourceConnector;
   private fellBack = false;
 
@@ -142,6 +142,16 @@ export class MailSourceWithGraphFallback implements SourceConnector, HeaderLineR
     options?: ListOptions,
   ): ReturnType<SourceConnector['listSince']> {
     return this.active.listSince(folder, cursor, options);
+  }
+
+  /**
+   * How large a folder is as a whole (0171 T14), from whichever transport is
+   * active. Undefined on IMAP, whose listing gives each message's size. This
+   * source always has the method: a count asks whether it does before the
+   * first listing, and only that listing finds out which transport it is on.
+   */
+  async bytesIn(folder: MailFolder): Promise<number | undefined> {
+    return saysHowLargeAFolderIs(this.active) ? this.active.bytesIn(folder) : undefined;
   }
 
   /**

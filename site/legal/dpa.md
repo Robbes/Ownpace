@@ -194,7 +194,7 @@
 # Data-processing agreement
 
 **Status:** draft v0.2 (for legal review — not yet published or offered; see `site/legal/README.md`)
-**Last updated:** 2026-09-28
+**Last updated:** 2027-01-02
 
 <!-- «REGISTERED_ADDRESS» stays here, not rendered, like «SUBPROCESSORS_URL». rec-address (c)
      (the owner, 2026-09-28) leaves the address out of privacy §1 and terms §1 and §15 during the
@@ -223,7 +223,7 @@ the controller.
 
 Ownpace processes the personal data only on the controller's documented instructions. The
 migrations the controller configures in the product **are** those documented instructions —
-scope, source, target, timing and per-item approvals are all recorded configuration. Written
+scope, source, target, timing and approvals, per item or for a list, are all recorded configuration. Written
 instructions beyond the product go to support@ownpace.eu. If an instruction in Ownpace's view
 infringes the GDPR or other EU or member-state data-protection law, Ownpace informs the
 controller immediately and may suspend that instruction until it is confirmed or withdrawn.
@@ -372,8 +372,9 @@ be limited. Where this DPA and the terms conflict about the processing of person
   application code; database roles hold least privilege, with mutation rights revoked where a
   record's integrity demands it (append-only evidence logs; issued invoices).
 - Source connectors hold **no write path to the source**. Deletion at the target only through
-  opt-in paths: a per-item approval, and, only where the controller also opts in, the
-  unattended removal of the old copy of a file moved at the source, after strict checks.
+  opt-in paths: a per-item approval, or one approval for a list of them, and, only where the
+  controller also opts in, the unattended removal of the old copy of a file moved at the source,
+  after strict checks.
   Deletions are never applied unattended.
 - The migration ledger holds **metadata, not content**: no bodies, no attachments, no file
   contents.
