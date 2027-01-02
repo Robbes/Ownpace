@@ -43,6 +43,29 @@ const DAILY = '0 2 * * *';
 const CATCHING_UP = { firstCopyUnfinished: true } as const;
 const STEADY = { firstCopyUnfinished: false } as const;
 
+/**
+ * So does an order for old copies that a pass had no time left for (0058 T32): on a daily schedule a long one went on for a quarter of an hour
+ * a day. Whether it goes on is `goesOnAtOnce` in shared, and that the tick asks it is in
+ * `apps/worker/src/jobs/a-round-with-no-time-left.integration.test.ts`.
+ */
+describe('while an order for old copies goes on', () => {
+  const GOES_ON = { firstCopyUnfinished: false, oldCopiesGoOn: true } as const;
+
+  it('is due at the floor whatever the schedule, so at once after a pass that used its time', () => {
+    const started = at(3, 12);
+    for (const schedule of [DAILY, '0 */6 * * *', null]) {
+      expect(isSyncDue(schedule, started, at(3, 12, 14, 59), GOES_ON), String(schedule)).toBe(false);
+      expect(isSyncDue(schedule, started, at(3, 12, 17), GOES_ON), String(schedule)).toBe(true);
+    }
+    expect(isSyncDue(DAILY, started, at(3, 12, 17), { ...GOES_ON, oldCopiesGoOn: false })).toBe(false);
+  });
+
+  it('and never sooner than the pace of its plan allows', () => {
+    expect(isSyncDue(DAILY, at(3, 12), at(3, 18), { ...GOES_ON, leastMinutesBetweenPasses: 1_440 })).toBe(false);
+    expect(isSyncDue(DAILY, at(3, 12), at(4, 12), { ...GOES_ON, leastMinutesBetweenPasses: 1_440 })).toBe(true);
+  });
+});
+
 describe('while the first copy is unfinished', () => {
   it('is due at the floor despite a daily schedule', () => {
     const started = at(3, 12);

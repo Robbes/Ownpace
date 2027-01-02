@@ -10,8 +10,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  asMappingId, asTenantId, fileNaturalKeyHash, oldCopiesOf, orderOldCopies, readOldCopiesOrder, stopOldCopies,
-  NO_ANSWER, STOPPED_BY_HAND, type FileFolder, type FileSource, type RawFileItem,
+  asMappingId, asTenantId, fileNaturalKeyHash, goesOnAtOnce, oldCopiesOf, orderOldCopies, readOldCopiesOrder, stopOldCopies,
+  NO_ANSWER, OLD_COPIES_REMOVED_KEY, STOPPED_BY_HAND, type FileFolder, type FileSource, type RawFileItem,
 } from '@openmig/shared';
 import { applyRelocation, autoApplyRelocations } from './apply-deletion.ts';
 import { runFileSync } from './dav-sync.ts';
@@ -717,6 +717,60 @@ describe('where the copy of another file can be the same one on a disk', () => {
     await one.press();
     expect(await one.carryOut()).toMatchObject({ removed: 39, stayed: 1, ended: 'done' });
     expect(one.there.holds()).toHaveProperty(['photos/3.jpg'], 'photos 3');
+  });
+});
+
+/** What the passes keep of the order, as the tick reads it. */
+const keptOf = async ({ of }: ReturnType<typeof migration>): Promise<string | undefined> => (await of.cursors.get(TENANT, MAPPING, OLD_COPIES_REMOVED_KEY))?.value;
+
+describe('whether the next round need not wait for the schedule', () => {
+  beforeEach(() => void vi.useFakeTimers({ now: Date.parse('2027-01-02T09:00:00.000Z'), toFake: ['Date'] }));
+  afterEach(() => void vi.useRealTimers());
+  /** A round in which each removal takes a second, and that may take this many. */
+  const aRound = async (one: Awaited<ReturnType<typeof aRenamedFolder>>, seconds: number, more: Partial<OldCopiesDeps> = {}) => {
+    const began = new Date();
+    const did = await one.carryOut({ onRemoved: async () => void vi.setSystemTime(Date.now() + 1_000), ...more }, Date.now() + seconds * 1_000);
+    return { did, atOnce: goesOnAtOnce(await keptOf(one), began) };
+  };
+
+  it('it need not where its time was up, round after round, until each was asked', async () => {
+    const one = await aRenamedFolder('photos', 'album');
+    await one.press();
+    const rounds: unknown[] = [];
+    for (let n = 0; n < 9; n += 1) {
+      vi.setSystemTime(Date.now() + 60_000);
+      const { did, atOnce } = await aRound(one, 10);
+      if (did === undefined) break;
+      rounds.push([did.ended, atOnce]);
+    }
+    expect(rounds).toEqual([...Array(rounds.length - 1).fill(['goes_on', true]), ['done', false]]);
+    expect(rounds.length, 'it took several').toBeGreaterThan(2);
+    expect([one.standIn('photos'), one.standIn('album')]).toEqual([0, 40]);
+  });
+
+  it('it waits once another pass has begun, for that one said nothing of its own', async () => {
+    const one = await aRenamedFolder('photos', 'album');
+    await one.press();
+    const { atOnce } = await aRound(one, 10);
+    expect([atOnce, goesOnAtOnce(await keptOf(one), new Date()), goesOnAtOnce(await keptOf(one), null)]).toEqual([true, false, true]);
+  });
+
+  it('it waits where the round came to none of them, was told to stop, or somebody stopped the order', async () => {
+    const one = await aRenamedFolder('photos', 'album');
+    await one.press();
+    expect(await aRound(one, 0)).toEqual({ did: { removed: 0, stayed: 0, ended: 'goes_on' }, atOnce: false });
+    // Somebody pauses the migration while four of them go. That is asked every half a minute.
+    const paused = await aRound(one, 600, { whyItStops: async () => 'paused', onRemoved: async () => void vi.setSystemTime(Date.now() + 20_000) });
+    expect(paused).toMatchObject({ did: { ended: 'goes_on', because: 'paused' }, atOnce: false });
+    const stopped = await aRound(one, 10, { onRemoved: async () => void (await stopOldCopies(one.of, new Date())) });
+    expect(stopped).toMatchObject({ did: { ended: 'by_hand' }, atOnce: false });
+  });
+
+  it('and what cannot be read is no reason to run', () => {
+    const later = '2027-01-02T10:00:00.000Z';
+    for (const kept of [undefined, '', 'null', '7', '"goesOnAt"', '{"goesOnAt":', '{"goesOnAt":7}', '{"goesOnAt":"soon"}', JSON.stringify({ goesOnAt: later, endedAt: later })]) {
+      expect(goesOnAtOnce(kept, new Date('2027-01-02T09:00:00.000Z')), String(kept)).toBe(false);
+    }
   });
 });
 

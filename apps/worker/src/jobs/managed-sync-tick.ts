@@ -55,8 +55,10 @@ import { leavesAReference } from './what-a-run-leaves.ts';
 import type { RunContext } from './run-context.ts';
 import { Pool } from 'pg';
 import {
+  goesOnAtOnce,
   log,
   mapWithConcurrency,
+  OLD_COPIES_REMOVED_KEY,
   PASS_HARD_LIMIT_MS,
   PASS_RUNNING_STATES,
   UNREAD_NOTE_PREFIX,
@@ -169,6 +171,17 @@ export const VISITS_SQL = `SELECT v.mapping_id, v.visited_at
          FROM migration_visit v
          JOIN unnest($1::uuid[], $2::uuid[]) AS asked(tenant_id, mapping_id)
            ON asked.tenant_id = v.tenant_id AND asked.mapping_id = v.mapping_id`;
+
+/**
+ * WHAT THE PASSES KEEP OF AN ORDER FOR OLD COPIES (workplan 0058 T32), for the migrations asked about: those whose last round got further with
+ * it and had no time left, as far as the text says. `goesOnAtOnce` reads it. One probe of the cursors' unique key for each migration, and by
+ * organisation and migration both, for the system role bypasses row security.
+ */
+export const OLD_COPIES_THAT_GO_ON_SQL = `SELECT c.mapping_id, c.cursor_value
+         FROM cursor c
+         JOIN unnest($1::uuid[], $2::uuid[]) AS asked(tenant_id, mapping_id)
+           ON asked.tenant_id = c.tenant_id AND asked.mapping_id = c.mapping_id
+        WHERE c.folder_path = $3 AND c.cursor_value LIKE '%"goesOnAt"%'`;
 
 /**
  * Whose last visit can change their step this tick: a migration on the
@@ -918,6 +931,24 @@ export const managedSyncTickRun = leavesAReference(
       }
     }
 
+    // WHOSE ORDER FOR OLD COPIES GOES ON (workplan 0058 T32): the next pass of
+    // these follows at the floor, as one of a first copy does. A read that fails
+    // leaves them to their schedule this tick, and the next one asks again.
+    const ofOldCopies = new Map<string, string>();
+    const free = rows.filter((m) => !m.running);
+    if (free.length > 0) {
+      try {
+        const { rows: kept } = await pool.query<{ mapping_id: string; cursor_value: string }>(OLD_COPIES_THAT_GO_ON_SQL, [
+          free.map((m) => m.tenant_id),
+          free.map((m) => m.id),
+          OLD_COPIES_REMOVED_KEY,
+        ]);
+        for (const one of kept) ofOldCopies.set(one.mapping_id, one.cursor_value);
+      } catch (err) {
+        log.error('[sync-tick] could not read which orders for old copies go on, so those wait for their schedule this tick:', err);
+      }
+    }
+
     // Phase 1 — decide, in memory. No I/O in here, so the set of due mappings
     // is evaluated against ONE `now` rather than drifting as the loop runs.
     const due: TickRow[] = [];
@@ -958,7 +989,8 @@ export const managedSyncTickRun = leavesAReference(
       // still hold.
       // And never sooner than its tier's pace allows (0157 T2).
       const leastMinutes = paceByOrganisation.get(m.tenant_id) ?? 0;
-      const facts = { firstCopyUnfinished: m.first_copy_unfinished, leastMinutesBetweenPasses: leastMinutes };
+      const sooner = { firstCopyUnfinished: m.first_copy_unfinished, oldCopiesGoOn: goesOnAtOnce(ofOldCopies.get(m.id), m.last_started) };
+      const facts = { ...sooner, leastMinutesBetweenPasses: leastMinutes };
       let readable = schedule;
       let isDue: boolean;
       try {
@@ -980,7 +1012,7 @@ export const managedSyncTickRun = leavesAReference(
         // counted, so the summary says why a Free migration did not run.
         if (
           leastMinutes > 0 &&
-          isSyncDue(readable, m.last_started, now, { firstCopyUnfinished: m.first_copy_unfinished })
+          isSyncDue(readable, m.last_started, now, sooner)
         ) {
           heldByPace++;
         }
