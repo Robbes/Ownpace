@@ -19,7 +19,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pgliteDriver } from '@openmig/ledger';
-import { KEPT_AT_ONCE, QUEUE_EFFECTS, decisionEffectFields, deletionsKeptEffect, movesKeptEffect } from '@openmig/shared';
+import { KEPT_AT_ONCE, QUEUE_EFFECTS, decisionEffectFields, deletionsKeptEffect, failureGroupEffect, movesKeptEffect } from '@openmig/shared';
 import { start, type SelfhostHandle } from './index.ts';
 import { mappingSeed, uuidFromString } from './config-dir.ts';
 
@@ -109,6 +109,16 @@ describe('one press that leaves many as they are, on the appliance', () => {
       );
     }
 
+    // And 21 to 23 could not be copied.
+    for (const mapping of [MAPPING, OTHER]) {
+      await asTheDatabase(
+        dataDir,
+        `INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, status)
+         SELECT $1, $2, 'file', 'Foto', key, key, 'failed' FROM unnest($3::text[]) AS key`,
+        [TENANT, rowOf(mapping), keys(21, 22, 23)],
+      );
+    }
+
     const booted = await boot(cfg, dataDir);
     const press = async (path: string, body?: object, mapping = MAPPING) => {
       const res = await fetch(`${booted.base}/mappings/${mapping}/${path}`, {
@@ -149,15 +159,25 @@ describe('one press that leaves many as they are, on the appliance', () => {
           body: { status: 'ok', action: 'keep', matched: 0, ...decisionEffectFields(QUEUE_EFFECTS.keptNone) },
         });
       }
+      // The third list, at the door that decides a group of failures.
+      const without = (naturalKeyHashes: unknown) => press('failures', { action: 'accept', naturalKeyHashes });
+      expect(await without(['failed-there'])).toMatchObject({ status: 400, body: { error: 'item_keys_required' } });
+      expect(await without(keys(21, 21, 22, 99))).toEqual({
+        status: 200,
+        body: { status: 'ok', action: 'accept', matched: 2, match: {}, ...decisionEffectFields(failureGroupEffect('accept', 2)) },
+      });
     } finally {
       await booted.handle.stop();
     }
 
+    const failed = await asTheDatabase(dataDir, `SELECT mapping_id AS mapping, natural_key_hash AS key FROM item WHERE status = 'failed' ORDER BY 1, 2`);
+    expect(failed.filter((r) => r.mapping === rowOf(MAPPING)).map((r) => r.key)).toEqual(keys(23));
+    expect(failed.filter((r) => r.mapping === rowOf(OTHER)).map((r) => r.key)).toEqual(keys(21, 22, 23));
     // What was not named is still open, and the other migration's rows were not touched.
     const open = await asTheDatabase(
       dataDir,
       `SELECT mapping_id AS mapping, natural_key_hash AS key FROM item
-       WHERE deletion_acknowledged_at IS NULL AND move_acknowledged_at IS NULL ORDER BY 1, 2`,
+       WHERE status = 'copied' AND deletion_acknowledged_at IS NULL AND move_acknowledged_at IS NULL ORDER BY 1, 2`,
     );
     const openIn = (mapping: string) => open.filter((r) => r.mapping === rowOf(mapping)).map((r) => r.key);
     expect(openIn(MAPPING)).toEqual(keys(3, 13));

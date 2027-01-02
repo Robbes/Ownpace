@@ -2215,6 +2215,8 @@ export interface Ledger {
       readonly domain?: DiscoveryDomain;
       readonly category?: FailureCategory;
       readonly errorContains?: string;
+      /** The rows by key, where the press was for the ones that stood there (workplan 0164 T6). */
+      readonly naturalKeyHashes?: readonly string[];
     },
   ): Promise<number>;
   resolveFailure(

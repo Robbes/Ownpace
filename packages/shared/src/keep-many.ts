@@ -56,6 +56,20 @@ export type ManyToKeep =
       readonly refusal: { readonly error: 'unknown_action' | 'item_keys_required'; readonly message: string };
     };
 
+/** The keys that a request names, or undefined where they are not 1 to `KEPT_AT_ONCE` keys of rows. */
+export function keysNamed(sent: unknown): readonly string[] | undefined {
+  if (!Array.isArray(sent) || sent.length === 0 || sent.length > KEPT_AT_ONCE) return undefined;
+  return sent.every((key): key is string => typeof key === 'string' && A_KEY.test(key)) ? sent : undefined;
+}
+
+/** What a request gets that should have named rows by their keys, and did not. */
+export const ITEM_KEYS_REQUIRED = {
+  error: 'item_keys_required',
+  message:
+    `Say which items: naturalKeyHashes, a list of 1 to ${KEPT_AT_ONCE} keys as the queue lists them, ` +
+    'each 64 characters long, of the digits 0 to 9 and the letters a to f. Nothing was changed.',
+} as const;
+
 /** Read a request to leave many as they are: the action, and 1 to `KEPT_AT_ONCE` keys. */
 export function manyToKeep(body: unknown): ManyToKeep {
   const asked = (typeof body === 'object' && body !== null ? body : {}) as {
@@ -73,22 +87,6 @@ export function manyToKeep(body: unknown): ManyToKeep {
       },
     };
   }
-  const keys: unknown = asked.naturalKeyHashes;
-  if (
-    !Array.isArray(keys) ||
-    keys.length === 0 ||
-    keys.length > KEPT_AT_ONCE ||
-    !keys.every((key): key is string => typeof key === 'string' && A_KEY.test(key))
-  ) {
-    return {
-      ok: false,
-      refusal: {
-        error: 'item_keys_required',
-        message:
-          `Say which items: naturalKeyHashes, a list of 1 to ${KEPT_AT_ONCE} keys as the queue lists them, ` +
-          'each 64 characters long, of the digits 0 to 9 and the letters a to f. Nothing was changed.',
-      },
-    };
-  }
-  return { ok: true, naturalKeyHashes: keys };
+  const keys = keysNamed(asked.naturalKeyHashes);
+  return keys === undefined ? { ok: false, refusal: ITEM_KEYS_REQUIRED } : { ok: true, naturalKeyHashes: keys };
 }

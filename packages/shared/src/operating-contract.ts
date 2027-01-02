@@ -926,6 +926,12 @@ export interface FailureGroupMatch {
    */
   readonly category?: FailureCategory;
   readonly errorContains?: string;
+  /**
+   * The rows themselves, by key: 1 to `KEPT_AT_ONCE` of them (workplan 0164
+   * T6). What *Migrate without all of these* sends, for the rows that stood
+   * there when it was pressed: one that failed since was not among them.
+   */
+  readonly naturalKeyHashes?: readonly string[];
 }
 
 /**
@@ -939,7 +945,8 @@ export interface GroupDecisionAccepted {
   readonly status: 'ok';
   readonly action: Extract<OperatingAction, 'retry' | 'accept'>;
   readonly matched: number;
-  readonly match: FailureGroupMatch;
+  /** What it was for, but for the keys, which whoever sent them has. */
+  readonly match: Omit<FailureGroupMatch, 'naturalKeyHashes'>;
   /** What the press did, in English (`failureGroupEffect`). */
   readonly effect: string;
   /** `effect` in Dutch (workplan 0159 §6 item 18). */

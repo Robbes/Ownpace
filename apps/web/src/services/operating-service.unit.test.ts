@@ -39,6 +39,7 @@ vi.mock('axios', async (importOriginal) => {
 
 import {
   DecisionRefusedError,
+  acceptFailures,
   decideFailureGroup,
   fetchGroupRunbook,
   fetchPermissionReport,
@@ -176,6 +177,41 @@ describe('decideFailureGroup posts the whole match', () => {
       action: 'accept',
       category: 'source_refused',
     });
+  });
+});
+
+/**
+ * A whole list answered with one press (workplan 0164 T6). The page tests give this module a stand-in, so here is what leaves the browser.
+ */
+describe('acceptFailures answers for every row in as few requests as hold them', () => {
+  const key = (n: number): string => n.toString(16).padStart(64, '0');
+  const many = Array.from({ length: 1_201 }, (_, n) => key(n));
+  beforeEach(() => {
+    postMock.mockReset();
+  });
+
+  it('sends the keys in pieces, one after the other, and tells of each', async () => {
+    let under = 0;
+    postMock.mockImplementation(async () => {
+      under += 1;
+      expect(under, 'the next one waits for the answer before').toBe(1);
+      await Promise.resolve();
+      under -= 1;
+      return { data: { status: 'ok', action: 'accept', matched: 1, match: {}, effect: 'x' } };
+    });
+    const pieces: number[] = [];
+    await acceptFailures('m-1', many, (piece) => pieces.push(piece.length));
+    expect(pieces).toEqual([500, 500, 201]);
+    expect(postMock.mock.calls.map(([path]) => path)).toEqual(Array(3).fill(expect.stringMatching(/m-1\/failures$/)));
+    expect(postMock.mock.calls.flatMap(([, body]) => (body as { naturalKeyHashes: string[] }).naturalKeyHashes)).toEqual(many);
+    expect(postMock.mock.calls.every(([, body]) => (body as { action: string }).action === 'accept')).toBe(true);
+  });
+
+  it('stops at the first that does not get through, with its reason', async () => {
+    postMock.mockResolvedValueOnce({ data: { status: 'ok' } }).mockRejectedValueOnce({ response: { status: 429, data: { error: 'rate_limited', message: 'Wait a moment.' } } });
+    const pieces: number[] = [];
+    await expect(acceptFailures('m-1', many, (piece) => pieces.push(piece.length))).rejects.toThrow('Wait a moment.');
+    expect([pieces, postMock.mock.calls.length]).toEqual([[500], 2]);
   });
 });
 

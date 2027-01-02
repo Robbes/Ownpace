@@ -25,6 +25,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   on saying *No list yet*, however often you read it.
 - **A Google migration without mail is told of no blind spot in Gmail** (0055 T6). *Finish* named *Gmail delegation and send-as* for a
   migration of files or calendars alone. Its list of shares has not named it since 0.2.0-alpha.61.
+- ***Migrate without all of these* arrives, however long the list** (0164 T6). On *Could not be copied* we sent a request for each row,
+  all at the same moment. On a list of more than a thousand, some of them were refused. Now it is one answer for 500 rows at a time,
+  and the page says so once if it stops on its way.
 
 ## [0.2.0-alpha.61] - 2027-01-02
 

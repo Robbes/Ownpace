@@ -230,8 +230,8 @@ describe('the press', () => {
     // As the appliance words it since 0182 T4, under the managed route's code.
     const said =
       'A group decision has to say WHICH failures it is for. Send a domain, a category, an errorContains ' +
-      'substring, or any combination. The queue holds refusals that will not change on a retry, so "all of ' +
-      'them" is almost never the intent.';
+      'substring, the naturalKeyHashes of the items, or any combination. The queue holds refusals that will ' +
+      'not change on a retry, so "all of them" is almost never the intent.';
     decideFailureGroupMock.mockRejectedValue(new FakeRefused({ error: 'match_required', message: said } satisfies Refusal));
     renderPanel();
     await userEvent.type(screen.getByLabelText('Error contains'), 'MKCOL');

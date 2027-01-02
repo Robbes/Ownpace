@@ -4018,6 +4018,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const asked = failureGroupAsked(await readJson(req).catch(unlessRefused({})));
         if (!asked.ok) return writeRefusal(res, 400, asked.refusal);
         const { action, match } = asked;
+        const { naturalKeyHashes, ...said } = match;
         const matched = await ledger.resolveFailureGroup(
           m.config.tenantId as TenantId,
           m.mailboxMappingId as MappingId,
@@ -4030,13 +4031,13 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
 
         log.info(
           `[selfhost] ${m.config.mappingId}: operator chose '${action}' for a group ` +
-            `(${JSON.stringify(match)}) — ${matched} item(s) changed`,
+            `(${JSON.stringify(said)}${naturalKeyHashes === undefined ? '' : `, ${naturalKeyHashes.length} of them by key`}) — ${matched} item(s) changed`,
         );
         const answer: GroupDecisionAccepted = {
           status: 'ok',
           action,
           matched,
-          match,
+          match: said,
           ...decisionEffectFields(failureGroupEffect(action, matched)),
         };
         return sendJson(res, 200, answer);

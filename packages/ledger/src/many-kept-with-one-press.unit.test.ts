@@ -4,8 +4,8 @@
  * MANY LEFT AS THEY ARE WITH ONE PRESS, against a real database (workplan 0164
  * T6).
  *
- * *Keep all copies* and *Leave them all where they are* send the keys of the
- * rows on the page, hundreds in one request. What may be closed is a rule in
+ * *Keep all copies*, *Leave them all where they are* and *Migrate without all
+ * of these* send the keys of the rows on the page, hundreds in one request. What may be closed is a rule in
  * SQL, and the page is older than the database by the time somebody presses:
  * one of those rows was decided in another window, another came back in the
  * old account. So, on PGlite as `app_user`, through the real migrations:
@@ -235,5 +235,44 @@ describe.each([
     );
     expect(await many(all, MAPPING)).toBe(KEPT_AT_ONCE);
     expect(Object.keys(await decided(MAPPING, column))).toHaveLength(KEPT_AT_ONCE);
+  });
+});
+
+describe('what could not be copied', () => {
+  const statusOf = async (mapping: string) =>
+    Object.fromEntries((await sql('SELECT natural_key_hash AS key, status FROM item WHERE mapping_id = $1 ORDER BY 1', [mapping])).map((r) => [String(r.key), r.status]));
+  const without = (keys: readonly string[], mapping = MAPPING) => ledger((l) => l.resolveFailureGroup(TENANT, mapping, 'accept', { naturalKeyHashes: keys }));
+
+  it('is migrated without where it still failed, of the rows that were named, and of no other', async () => {
+    for (const mapping of [MAPPING, TWIN]) {
+      for (const key of ['failed', 'failed too', 'not named']) await item(mapping, key, { status: 'failed', attempt_count: 5 });
+      // Copied since the page was opened, and answered before.
+      await item(mapping, 'copied', { status: 'copied' });
+      await item(mapping, 'answered', { status: 'left_behind' });
+    }
+    await item(ELSEWHERE, 'failed', { status: 'failed' }, OTHER_TENANT);
+    expect(await without(['failed', 'failed', 'failed too', 'copied', 'answered', 'no such row'])).toBe(2);
+    expect(await statusOf(MAPPING)).toEqual({ answered: 'left_behind', copied: 'copied', failed: 'left_behind', 'failed too': 'left_behind', 'not named': 'failed' });
+    expect(await statusOf(TWIN)).toMatchObject({ failed: 'failed', 'failed too': 'failed' });
+    expect(await without(['failed'], ELSEWHERE)).toBe(0);
+    // Again, there is nothing left to answer.
+    expect(await without(['failed', 'failed too'])).toBe(0);
+  });
+
+  it('by key and by another field together is both', async () => {
+    await item(MAPPING, 'a mail', { status: 'failed', domain: 'email' });
+    await item(MAPPING, 'a file', { status: 'failed', domain: 'file' });
+    expect(await ledger((l) => l.resolveFailureGroup(TENANT, MAPPING, 'accept', { domain: 'file', naturalKeyHashes: ['a mail', 'a file'] }))).toBe(1);
+    expect(await statusOf(MAPPING)).toEqual({ 'a file': 'left_behind', 'a mail': 'failed' });
+  });
+
+  it(`takes ${KEPT_AT_ONCE} in one statement`, async () => {
+    const all = Array.from({ length: KEPT_AT_ONCE }, (_, i) => `row-${i}`);
+    await sql(
+      `INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, status)
+       SELECT $1, $2, 'file', 'Foto', key, key, 'failed' FROM unnest($3::text[]) AS key`,
+      [TENANT, MAPPING, all],
+    );
+    expect(await without(all)).toBe(KEPT_AT_ONCE);
   });
 });
