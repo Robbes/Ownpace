@@ -30,6 +30,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   and the page says so once if it stops on its way.
 - **Five failures are five in a row now** (0125 T9). We counted them over all the time of your migration. So an appointment or a file that
   had failed now and then, and was copied each time after that, came on *Could not be copied* at the fifth hiccup, and waited for you.
+- **After the switch a new file in the place of one that had moved is not passed over** (0058 T29). Say you gave *cv.pdf* another
+  name, switched over, and made a new *cv.pdf* in your old account. We took that one for a change of the first, and after the switch
+  a change is not copied. So it stayed behind, and no list said so. Now it is on *Could not be copied*, with the file whose copy has
+  its name in the new account. Give either of the two another name and press *Try again*, and it comes over.
+- **The confirmed list no longer names a try that is over** (0058 T21). Say a file could not be copied, you gave it another name, and then
+  it came over. The list went on calling the old name *Never placed*.
 
 ## [0.2.0-alpha.61] - 2027-01-02
 

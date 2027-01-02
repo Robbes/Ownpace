@@ -592,6 +592,8 @@ describe('an export on request: the migration records, from the same schema (015
               natural_key_hash: `h${n}`,
               display_name: NAMED,
               status,
+              // One that was left behind, and whose name another file has since (0058 T28).
+              superseded_by_natural_key_hash: status === 'left_behind' && n % 4 === 0 ? 'another' : null,
               size_bytes: 10,
               repaired: NAMED,
               last_error: status === 'failed' ? `could not write ${NAMED}` : null,
@@ -615,8 +617,13 @@ describe('an export on request: the migration records, from the same schema (015
 
   it('says of every item what the app’s own list says of it, and when it was checked', async () => {
     const theirs = new Map((await appsList(OWN)).map((r) => [r.naturalKey, [r.state, r.confirmedAt?.toISOString().replace('.000Z', 'Z') ?? null]]));
-    const ours = new Map((await asked(itemsOf, OWN)).map((r) => [String(r.item), [r.state, r.checked_at]]));
-    expect(theirs.size).toBe(10 * 6 * 12); // vacuity: every case is there
+    const all = await asked(itemsOf, OWN);
+    // The list leaves out a try that is over, and one that gave its name away. We hold them, so the export has them, and says nothing of that list.
+    const notOnIt = all.filter((r) => r.state === null);
+    expect(new Set(notOnIt.map((r) => r.outcome))).toEqual(new Set(['replaced by a later version', 'left behind on your decision']));
+    const ours = new Map(all.filter((r) => r.state !== null).map((r) => [String(r.item), [r.state, r.checked_at]]));
+    expect(all).toHaveLength(10 * 6 * 12); // vacuity: every case is there
+    expect(notOnIt).toHaveLength(6 * 12 + (6 * 12) / 4);
     expect([...theirs.values()].filter(([state]) => state === 'verified').length).toBeGreaterThan(10);
     expect(ours).toEqual(theirs);
   });
@@ -634,7 +641,7 @@ describe('an export on request: the migration records, from the same schema (015
       expect([...new Set(rows.map((r) => r[column]))], column).toEqual([null]);
     }
     const counted: Record<string, number> = {};
-    for (const r of rows) counted[String(r.state)] = (counted[String(r.state)] ?? 0) + Number(r.items);
+    for (const r of rows) if (r.state !== null) counted[String(r.state)] = (counted[String(r.state)] ?? 0) + Number(r.items);
     const listed: Record<string, number> = {};
     for (const r of await appsList(mapping)) listed[r.state] = (listed[r.state] ?? 0) + 1;
     expect(counted).toEqual(listed);

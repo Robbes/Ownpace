@@ -8,11 +8,14 @@
  * named the first one as well said of *big.zip* that it was not copied, with *big.zip* in the new account.
  */
 
-import { and, eq, isNotNull, isNull, not } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, not, or } from 'drizzle-orm';
 import { item } from './schema-pg.ts';
 
 /** Left behind, and still the one that has its name. */
 export const IS_LEFT_BEHIND = and(eq(item.status, 'left_behind'), isNull(item.supersededByNaturalKeyHash))!;
 
-/** Any row but one that gave its name away: no list speaks of that one. */
-export const HAS_ITS_NAME = not(and(eq(item.status, 'left_behind'), isNotNull(item.supersededByNaturalKeyHash))!);
+/**
+ * Any row but one that gave its name away: no list speaks of that one. Nor of a try that is over (`superseded`). Its file has another name
+ * by now, and a row of its own under that one. The confirmed list called it *Never placed*, with the file itself in the new account.
+ */
+export const HAS_ITS_NAME = not(or(eq(item.status, 'superseded'), and(eq(item.status, 'left_behind'), isNotNull(item.supersededByNaturalKeyHash)))!);

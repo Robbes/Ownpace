@@ -14,7 +14,7 @@ import { categoryOfWhatThrew } from './our-database-fault.ts';
 import { copyIsAnothersToo, furtherCopies, hasACopy, LEFT_ITS_PLACE, liesElsewhere, whichOneMoved } from './further-places.ts';
 import { endFailuresOfWhatIsGone, endFailuresOfWhatLeft } from './failures-that-are-over.ts';
 import { KeysSeenAlive } from './keys-seen-alive.ts';
-import { LeftBehindFiles } from './left-behind-files.ts';
+import { keyBeside, LeftBehindFiles } from './left-behind-files.ts';
 import { anotherHasItsPlace, CopiesByPlace } from './two-names-in-one.ts';
 import { WhatLeftMeanwhile } from './what-left-meanwhile.ts';
 import {
@@ -2708,6 +2708,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   const askedAgainAtTheEnd: Array<{
     readonly folder: Folder;
     readonly again: ReadonlyArray<() => Promise<void>>;
+    /** And after all of those, of every collection: new files that lie where another one's row still is (0058 T29). */
+    readonly afterThat: ReadonlyArray<() => Promise<void>>;
     /** As many at once as the collection's own loop took. */
     readonly atOnce: number;
     /** Moves the cursor, where the collection's own loop found that it may. */
@@ -3344,6 +3346,66 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       (await removedKeys()).add(aside);
       return undefined;
     };
+    /**
+     * A NEW FILE WHERE ONE THAT MOVED LEFT ITS COPY (0058 T29, 2027-01-02): a row of its own, beside the one that has the name. *cv.pdf* was
+     * copied, and got another name before the switch. So the new account has it there too, and the old copy stays until its owner says
+     * otherwise. After the switch they put another *cv.pdf* in the old account. Its name was known, so it counted as a change of the first
+     * one, which is not copied any more by then, and no list said so. By its number it is another file.
+     *
+     * Its row goes under the key for what lies beside (`keyBeside`), and says of it what there is to say: that the old copy has its name (`why`).
+     * Nothing is written for it. There is one for each name, for the file that lies there now: many programs save a file by making a new one, and
+     * a line for each of those was no use to anybody. THE ROW OF THE OLD COPY STAYS WHAT IT IS, AND WHERE IT IS. The switch can be undone, and
+     * then rows are found by their names again. A first version had that row step aside, and files that changed places take their rows along.
+     * Once the switch was undone, one was written over the other.
+     *
+     * Undefined where it is no new file, by which the row of that name speaks for it, as it did: what has a copy already, under another name; what
+     * is in the place of one that went nowhere, which is what became of that one; and what holds the same as the old copy.
+     *
+     * 'free' where the old copy has that name in the new account no more: its owner threw it away there, or called it otherwise. That row is of no
+     * copy then. So it is the one that steps aside, and the new file is tried under its own name. What stands there instead, if anything does, its
+     * writer finds out (0058 T23): another one of theirs, or the new file itself, where a worker was stopped right after it was stored.
+     */
+    const rowBeside = async (
+      row: LedgerRecord,
+      item: Item,
+      itemKey: string,
+      version: string | undefined,
+    ): Promise<{ readonly key: string; readonly row: LedgerRecord | undefined; readonly why?: Error } | 'free' | undefined> => {
+      if (!isAnotherFile(row, item) || (row.status !== 'copied' && row.status !== 'updated')) return undefined;
+      const number = sourceRef!(item)!;
+      const key = keyBeside(itemKey);
+      const beside = await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, key));
+      // (One that is over is of a time when that file had another name, and was copied under it.)
+      const own = beside?.status === 'superseded' ? undefined : beside;
+      if (own === undefined) {
+        const moved = row.movedToNaturalKeyHash !== undefined && row.movedToNaturalKeyHash !== itemKey;
+        if (!moved || (version !== undefined && row.sourceVersion === version)) return undefined;
+        const elsewhere = await timed(phases, 'ledgerReadMs', () => ledger.findBySourceRef(tenantId, mappingId, domain, number));
+        if (elsewhere !== undefined && hasACopy(elsewhere)) return undefined;
+      } else if (classifyKnownItem(own, version, collectionPath) !== 'retry-failed') return { key, row: own };
+      const name = naturalKeyText?.(item) ?? '';
+      try {
+        await collectionIdOf();
+        const there = await timed(phases, 'upsertMs', async () => (whatStandsAt ? whatStandsAt(name) : standsAt?.(item)));
+        const isOther = typeof there === 'object' && there.sizeBytes !== undefined && Boolean(row.sizeBytes) && there.sizeBytes !== row.sizeBytes;
+        const aside = removedFileKeyHash(itemKey, row.sourceRef!);
+        const isFree =
+          (there === undefined || isOther) &&
+          (await timed(phases, 'ledgerWriteMs', async () => ledger.renameItem?.(tenantId, mappingId, domain, itemKey, { naturalKeyHash: aside, placeOf: null })));
+        if (isFree) {
+          await copiesByPlace?.stands(row.targetId!, aside);
+          if (own) await timed(phases, 'ledgerWriteMs', async () => ledger.endFailure?.(tenantId, mappingId, domain, key, itemKey));
+          return 'free';
+        }
+      } catch (err) {
+        // The new account did not say: that is this file's own failure, and the next pass asks again.
+        return { key, row: own, why: err as Error };
+      }
+      // The old copy is told by the name that its file has now.
+      const went = row.movedToNaturalKeyHash;
+      const now = went === undefined ? undefined : await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, went));
+      return { key, row: own, why: anotherHasItsPlace(name, (now ?? row).naturalKey ?? '', 'the switch') };
+    };
     /** Its copy was removed here on its owner's word, and it is listed again (`DomainSyncResult.reappearedAfterRemoval`). */
     const staysAway = (key: string): void => {
       reappearedAfterRemoval += 1;
@@ -3359,18 +3421,26 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
      * its first copy, so it is made after the switch as well. AND ONE THAT *CHANGED* IN THE OLD ACCOUNT since is held
      * against what stands there once more. It was the same file, and by now that can be an older version of it, which
      * read as *Yours already*. So is one that came back under that name. Nothing is written over what stands there, and where
-     * its owner threw that away nothing is made in its place.
+     * its owner threw that away nothing is made in its place. AND A NEW FILE under that name is held against it after the switch as well
+     * (0058 T29): *Yours already* was said of the one that had the name before. Not one that has a copy under another name.
      */
     let unanswered = 0;
     /** A change that nobody could hold against what stands there. Its source may name it this once, so the cursor stays. */
     let aChangeWaits = false;
-    const isTriedAgain = async (known: LedgerRecord, action: KnownItemAction, name: string | undefined): Promise<'free' | 'changed' | false> => {
+    const isTriedAgain = async (known: LedgerRecord, action: KnownItemAction, item: Item): Promise<'free' | 'changed' | false> => {
+      const name = naturalKeyText?.(item);
       // Not a copy of ours that its owner edited (hard rule 2): it has the version on its row that we wrote, and was theirs to
       // throw away. Made again, it came back.
       if (known.status !== 'adopted' || known.targetVersion !== undefined || whatStandsAt === undefined || name === undefined) return false;
-      const taken = typeof known.nameTaken === 'string';
+      // Of another file their having thrown it away says nothing, and its name is as free as one that was taken.
+      let isNew = action === 'leave-adopted' && isAnotherFile(known, item);
+      if (isNew) {
+        const own = await timed(phases, 'ledgerReadMs', () => ledger.findBySourceRef(tenantId, mappingId, domain, sourceRef!(item)!));
+        isNew = own === undefined || !hasACopy(own);
+      }
+      const taken = typeof known.nameTaken === 'string' || isNew;
       const changed =
-        known.nameTaken === '' || heldAgainstTheFile.has(known.naturalKeyHash) || (action === 'leave-adopted' && sourceIsAuthorityOnExistence);
+        known.nameTaken === '' || heldAgainstTheFile.has(known.naturalKeyHash) || isNew || (action === 'leave-adopted' && sourceIsAuthorityOnExistence);
       if (!taken && !changed) return false;
       // A folder that did not say three times is asked no more on this pass: the next one does.
       if (unanswered < 3) {
@@ -3409,6 +3479,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       // row has the name that its file has now, or had last.
       const another = isAnotherFile(row, item);
       if (another && !last) return 'later';
+      // Nothing had that name when the row of an old copy stepped aside for this very file (0058 T29). So that is no copy of that one.
+      if (another && key === removedFileKeyHash(itemKey, row.sourceRef!)) return false;
       if (still !== false || another) throw anotherHasItsPlace(name ?? '', row.naturalKey ?? '', another ? 'the switch' : undefined);
       const renamed = await timed(phases, 'ledgerWriteMs', () =>
         ledger.renameItem!(tenantId, mappingId, domain, key, {
@@ -3421,8 +3493,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       if (renamed) await copiesByPlace.stands(there, itemKey);
       return renamed;
     };
-    /** What this collection's items left to be asked again at the end. */
+    /** What this collection's items left to be asked again at the end, and what comes after that. */
     const again: Array<() => Promise<void>> = [];
+    const afterThat: Array<() => Promise<void>> = [];
 
     /**
      * A file that this pass lists and does not come to. Who lies there is known all the same, and may have gone on by the next one. Not of one
@@ -3455,6 +3528,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       // Left out of this pass: this folder is the next one's work.
       if (leftOutFor !== undefined) return;
       scanned += 1;
+      /** Why it is not copied, where that is known before anything is asked or fetched (`rowBeside`). */
+      let notCopiedFor: Error | undefined;
       let naturalKeyHash = naturalKey(item);
       // Beside the hash, never derived from it: a sha256 cannot be turned back
       // into the UID it was made of, which is why an existing migration's blank
@@ -3603,17 +3678,25 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           return;
         }
         // Another file has the name of one that was copied. Whether that one went elsewhere is known at the
-        // end, when its row has gone along. If it did not, this is what became of it, by the name.
+        // end, when its row has gone along. If it did not, this is what became of it, by the name. So those that
+        // went somewhere come first, and then what was put in their place (0058 T29).
         if (found && !last && isAnotherFile(found, item)) {
-          again.push(() => copyOne(item, index, true));
+          const own = await timed(phases, 'ledgerReadMs', () => ledger.findBySourceRef(tenantId, mappingId, domain, sourceRef!(item)!));
+          (own && hasACopy(own) ? again : afterThat).push(() => copyOne(item, index, true));
           scanned -= 1;
           return;
         }
-        const first = found && found.status !== 'superseded' ? found : ((await rowFromBeforeTheSwitch(item, itemKey)) ?? found);
-        const at = first && (await settleThePlace(first, itemKey, { version, digest: digestNow }));
+        const beside = found && (await rowBeside(found, item, itemKey, version));
+        if (beside && beside !== 'free') {
+          naturalKeyHash = beside.key;
+          notCopiedFor = beside.why;
+        }
+        const [under, itsKey] = beside === undefined ? [found, itemKey] : beside === 'free' ? [undefined, itemKey] : [beside.row, beside.key];
+        const first = under && under.status !== 'superseded' ? under : ((await rowFromBeforeTheSwitch(item, itsKey)) ?? under);
+        const at = first && (await settleThePlace(first, itsKey, { version, digest: digestNow }));
         if (at === false) return;
         const known = at?.row;
-        const key = at?.key ?? itemKey;
+        const key = at?.key ?? itsKey;
         if (known && handleNow !== undefined && known.collection === collectionPath && known.sourceRef !== handleNow) {
           // Another file has the place of the one that was copied (0058 T25). Where it holds something else, its number comes with its
           // bytes. Where it holds the same, whose copy it is from now on is known at the end (`detectPathKeyedMoves`).
@@ -3662,7 +3745,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             return;
           }
           const asItIs = classifyKnownItem(known, version, collectionPath, digestNow);
-          triedOnceMore = await isTriedAgain(known, asItIs, naturalKeyText?.(item));
+          triedOnceMore = await isTriedAgain(known, asItIs, item);
           // IT WAITS FOR AN ANSWER, AND ANOTHER FILE IS IN ITS PLACE SINCE (0058 T28). That one waits along, so the answer is about that one.
           if (asItIs === 'needs-decision' && known.targetId === '' && isOfAnotherFile(known, item)) {
             await timed(phases, 'ledgerWriteMs', async () => ledger.recordSourceRef?.(tenantId, mappingId, domain, key, sourceRef!(item)!));
@@ -3993,6 +4076,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       // to compute; on a fetch failure there is none, which is honest.
       let ch = '';
       try {
+        if (notCopiedFor !== undefined) throw notCopiedFor;
         // SOMEBODY IS STILL WRITING IT (0092 T19). Only what has no copy: one that was made before,
         // or that failed, goes on as it did. Before the fetch, also for one keyed by its own bytes.
         if (!rewriteOf && !hasExistingRow) {
@@ -4895,9 +4979,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         keptItsCursor.add(cursorKey);
       }
     };
-    if (again.length > 0) {
+    if (again.length > 0 || afterThat.length > 0) {
       // Nor past a message nobody could place yet (0092 T13): it is asked again at the end.
-      askedAgainAtTheEnd.push({ folder, again, atOnce, ...(cursorMayMove ? { keepCursor } : {}) });
+      askedAgainAtTheEnd.push({ folder, again, afterThat, atOnce, ...(cursorMayMove ? { keepCursor } : {}) });
     } else if (cursorMayMove) {
       await keepCursor();
     } else if (firstReadSawNothing) {
@@ -4919,19 +5003,29 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   if (unreadCollections.length > 0 && !listedOne) throw firstUnreadError;
 
   // WHAT NOBODY COULD PLACE ON THE WAY (0092 T13), now that every collection was listed.
-  for (const { folder, again, atOnce, keepCursor } of askedAgainAtTheEnd) {
-    const waitedBefore = waiting();
-    leftOutFor = undefined;
-    await mapWithConcurrency(again, atOnce, (ask) => ask());
-    const notMade = whyLeftOut();
-    if (notMade !== undefined) {
-      await leaveOut(folder, 'target', notMade.by);
-      continue;
+  const [done, cursorStays] = [new Set<object>(), new Set<object>()];
+  for (const round of ['again', 'afterThat'] as const) {
+    for (const asked of askedAgainAtTheEnd) {
+      if (done.has(asked)) continue;
+      const { folder, atOnce, keepCursor } = asked;
+      const waitedBefore = waiting();
+      leftOutFor = undefined;
+      await mapWithConcurrency(asked[round], atOnce, (ask) => ask());
+      if (waiting() > waitedBefore) cursorStays.add(asked);
+      const notMade = whyLeftOut();
+      if (notMade !== undefined) {
+        await leaveOut(folder, 'target', notMade.by);
+        done.add(asked);
+        continue;
+      }
+      // A collection with nothing left for the second round is done after the first, as every one was.
+      if (round === 'again' && asked.afterThat.length > 0) continue;
+      done.add(asked);
+      // By the rules every collection's cursor moves by, above.
+      const retryablePending = failures.some((f) => !f.needsDecision);
+      if (stillNotKnown.has(collectionPathOf(folder)) || retryablePending || paused() || cursorStays.has(asked)) continue;
+      await keepCursor?.();
     }
-    // By the rules every collection's cursor moves by, above.
-    const retryablePending = failures.some((f) => !f.needsDecision);
-    if (stillNotKnown.has(collectionPathOf(folder)) || retryablePending || paused() || waiting() > waitedBefore) continue;
-    await keepCursor?.();
   }
 
   /**

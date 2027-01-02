@@ -2085,8 +2085,10 @@ COPY (
          CASE WHEN NOT w.the_persons THEN to_char(i.last_synced_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS last_copied_at,
          CASE WHEN NOT w.the_persons THEN regexp_replace(i.repaired, '^([=+@\t\r-])', '''\1') END AS repaired,
          CASE
+           -- The app's own list leaves these out: a try that is over, and a file that gave its name to another one.
+           WHEN i.status = 'superseded' OR (i.status = 'left_behind' AND i.superseded_by_natural_key_hash IS NOT NULL) THEN NULL
            WHEN i.confirmed_answer = 'unreachable' AND a.about_it THEN 'unchecked'
-           WHEN i.status IN ('pending', 'skipped', 'failed', 'left_behind', 'superseded') THEN 'never-placed'
+           WHEN i.status IN ('pending', 'skipped', 'failed', 'left_behind') THEN 'never-placed'
            WHEN i.status = 'adopted' AND jsonb_typeof(i.target_ref->'taken') = 'string' AND i.target_ref->>'taken' <> ''
             AND i.deletion_reported_at IS NULL AND i.deletion_trashed_at IS NULL AND i.moved_to_collection IS NULL
             AND i.absent_passes < 2 THEN 'name-taken'
@@ -2237,6 +2239,7 @@ delete `$D` and start step 2 again. The files, and their columns:
   when the target was asked. `unchecked` with no `checked_at` is an item no
   confirmation pass has reached, or one that was copied again since it was
   checked.
+  Empty for a row that the list leaves out: a try that is over, and a file that gave its name to another one.
 - `summary.csv` takes the place of the completion report's counts, which only a
   member can download: its `items` add up, per migration, to the `items` of that
   migration's file.
