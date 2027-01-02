@@ -4068,12 +4068,9 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const m = mappings.find((x) => x.config.mappingId === id);
         if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
 
-        const answer = (status: 200 | 202, oldCopies: OldCopiesOrder | undefined) => {
-          const body: OldCopiesResponse = oldCopies ? { oldCopies } : {};
-          return sendJson(res, status, body);
-        };
-        if (req.method === 'GET') return answer(200, await oldCopiesOrderOf(m));
-        if (stops) return answer(200, await stopOldCopies(oldCopiesOf(m), new Date()));
+        const told = (oldCopies: OldCopiesOrder | undefined): OldCopiesResponse => (oldCopies ? { oldCopies } : {});
+        if (req.method === 'GET') return sendJson(res, 200, told(await oldCopiesOrderOf(m)));
+        if (stops) return sendJson(res, 200, told(await stopOldCopies(oldCopiesOf(m), new Date())));
 
         const request = oldCopiesAsked(sent);
         if (!request.ok) return writeRefusal(res, 400, request.refusal);
@@ -4095,7 +4092,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
             log.error(`[selfhost] ${m.config.mappingId}: the pass for the old copies failed. The next one goes on with them:`, err);
           });
         }
-        return answer(202, pressed.oldCopies);
+        return sendJson(res, 202, told(pressed.oldCopies));
       }
       // *START OVER* (workplan 0190 T6), as the managed API serves it: how it stands, the press, the confirmation, the answer about the places at
       // the end, and *Stop*. What each is checked for and what it keeps is the ledger's, one for both. Whoever reaches this page is its operator.
@@ -4118,7 +4115,8 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         if (!pressed.ok) return writeRefusal(res, pressed.status, pressed.refusal);
         log.warn(`[selfhost] ${m.config.mappingId}: starting over, ${step ?? 'ordered'} by operator`);
         if (pressed.forAPass) startOverInAPass(m);
-        return sendJson(res, step === 'stop' ? 200 : 202, pressed.body satisfies StartOverResponse);
+        const told: StartOverResponse = pressed.body;
+        return step === 'stop' ? sendJson(res, 200, told) : sendJson(res, 202, told);
       }
       // And the moved items, all left where they are with one press (0164 T6).
       const movesKeptMatch =

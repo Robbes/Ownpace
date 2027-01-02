@@ -107,6 +107,14 @@ const DOORS: ReadonlyArray<readonly ['GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   ['POST', `/mappings/{${MAPPING}}/moves`],
   ['POST', `/mappings/{${MAPPING}}/moves/{${key(2)}}/keep`],
   ['POST', `/mappings/{${MAPPING}}/moves/{${key(2)}}/apply`],
+  ['GET', `/mappings/{${MAPPING}}/moves/old-copies`],
+  ['POST', `/mappings/{${MAPPING}}/moves/old-copies`],
+  ['POST', `/mappings/{${MAPPING}}/moves/old-copies/stop`],
+  ['GET', `/mappings/{${MAPPING}}/start-over`],
+  ['POST', `/mappings/{${MAPPING}}/start-over`],
+  ['POST', `/mappings/{${MAPPING}}/start-over/confirm`],
+  ['POST', `/mappings/{${MAPPING}}/start-over/places`],
+  ['POST', `/mappings/{${MAPPING}}/start-over/stop`],
   ['POST', `/mappings/{${MAPPING}}/failures`],
   ['POST', `/mappings/{${MAPPING}}/failures/{${key(3)}}/retry`],
   ['POST', `/mappings/{${MAPPING}}/domains/{email}/stop`],
@@ -271,7 +279,7 @@ const ACTIONS = [undefined, 'apply', 'done', 'skip', 'keep', 'retry', 'accept', 
 const FIELDS = [
   'reason', 'grantee', 'note', 'confirmed', 'parentKey', 'confirmResend', 'locale', 'naturalKeyHashes', 'domain',
   'category', 'errorContains', 'digest', 'state', 'resolution', 'autoApplyRelocations', 'reference', 'notice',
-  'pattern', 'status', 'oldAddress', 'newAddress', 'confirm',
+  'pattern', 'status', 'oldAddress', 'newAddress', 'confirm', 'count', 'upTo', 'kinds', 'countedAt', 'goes', 'which',
 ] as const;
 
 /** A body with `odd` in each of its fields, or in those that are named. */
@@ -279,10 +287,14 @@ const bodyOf = (action: string | undefined, odd: unknown, fields: readonly strin
   JSON.stringify({ ...Object.fromEntries(fields.map((f) => [f, odd])), ...(action === undefined ? {} : { action }) });
 
 const WRITES = DOORS.filter(([method]) => method !== 'GET' && method !== 'DELETE');
-/** The doors that read what is sent: by the source, and the three in files of their own. */
+/**
+ * The doors that read what is sent: by the source, and the three in files of their own. The two *Stop*s share their address with presses
+ * that read a body, and read none themselves: to stop a removal nothing that is sent along may be wrong.
+ */
 const READS = WRITES.filter(
   ([, path]) =>
-    ROUTES.some((route) => route.reads && route.fits(plain(path))) || /^\/address-changes|^\/correspondents\/.*(?:consent|actions)$/.test(path),
+    !/\/(?:old-copies|start-over)\/stop$/.test(path) &&
+    (ROUTES.some((route) => route.reads && route.fits(plain(path))) || /^\/address-changes|^\/correspondents\/.*(?:consent|actions)$/.test(path)),
 );
 
 describe('a wrong request, at every door of the appliance', () => {
