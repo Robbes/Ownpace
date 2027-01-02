@@ -21,6 +21,7 @@ import { PgCursorStore, PgLedger, type LedgerDriver, type PgDatabase } from '@op
 import { asMappingId, asTenantId, setAuditExportSink, type Ledger, type MappingId, type TenantId } from '@openmig/shared';
 import { Dice, KINDS_OF_DATA } from '../../../packages/core/src/__testing__/two-accounts-that-live.ts';
 import { Life } from '../../../packages/core/src/__testing__/weeks-and-a-start-over.ts';
+import { ASKED_AGAIN_AFTER_MS } from '../../../packages/core/src/start-over.ts';
 import { mappingSeed, uuidFromString } from './config-dir.ts';
 import { start, type SelfhostHandle } from './index.ts';
 
@@ -250,9 +251,13 @@ afterAll(async () => {
   vi.unstubAllEnvs();
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
 });
+const later = globalThis.setTimeout;
 beforeEach(() => {
   for (const say of ['log', 'info', 'warn', 'error'] as const) vi.spyOn(console, say).mockImplementation(() => undefined);
   vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+  // After its first copy a removal waits half a minute, and asks the old account once more. The appliance gives it no clock of its own, so that wait alone is cut short.
+  const cutShort = (run: (...args: unknown[]) => void, ms?: number, ...args: unknown[]) => later(() => run(...args), ms !== undefined && ms > 0 && ASKED_AGAIN_AFTER_MS.includes(ms) ? 0 : ms);
+  vi.spyOn(globalThis, 'setTimeout').mockImplementation(cutShort as typeof globalThis.setTimeout);
 });
 afterEach(() => {
   stand.beforeTheBooks = async () => undefined;
