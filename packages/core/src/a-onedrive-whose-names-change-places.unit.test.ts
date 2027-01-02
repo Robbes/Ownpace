@@ -86,7 +86,8 @@ function onedrive() {
       const told = (await ledger.listMoves(TENANT, MAPPING, 'file')).filter((move) => move.acknowledgedAt === undefined);
       return (await Promise.all(told.map(async (move) => `${await named(move.naturalKeyHash)} to ${await named(move.toNaturalKeyHash)}`))).sort();
     },
-    deleted: async () => Promise.all((await ledger.listDeletions(TENANT, MAPPING, 'file')).map(async (d) => `${await named(d.naturalKeyHash)} (${d.evidence})`)),
+    /** By name: two that are told in one pass stand in the order of the moment they were written down in. */
+    deleted: async () => (await Promise.all((await ledger.listDeletions(TENANT, MAPPING, 'file')).map(async (d) => `${await named(d.naturalKeyHash)} (${d.evidence})`))).sort(),
   };
 }
 

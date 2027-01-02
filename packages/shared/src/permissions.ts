@@ -19,6 +19,7 @@
  */
 
 import type { Bilingual } from './link-holder-refusals.ts';
+import type { NotReadLine } from './sharing-not-read.ts';
 
 /** What kind of thing a right was granted over. */
 export type PermissionSubject = 'mailbox' | 'calendar' | 'drive_item';
@@ -102,8 +103,44 @@ export interface PermissionGrant {
  * and a Dutch screen then says the English as it came.
  */
 export type PermissionListing =
-  | { readonly kind: 'listed'; readonly grants: readonly PermissionGrant[] }
-  | { readonly kind: 'not_discoverable'; readonly reason: string; readonly reasonNl?: string };
+  | {
+      readonly kind: 'listed';
+      readonly grants: readonly PermissionGrant[];
+      /** What was read, all of it: then the list takes the place of the last one, also where nothing is on it. */
+      readonly about?: PermissionSubject;
+      /**
+       * The migration copies things too that somebody else shares with this
+       * account. Who else can open those is theirs to say, and not on the list.
+       */
+      readonly fromOthers?: true;
+      /**
+       * And a file in a folder of somebody else's is shared by itself as well.
+       * By whom the old account does not say, so this account can be the one.
+       * It is not on the list, and so nobody may read there that nothing is
+       * shared (workplan 0052 T7).
+       */
+      readonly apartInTheirs?: true;
+    }
+  | {
+      readonly kind: 'not_discoverable';
+      readonly reason: string;
+      readonly reasonNl?: string;
+      /** The same as the Sharing page lists it: one short line, in both languages (`sharing-not-read.ts`). */
+      readonly line?: NotReadLine;
+      /**
+       * What would let it be read after all. `permission`: the provider
+       * answered that this sign-in was not given the right to read it, which
+       * is no fault, and which whoever signs in can still give. `signIn`: that
+       * sign-in was taken back or has run out, which never passes by itself.
+       * Every other refusal leaves it out.
+       */
+      readonly needs?: 'permission' | 'signIn';
+      /** With `needs`: the connection to give it to, where the edition has a page for that. */
+      readonly connectionId?: string;
+    };
+
+/** The answer that says what was not read, and why. */
+export type NotReadListing = Extract<PermissionListing, { readonly kind: 'not_discoverable' }>;
 
 /**
  * What a source should SAY when it did not read a class of rights.
@@ -148,10 +185,11 @@ export function notReadSaid(reason: Bilingual): Bilingual {
 /**
  * A blind spot of ours as a listing, its Dutch beside it. Takes the sentence
  * as said, already framed (`notReadSaid`, or one of the `…Said()` and
- * `microsoftAccount…NotRead()` below), so nothing is framed twice.
+ * `microsoftAccount…NotRead()` below), so nothing is framed twice. `line` is
+ * the same for the Sharing page's list.
  */
-export function notReadListing(said: Bilingual): PermissionListing {
-  return { kind: 'not_discoverable', reason: said.en, reasonNl: said.nl };
+export function notReadListing(said: Bilingual, line?: NotReadLine): NotReadListing {
+  return { kind: 'not_discoverable', reason: said.en, reasonNl: said.nl, ...(line === undefined ? {} : { line }) };
 }
 
 /**
@@ -257,19 +295,61 @@ export function googleCalendarSharingRefused(answer: string, apiOff: boolean): B
   };
 }
 
-/** Nothing usable came back this time: a server that is down, or one that answered with an error. */
-export function calendarSharingNotReadNow(status?: number): Bilingual {
+/**
+ * Nothing usable came back this time. To try again later is said of a server
+ * that is busy, away or slow, and of no other answer: nothing else passes.
+ */
+export function calendarSharingNotReadNow(passes: boolean, status?: number): Bilingual {
   const at = status === undefined ? '' : ` (status ${status})`;
   return {
-    en: `who each calendar is shared with could not be read just now${at}. Try again later. ${NOTE_IT_YOURSELF.en}`,
-    nl: `met wie elke agenda gedeeld is, kon zojuist niet worden gelezen${at}. Probeer het later opnieuw. ${NOTE_IT_YOURSELF.nl}`,
+    en: `who each calendar is shared with could not be read just now${at}. ${passes ? 'Try again later. ' : ''}${NOTE_IT_YOURSELF.en}`,
+    nl: `met wie elke agenda gedeeld is, kon zojuist niet worden gelezen${at}. ${passes ? 'Probeer het later opnieuw. ' : ''}${NOTE_IT_YOURSELF.nl}`,
   };
 }
 
-/** The migration copies no calendars, so there is none whose sharing it could carry over. */
+/**
+ * A KIND OF DATA THIS MIGRATION DOES NOT COPY, so there is no sharing of it to
+ * carry over and nobody looked. Whole sentences, without `notReadSaid`'s frame:
+ * that one says the access ends at the switch, and what a migration does not
+ * copy does not switch with it. A Dropbox's report said so of a mailbox it does
+ * not have. The Sharing page says none of the three.
+ */
 export const CALENDAR_SHARING_OF_NO_CALENDARS: Bilingual = {
-  en: 'this migration does not copy calendars, so who they are shared with was not read',
-  nl: "deze migratie kopieert geen agenda's, dus met wie ze gedeeld zijn, is niet gelezen",
+  en: 'This migration does not copy calendars, so who they are shared with was not read.',
+  nl: "Deze migratie kopieert geen agenda's, dus met wie ze gedeeld zijn, is niet gelezen.",
+};
+
+/** The same of who else could open a mailbox. */
+export const MAILBOX_ACCESS_OF_NO_MAIL: Bilingual = {
+  en: 'This migration does not copy mail, so who else could open a mailbox was not read.',
+  nl: 'Deze migratie kopieert geen mail, dus wie er nog meer bij een postvak kon, is niet gelezen.',
+};
+
+/** And of files and folders. */
+export const FILE_SHARING_OF_NO_FILES: Bilingual = {
+  en: 'This migration does not copy files, so who they are shared with was not read.',
+  nl: 'Deze migratie kopieert geen bestanden, dus met wie ze gedeeld zijn, is niet gelezen.',
+};
+
+/**
+ * AN ORGANISATION'S MICROSOFT 365 IS READ BY ADDRESS, and this migration says
+ * none. The one reading that needs one: every other opens the account that
+ * signed in, whatever it is called.
+ */
+export const SHARING_NEEDS_AN_ADDRESS: Bilingual = {
+  en: 'this migration does not say which mailbox it reads, and Microsoft 365 is asked by its address',
+  nl: 'deze migratie zegt niet welk postvak ze leest, en Microsoft 365 vraagt om het adres ervan',
+};
+
+/**
+ * DROPBOX SAID THAT THIS SIGN-IN MAY NOT READ WHO THINGS ARE SHARED WITH
+ * (workplan 0055 T6): its own permission, which *Connect with Dropbox* asks for
+ * only where somebody chose it (0140, open question 5). Not a fault, and not
+ * *nobody*.
+ */
+export const DROPBOX_SHARING_NEEDS_A_PERMISSION: Bilingual = {
+  en: 'Ownpace was given no permission yet to read who you share with in Dropbox',
+  nl: 'Ownpace heeft nog geen toestemming om te lezen met wie u deelt in Dropbox',
 };
 
 /** An address asked for directly, which names no migration (`GET /api/permissions/report?mailbox=`). */

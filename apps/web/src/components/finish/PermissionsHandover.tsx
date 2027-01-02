@@ -101,8 +101,8 @@ export const PermissionsHandover: React.FC<{
       link.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      // Why, in the server's own words: a mapping whose source address was
-      // never recorded answers with which fact is missing, and that is more
+      // Why, in the server's own words: a migration whose old account is not
+      // to be found answers with which fact is missing, and that is more
       // useful than "the request failed" (rule 9).
       setError(`${t('permissions.failed')} ${serverMessage(err)}`);
     } finally {

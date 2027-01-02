@@ -37,7 +37,7 @@ import type { AddressInfo } from 'node:net';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
-import { log, shareRefusalSaid, type ShareRefused } from '@openmig/shared';
+import { fileNaturalKeyHash, log, shareRefusalSaid, type ShareRefused } from '@openmig/shared';
 
 // UUID family 0136f5a0-…, unused elsewhere in the repo.
 const TENANT = '0136f5a0-e29b-41d4-a716-446655440001';
@@ -129,6 +129,14 @@ let reached = 0;
 let server: http.Server;
 let base = '';
 
+/** A file of ours in the new account, as our books have it: only a copy is shared (workplan 0055 T6). */
+const copied = (name: string) =>
+  sql(
+    `INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, status, target_ref)
+     VALUES ($1, $2, 'file', '', $3, $4, 'copied', jsonb_build_object('id', $3::text))`,
+    [TENANT, MAPPING, name, fileNaturalKeyHash(name)],
+  );
+
 beforeAll(async () => {
   server = http.createServer((req, res) => {
     let body = '';
@@ -157,7 +165,7 @@ beforeAll(async () => {
       SOURCE,
       TARGET,
       TENANT,
-      JSON.stringify({ baseUrl: base, credentials: { username: 'pat', password: PASSWORD } }),
+      JSON.stringify({ baseUrl: `${base}/remote.php/dav/files/pat/`, credentials: { username: 'pat', password: PASSWORD } }),
     ],
   );
   await sql(
@@ -181,6 +189,8 @@ beforeAll(async () => {
        ($3,$4,$5,'0136f5-in','drive_item','Shared/Photos/one.jpg','anna@example.invalid','read','{}','clean','a Nextcloud share','c1','F',false)`,
     [ONE_ROW, FOLDER, IN_FOLDER, TENANT, MAPPING],
   );
+  await copied('Projects/budget.xlsx');
+  await copied('Shared/Photos/one.jpg');
 }, 120_000);
 
 afterAll(async () => {
@@ -304,7 +314,8 @@ describe('a sharing press refused before anything is asked', () => {
     expect(res.status).toBe(404);
     expect(res.body).toEqual({
       error: 'share_not_found',
-      message: 'No sharing-queue row under that id for this migration.',
+      message: 'This row is no longer on the list. Refresh the page.',
+      messageNl: 'Deze regel staat niet meer in de lijst. Ververs de pagina.',
     });
   });
 

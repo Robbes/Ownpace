@@ -16,12 +16,17 @@
  * where it is, who it is for, its type and its permissions. A key that carries
  * nothing (a user share's `"token": null`) stays as it came, so a share
  * without a secret is stored exactly as before.
+ *
+ * Dropbox's links are read since 2027-01-01 (workplan 0055 T6), and a link's
+ * `url` is the whole key there. Its `raw` is made of the fields that say what
+ * the link is, by name, so an address has no way in, whatever Dropbox calls it.
  */
 
 import { describe, it, expect, vi } from 'vitest';
 import type { HttpClient } from './dav-http.types.ts';
 import { scanNextcloudShares } from './nextcloud-share-scan.ts';
 import { listDriveItemPermissions } from './graph-permissions.ts';
+import { DropboxFileSource } from './dropbox-file-source.ts';
 
 /** An answer to every request, as the scans' HTTP client gives one. */
 function answering(body: unknown): HttpClient {
@@ -52,6 +57,28 @@ async function graphRaw(entry: Record<string, unknown>): Promise<Record<string, 
   );
   if (listing.kind !== 'listed') throw new Error(listing.reason);
   return JSON.parse(listing.grants[0]!.raw) as Record<string, unknown>;
+}
+
+/** What the Dropbox scan keeps of one link, from a Dropbox that holds the file and nothing else. */
+async function dropboxRaw(link: Record<string, unknown>): Promise<string> {
+  const source = new DropboxFileSource(
+    async (url) => {
+      const body = url.endsWith('/sharing/list_shared_links')
+        ? { links: [link], has_more: false, cursor: 'a-cursor' }
+        : { entries: [], cursor: 'a-cursor', has_more: false };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => (url.endsWith('/sharing/list_folders') ? { entries: [] } : body),
+        arrayBuffer: async () => new ArrayBuffer(0),
+        text: async () => '',
+      };
+    },
+    { apiBaseUrl: 'https://api.test/2' },
+  );
+  const listing = await source.listOwnedShareGrants();
+  if (listing.kind !== 'listed') throw new Error(listing.reason);
+  return listing.grants[0]!.raw;
 }
 
 /** A password-protected public link, every key as OCS sends it. */
@@ -171,5 +198,41 @@ describe('a Graph share is kept without what opens it', () => {
     };
 
     expect(await graphRaw(entry)).toEqual(entry);
+  });
+});
+
+describe('a Dropbox link is kept without what opens it', () => {
+  it('keeps what the link is, and loses its address under whatever name it came', async () => {
+    const raw = await dropboxRaw({
+      '.tag': 'file',
+      id: 'id:a4ayc_80_OEAAAAAAAAAXw',
+      url: 'https://www.dropbox.com/scl/fi/abc/budget.xlsx?rlkey=AnyoneWithThisKey&dl=0',
+      // No such field is in Dropbox's description today. One it adds later is left out as well.
+      preview_url: 'https://www.dropbox.com/scl/fi/abc/budget.xlsx?rlkey=AnyoneWithThisKey',
+      name: 'budget.xlsx',
+      path_lower: '/projects/budget.xlsx',
+      expires: '2999-12-31T00:00:00Z',
+      team_member_info: { display_name: 'Anna', team_info: { id: 'dbtid:AnyoneWithThisKey', name: 'A team' } },
+      link_permissions: {
+        resolved_visibility: { '.tag': 'password' },
+        link_access_level: { '.tag': 'viewer' },
+        require_password: true,
+        can_revoke: true,
+      },
+    });
+
+    expect(raw).not.toContain('AnyoneWithThisKey');
+    expect(raw).not.toMatch(/https?:|url/);
+    expect(JSON.parse(raw)).toEqual({
+      '.tag': 'file',
+      id: 'id:a4ayc_80_OEAAAAAAAAAXw',
+      name: 'budget.xlsx',
+      expires: '2999-12-31T00:00:00Z',
+      link_permissions: {
+        resolved_visibility: { '.tag': 'password' },
+        link_access_level: { '.tag': 'viewer' },
+        require_password: true,
+      },
+    });
   });
 });

@@ -181,7 +181,11 @@ describe('a refusal on the appliance, in the one shape (0182 T4)', () => {
     // A row this migration does not hold: `not_found` was the 404's own name.
     const row = await ask('POST', `/mappings/${MAPPING}/sharing/g1/decision`, { action: 'done' });
     expect(row.status).toBe(404);
-    expect(row.json).toEqual({ error: 'share_not_found', message: 'No sharing-queue row under that id for this migration.' });
+    expect(row.json).toEqual({
+      error: 'share_not_found',
+      message: 'This row is no longer on the list. Refresh the page.',
+      messageNl: 'Deze regel staat niet meer in de lijst. Ververs de pagina.',
+    });
 
     const parentKey = await ask('POST', `/mappings/${MAPPING}/sharing/apply-folder`, {});
     expect(parentKey.status).toBe(400);
@@ -194,9 +198,8 @@ describe('a refusal on the appliance, in the one shape (0182 T4)', () => {
     expect(folder.status).toBe(404);
     expect(folder.json).toEqual({
       error: 'no_such_folder',
-      message:
-        'This migration has no folder group under that container. It may have been settled, or a rescan may ' +
-        'have regrouped it — reload the checklist and press again.',
+      message: 'This folder is no longer on the list as it was. Refresh the page.',
+      messageNl: 'Deze map staat niet meer zo in de lijst. Ververs de pagina.',
     });
 
     const note = await ask('POST', `/mappings/${MAPPING}/sharing/announce`, { note: '  ' });
@@ -207,24 +210,14 @@ describe('a refusal on the appliance, in the one shape (0182 T4)', () => {
         'The announcement must say where things live now — write one or two sentences with the new location. ' +
         'The product cannot know where a by-hand share landed.',
     });
-
-    const rescan = await ask('POST', `/mappings/${OF_ME}/sharing/rescan`);
-    expect(rescan.status).toBe(409);
-    expect(rescan.json).toEqual({
-      error: 'address_unstated',
-      message: 'This mapping does not state which mailbox it reads, so its sharing cannot be inventoried.',
-    });
   });
 
-  it('says the permission report refused for a mapping that states no mailbox', async () => {
-    const res = await ask('GET', `/permissions/report?mappingId=${OF_ME}`);
-    expect(res.status).toBe(409);
-    expect(res.json).toEqual({
-      error: 'address_unstated',
-      message:
-        'This mapping does not state which mailbox it reads, so its permissions cannot be inventoried. Ask for a ' +
-        'mailbox directly: ?mailbox=someone@example.com',
-    });
+  it('refuses neither the sharing nor the report of a mapping that states no mailbox (2027-01-01)', async () => {
+    const rescan = await ask('POST', `/mappings/${OF_ME}/sharing/rescan`);
+    expect(rescan.status).toBe(200);
+    const report = await fetch(`${base}/permissions/report?mappingId=${OF_ME}`);
+    expect(report.status).toBe(200);
+    expect(await report.text()).toContain(`**Migration:** ${OF_ME}`);
   });
 
   it("says the queues' refusals: an item that is not there, and a group decision that names no group", async () => {

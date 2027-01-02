@@ -2786,8 +2786,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       }
       if (there === undefined) {
         if (then !== undefined) await readFromTheBeginning(at);
-        // What its owner threw away there since is not missed for its name.
-        else await ledger.recordNameTaken(tenantId, mappingId, domain, row.naturalKeyHash, false);
+        // What its owner threw away there since is not missed for its name. Nor is it a copy that is there.
+        else await ledger.recordNameTaken(tenantId, mappingId, domain, row.naturalKeyHash, null);
         continue;
       }
       if (there.is === then) continue;

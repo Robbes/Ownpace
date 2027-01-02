@@ -130,6 +130,64 @@ describe('drive shares', () => {
   });
 });
 
+/**
+ * A Dropbox says its roles in words of its own (workplan 0055 T6). Nobody may
+ * get more than they had, and a group is not one person: it has a name there
+ * and no address, and somebody at the new provider may be called the same.
+ */
+describe('the words of a Dropbox', () => {
+  const file = (role: string, over: Partial<PermissionGrant> = {}) => grant({ subject: 'drive_item', on: 'Projects', role, ...over });
+
+  it('who could edit gets a share that edits, and who could look gets one that only reads', () => {
+    expect(mapGrant(file('editor'))).toMatchObject({ verdict: 'clean', target: 'a Nextcloud share with edit permission' });
+    for (const role of ['viewer', 'viewer_no_comment']) {
+      expect(mapGrant(file(role)), role).toMatchObject({ verdict: 'clean', target: 'a Nextcloud share, read-only' });
+      expect(mapGrant(file(role), 'nl').target, role).toBe('een Nextcloud-deling, alleen lezen');
+    }
+  });
+
+  it('a group, somebody who only passed through, and a word nobody knows are each a person’s to decide, and say why', () => {
+    const said = ['editor (group)', 'viewer (group)', 'traverse', 'other'].map((role) => [mapGrant(file(role)), mapGrant(file(role), 'nl')] as const);
+    for (const [en, nl] of said) expect([en.verdict, nl.verdict]).toEqual(['manual', 'manual']);
+    const [editors, viewers, passing, unknown] = said.map(([en, nl]) => `${en.target} | ${nl.target}`);
+    expect(editors).toContain('a group had this access, not one person');
+    expect(editors).toContain('een groep had deze toegang, niet één persoon');
+    expect(viewers).toBe(editors);
+    expect(passing).toContain('not see all that is in it');
+    expect(passing).toContain('niet alles zien wat erin staat');
+    expect(unknown).toContain('it is not known what this access allowed');
+    expect(unknown).toContain('het is niet bekend wat deze toegang toestond');
+  });
+
+  it('so are a whole organisation, a name without an address, and less than all of a folder, each in its own words', () => {
+    for (const [role, en, nl] of [
+      ['reader (domain)', 'a whole organisation had this access', 'een hele organisatie had deze toegang'],
+      ['viewer (no address)', 'only a name here, and no address', 'alleen een naam, en geen adres'],
+      ['editor (not all of it)', 'could not open or change everything in this folder', 'kon niet alles in deze map openen of wijzigen'],
+      ['writer (another server)', 'somebody on another server', 'iemand op een andere server'],
+      ['reader (two of this name)', 'the old account has two folders of this name here. In the new account they are one', 'in het oude account staan hier twee mappen met deze naam. In het nieuwe account is dat één map'],
+      // Who it was is said first: with a group there is nobody to share the one folder with either.
+      ['reader (group, two of this name)', 'a group had this access', 'een groep had deze toegang'],
+    ] as const) {
+      expect(mapGrant(file(role))).toMatchObject({ verdict: 'manual', target: expect.stringContaining(en) });
+      expect(mapGrant(file(role), 'nl')).toMatchObject({ verdict: 'manual', target: expect.stringContaining(nl) });
+    }
+  });
+
+  it('and a link stays a link, whatever it allowed', () => {
+    for (const role of ['editor', 'viewer', 'unknown']) {
+      const link = mapGrant(file(role, { viaLink: true, grantee: undefined }));
+      expect(link.verdict, role).toBe('manual');
+      expect(link.target, role).toContain('whether this link should exist at all');
+    }
+  });
+
+  it('what Google and a Nextcloud say is judged as it was', () => {
+    for (const role of ['reader', 'commenter']) expect(mapGrant(file(role)).target, role).toBe('a Nextcloud share, read-only');
+    for (const role of ['writer', 'write', 'owner']) expect(mapGrant(file(role)).target, role).toBe('a Nextcloud share with edit permission');
+  });
+});
+
 describe('mailbox rights', () => {
   it('send FullAccess to the app-password convention', () => {
     const m = mapGrant(grant({ subject: 'mailbox', on: 'info@acme.nl', role: 'FullAccess' }));

@@ -14,12 +14,24 @@
  *     carried over, so the checklist must keep saying so.
  */
 
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
-import type { MappingId, PermissionGrant, ShareGrantRow, TenantId } from '@openmig/shared';
+import {
+  calendarSharingLine,
+  fileSharingLine,
+  mailboxAccessLine,
+  type DiscoveryDomain,
+  type MappingId,
+  type PermissionGrant,
+  type PermissionListing,
+  type ShareGrantRow,
+  type TenantId,
+} from '@openmig/shared';
 import { MemoryLedger } from './__testing__/memory.ts';
 import {
   NOT_CUT_OVER_REASON,
   notCutOverReason,
+  notCutOverReasonNl,
   applyAllOpenShareGrants,
   applyShareGrant,
   applyShareGrantsInFolder,
@@ -146,6 +158,92 @@ describe('refreshShareGrants', () => {
     expect(result.blindSpots).toEqual([DELEGATION]);
   });
 
+  /**
+   * WHAT WAS NOT READ, IN PARTS (the owner, 2027-01-01), for a page that says
+   * each thing once, and speaks only of what its migration copies.
+   */
+  describe('in parts, for the page', () => {
+    const unread = (over: Partial<Extract<PermissionListing, { kind: 'not_discoverable' }>> = {}) =>
+      async (): Promise<PermissionListing> => ({ kind: 'not_discoverable', reason: 'a long reason', ...over });
+    const parts = async (
+      scans: ReadonlyArray<() => Promise<PermissionListing>>,
+      over: { copies?: ReadonlySet<DiscoveryDomain>; isCutOver?: (subject: string) => boolean } = {},
+    ) =>
+      refreshShareGrants({
+        tenantId: TENANT,
+        mappingId: MAPPING,
+        ledger: new MemoryLedger(),
+        delegationReason: DELEGATION,
+        delegationLine: mailboxAccessLine('outlook'),
+        scans,
+        ...over,
+      });
+
+    it('says what each is about and its short line, in the order they were asked', async () => {
+      const { notRead } = await parts([unread({ line: calendarSharingLine('outlook') }), unread({ line: fileSharingLine('OneDrive') })]);
+      expect(notRead).toEqual([
+        { ...mailboxAccessLine('outlook'), switched: false },
+        { ...calendarSharingLine('outlook'), switched: false },
+        { ...fileSharingLine('OneDrive'), switched: false },
+      ]);
+    });
+
+    it('says nothing of what this migration does not copy, where the two lists still do', async () => {
+      const scans = [unread({ line: calendarSharingLine('oldProvider') }), unread({ line: fileSharingLine('Dropbox') })];
+      const { notRead, blindSpots, blindSpotsNl } = await parts(scans, { copies: new Set<DiscoveryDomain>(['file']) });
+      expect(notRead.map(({ about }) => about)).toEqual(['drive_item']);
+      // As they are for whoever reads them: a page from before this.
+      expect([blindSpots.length, blindSpotsNl.length]).toEqual([3, 3]);
+      expect((await parts(scans, { copies: new Set<DiscoveryDomain>(['contact']) })).notRead).toEqual([]);
+    });
+
+    it('says of each whether its own kind of data has switched', async () => {
+      const { notRead } = await parts([unread({ line: calendarSharingLine('outlook') }), unread({ line: fileSharingLine('OneDrive') })], {
+        isCutOver: (subject) => subject === 'mailbox',
+      });
+      expect(notRead.map(({ about, switched }) => [about, switched])).toEqual([
+        ['mailbox', true],
+        ['calendar', false],
+        ['drive_item', false],
+      ]);
+    });
+
+    it('counts what was read, so that an empty list can say which empty it is', async () => {
+      const empty = async (): Promise<PermissionListing> => ({ kind: 'listed', grants: [] });
+      expect(await parts([empty, empty])).toMatchObject({ open: 0, kindsRead: 2 });
+      expect(await parts([empty, unread()])).toMatchObject({ open: 0, kindsRead: 1 });
+      // A migration of contacts alone: nothing was read, and the page is told of nothing that was not.
+      const contacts = await parts([unread({ line: calendarSharingLine('oldProvider') }), unread({ line: fileSharingLine() })], {
+        copies: new Set<DiscoveryDomain>(['contact']),
+      });
+      expect(contacts).toMatchObject({ open: 0, kindsRead: 0, notRead: [] });
+    });
+
+    it('says whether the migration copies what somebody else shares', async () => {
+      const files = (over: object = {}) => async (): Promise<PermissionListing> => ({ kind: 'listed', grants: [], ...over });
+      expect(await parts([files(), files({ fromOthers: true })])).toMatchObject({ fromOthers: true });
+      expect(await parts([files(), unread()])).toMatchObject({ fromOthers: false, apartInTheirs: false });
+      expect(await parts([files({ fromOthers: true, apartInTheirs: true }), unread()])).toMatchObject({ fromOthers: true, apartInTheirs: true });
+    });
+
+    it('carries what would help, and the account to do it on', async () => {
+      const { notRead } = await parts([unread({ line: fileSharingLine('Dropbox'), needs: 'permission', connectionId: 'c-1' })]);
+      expect(notRead[1]).toEqual({ ...fileSharingLine('Dropbox'), switched: false, needs: 'permission', connectionId: 'c-1' });
+      expect(notRead[0]).not.toHaveProperty('needs');
+    });
+
+    it('a reason nobody made a line of is said as it came, and is never left out', async () => {
+      const { notRead } = await parts([unread({ reason: 'Graph said 403' }), unread({ reason: 'the tunnel is down', reasonNl: 'de tunnel is dicht' })], {
+        copies: new Set<DiscoveryDomain>(['file']),
+        isCutOver: () => true,
+      });
+      expect(notRead).toEqual([
+        { en: 'Graph said 403', nl: 'Graph said 403', switched: true },
+        { en: 'the tunnel is down', nl: 'de tunnel is dicht', switched: true },
+      ]);
+    });
+  });
+
   it('a rescan never resets a decision — the ticked item stays ticked', async () => {
     const ledger = new MemoryLedger();
     await refreshed(ledger);
@@ -169,6 +267,47 @@ describe('refreshShareGrants', () => {
     expect(shareGrantHash(PERSON_GRANT)).not.toBe(
       shareGrantHash({ ...PERSON_GRANT, role: 'reader' }),
     );
+  });
+});
+
+/**
+ * A READING TAKES THE PLACE OF THE LAST ONE (2027-01-01). A list kept what was on
+ * it, and a press gave somebody in the new account what was taken from them in
+ * the old one since.
+ */
+describe('a list that is read again', () => {
+  const grant = (subject: 'calendar' | 'drive_item', on: string): PermissionGrant => ({ subject, on, grantee: 'bram@example.org', role: 'editor', raw: '{}' });
+  const listed = (about: 'calendar' | 'drive_item' | undefined, ...on: string[]) => async (): Promise<PermissionListing> => ({
+    kind: 'listed',
+    grants: on.map((name) => grant(about ?? 'drive_item', name)),
+    ...(about === undefined ? {} : { about }),
+  });
+  const failed = async (): Promise<PermissionListing> => ({ kind: 'not_discoverable', reason: 'busy' });
+  const ledger = new MemoryLedger();
+  const reading = (scans: ReadonlyArray<() => Promise<PermissionListing>>, copies?: readonly DiscoveryDomain[]) =>
+    refreshShareGrants({
+      tenantId: TENANT,
+      mappingId: MAPPING,
+      ledger,
+      delegationReason: DELEGATION,
+      scans,
+      ...(copies === undefined ? {} : { copies: new Set(copies) }),
+    });
+  const open = async () => (await ledger.listShareGrants(TENANT, MAPPING)).filter((r) => r.state === 'open').map((r) => r.onLabel).sort();
+
+  it('loses what a whole reading did not bring, and nothing for one that failed or does not say that it is whole', async () => {
+    await reading([listed('calendar', 'Family'), listed('drive_item', 'Choir', 'Plan.pdf')]);
+    await reading([failed, failed]);
+    await reading([listed(undefined)]);
+    expect(await open()).toEqual(['Choir', 'Family', 'Plan.pdf']);
+    await reading([failed, listed('drive_item', 'Choir')]);
+    expect(await open()).toEqual(['Choir', 'Family']);
+  });
+
+  it('loses with any reading what the migration does not copy, whoever listed it', async () => {
+    await reading([listed('calendar', 'Family'), listed('drive_item', 'Choir')]);
+    await reading([failed, failed], ['calendar']);
+    expect(await open()).toEqual(['Family']);
   });
 });
 
@@ -251,6 +390,23 @@ describe('applyShareGrant — every gate answers with its own sentence', () => {
     if (!outcome.ok) expect(outcome.reason).toContain(row.verdictTarget);
   });
 
+  /** As alpha.60 stored them, where nobody can read the list again: the old account is closed. */
+  it('makes an old row of a Nextcloud a person’s step by its evidence, where a group or another server had it', async () => {
+    const ledger = new MemoryLedger();
+    const stored = (on: string, grantee: string, share_type: number) => ({
+      grantHash: on, subject: 'drive_item', onLabel: on, grantee, role: 'writer', viaLink: false, verdict: 'clean' as const, verdictTarget: 'a share',
+      raw: JSON.stringify({ share_type, share_with: grantee, permissions: 31 }),
+    });
+    await ledger.upsertShareGrants(TENANT, MAPPING, [stored('a', 'admin', 1), stored('b', 'xk3f9q2b', 10), stored('c', 'bram@cloud.example.org', 6), stored('d', 'bram', 0), stored('e', 'bram@example.org', 4)]);
+    const shared: string[] = [];
+    const press = await applyAllOpenShareGrants({ ...deps(ledger), isCutOver: () => true, createShare: async (row) => (shared.push(row.onLabel), { ok: true }) });
+    expect(shared).toEqual(['d', 'e']);
+    expect(press).toMatchObject({ ok: true, leftForChecklist: { manual: 3 } });
+    const [group] = await ledger.listShareGrants(TENANT, MAPPING);
+    expect([asJudgedNow(group!).verdict, verdictTargetFor(group!, 'nl')]).toEqual(['manual', expect.stringContaining('een groep had deze toegang')]);
+    expect(await applyShareGrant({ ...deps(ledger), isCutOver: () => true, createShare: async () => ({ ok: true }) }, group!.id, 'admin')).toMatchObject({ code: 'manual_only' });
+  });
+
   it('refuses when the target has no share API, naming the protocol gap', async () => {
     const ledger = new MemoryLedger();
     const row = await openCleanRow(ledger);
@@ -315,6 +471,88 @@ describe('applyShareGrant — every gate answers with its own sentence', () => {
     const still = (await ledger.listShareGrants(TENANT, MAPPING)).find((r) => r.id === row.id)!;
     expect(still.state).toBe('open');
     expect(ledger.auditEvents).toHaveLength(0);
+  });
+});
+
+/**
+ * WHOEVER PRESSES READS THE ANSWER IN THEIR OWN LANGUAGE (0055 T6). Most of them
+ * came in English alone, and a Dutch page shows a refusal as it is served.
+ */
+describe('every refusal of a press is said in both languages', () => {
+  interface Refused {
+    readonly ok: boolean;
+    readonly code?: string;
+    readonly reason?: string;
+    readonly reasonNl?: string;
+  }
+  /** One press for each code that there is, by what it takes to meet it. */
+  const MET: Readonly<Record<string, () => Promise<Refused | readonly Refused[]>>> = {
+    not_found: async () => [
+      await applyShareGrant(ready(new MemoryLedger()), 'gone'),
+      await markShareGrant(deps(new MemoryLedger()), 'gone', 'skipped'),
+    ],
+    already_settled: async () => {
+      const ledger = new MemoryLedger();
+      const row = await theRow(ledger);
+      // Answered by somebody else while the new account was making the share.
+      const meanwhile = await applyShareGrant(
+        { ...ready(ledger), createShare: async () => (await markShareGrant(deps(ledger), row, 'skipped'), { ok: true }) },
+        row,
+      );
+      return [meanwhile, await applyShareGrant(ready(ledger), row), await markShareGrant(deps(ledger), row, 'done_manual')];
+    },
+    link_share: async () => applyShareGrant(ready(await of(LINK_GRANT)), last),
+    manual_only: async () => applyShareGrant(ready(await of({ ...PERSON_GRANT, role: 'writer (group)' })), last),
+    not_cut_over: async () => {
+      const waits = { ...ready(await of(PERSON_GRANT)), isCutOver: () => false };
+      const inAFolder = await of(...['a', 'b'].map((on) => ({ ...PERSON_GRANT, on, itemKey: on, parentKey: 'F', isContainer: false })));
+      return [
+        await applyShareGrant(waits, last),
+        await applyAllOpenShareGrants(waits),
+        await applyShareGrantsInFolder({ ...ready(inAFolder), isCutOver: () => false, confirmed: {} }, 'F'),
+      ].map((one) => one as Refused);
+    },
+    no_share_api: async () => applyShareGrant({ ...ready(await of(PERSON_GRANT)), createShare: undefined }, last),
+    target_limited: async () =>
+      applyShareGrant({ ...ready(await of(PERSON_GRANT)), createShare: async () => ({ ok: false, reason: 'later', reasonNl: 'straks', limited: {} }) }, last),
+    // In the edition's own words, and where asking itself went wrong in ours.
+    target_refused: async () => [
+      await applyShareGrant({ ...ready(await of(PERSON_GRANT)), createShare: async () => ({ ok: false, reason: 'no', reasonNl: 'nee' }) }, last),
+      await applyShareGrant({ ...ready(await of(PERSON_GRANT)), createShare: async () => Promise.reject(new Error('socket hang up')) }, last),
+    ],
+    no_such_folder: async () => (await applyShareGrantsInFolder({ ...ready(new MemoryLedger()), confirmed: {} }, 'F')) as Refused,
+    unconfirmed_grantees: async () => {
+      const ledger = await of(...['a', 'b'].map((on) => ({ ...PERSON_GRANT, on, itemKey: on, parentKey: 'F', isContainer: false })));
+      return (await applyShareGrantsInFolder({ ...ready(ledger), confirmed: {} }, 'F')) as Refused;
+    },
+  };
+  let last = '';
+  const ready = (ledger: MemoryLedger) => ({ ...deps(ledger), isCutOver: () => true, createShare: async () => ({ ok: true }) as const });
+  const of = async (...grants: PermissionGrant[]): Promise<MemoryLedger> => {
+    const ledger = new MemoryLedger();
+    await refreshed(ledger, grants);
+    last = (await ledger.listShareGrants(TENANT, MAPPING))[0]!.id;
+    return ledger;
+  };
+  const theRow = async (ledger: MemoryLedger): Promise<string> => {
+    await refreshed(ledger, [PERSON_GRANT]);
+    return (await ledger.listShareGrants(TENANT, MAPPING))[0]!.id;
+  };
+
+  it.each(Object.entries(MET))('%s', async (code, meet) => {
+    const met = [await meet()].flat() as Refused[];
+    for (const { ok, code: said, reason, reasonNl } of met) {
+      expect([ok, said]).toEqual([false, code]);
+      expect(reason).toBeTruthy();
+      expect(reasonNl, reason).toBeTruthy();
+      expect(reasonNl).not.toBe(reason);
+    }
+  });
+
+  it('and there is no other code', () => {
+    const source = readFileSync(new URL('./share-queue.ts', import.meta.url), 'utf8');
+    const codes = new Set([...source.matchAll(/\bcode: '([a-z_]+)'/g)].map(([, code]) => code!));
+    expect([...codes].sort()).toEqual(Object.keys(MET).sort());
   });
 });
 
@@ -661,7 +899,7 @@ describe('applyShareGrantsInFolder — one press over one folder (2026-09-19)', 
       'F',
     );
 
-    expect(press).toEqual({ ok: false, code: 'not_cut_over', reason: notCutOverReason(['drive_item']) });
+    expect(press).toEqual({ ok: false, code: 'not_cut_over', reason: notCutOverReason(['drive_item']), reasonNl: notCutOverReasonNl(['drive_item']) });
     expect(sent).toEqual([]);
   });
 
@@ -803,6 +1041,7 @@ describe('each share waits for its own data type\u2019s cutover (0128 T5, slice 
       ok: false,
       code: 'not_cut_over',
       reason: notCutOverReason(['drive_item']),
+      reasonNl: notCutOverReasonNl(['drive_item']),
     });
     expect(created).toEqual([]);
     expect((await pressed(filesCutOver)).ok).toBe(true);
@@ -820,6 +1059,7 @@ describe('each share waits for its own data type\u2019s cutover (0128 T5, slice 
       ok: false,
       code: 'not_cut_over',
       reason: notCutOverReason(['drive_item']),
+      reasonNl: notCutOverReasonNl(['drive_item']),
     });
     expect(ledger.auditEvents.filter((e) => e.action === 'share.apply_all')).toEqual([]);
 
@@ -900,6 +1140,10 @@ describe('each share waits for its own data type\u2019s cutover (0128 T5, slice 
     expect(notCutOverReason(['drive_item', 'drive_item'])).toBe(notCutOverReason(['drive_item']));
     expect(notCutOverReason(['calendar', 'something_new'])).toBe(NOT_CUT_OVER_REASON);
     expect(notCutOverReason([])).toBe(NOT_CUT_OVER_REASON);
+    const meanwhile = 'en die is nog niet geweest. Wie een uitnodiging krijgt, denkt dat het nieuwe account al in gebruik is. Werk dit daarom na de overstap af.';
+    expect(notCutOverReasonNl(['drive_item'])).toBe(`Delen kan pas na de overstap van de bestanden, ${meanwhile}`);
+    expect(notCutOverReasonNl(['drive_item', 'calendar'])).toBe(`Delen kan pas na de overstap van de agenda's en bestanden, ${meanwhile}`);
+    expect(notCutOverReasonNl([])).toBe(`Delen kan pas na de overstap, ${meanwhile}`);
   });
 });
 

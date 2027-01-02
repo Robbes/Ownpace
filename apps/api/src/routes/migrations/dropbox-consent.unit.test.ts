@@ -45,8 +45,8 @@ describe('the Dropbox consent URL: what must never be forgotten', () => {
     expect(url.searchParams.get('state')).toBe('id.sig');
     expect(url.searchParams.has('client_secret')).toBe(false);
     // Space-separated, as Dropbox reads it: the two a migration needs, the one
-    // the Measured line's space usage needs, and not `sharing.read` (0140 T7
-    // (b); whether to ask for it is open question 5).
+    // the Measured line's space usage needs, and not `sharing.read`, which is
+    // asked for only where the person chose it (0140, open question 5; below).
     expect(url.searchParams.getAll('scope')).toHaveLength(1);
     const asked = (url.searchParams.get('scope') ?? '').split(' ');
     expect(
@@ -54,6 +54,23 @@ describe('the Dropbox consent URL: what must never be forgotten', () => {
       'users/get_space_usage needs account_info.read, and Dropbox grants only what the URL asks for',
     ).toContain('account_info.read');
     expect(asked.sort()).toEqual(['account_info.read', 'files.content.read', 'files.metadata.read']);
+  });
+
+  /**
+   * ASKED FOR BY DEFAULT IT WOULD CLOSE THE BUTTON (the owner, 2027-01-01).
+   * Dropbox refuses the whole sign-in, *"This app is not valid"*, when the
+   * address names a permission that the app's console does not carry. So the
+   * fourth goes along only where somebody ticked the box for it.
+   */
+  it('asks who somebody shares with only where they chose it, beside the same three', () => {
+    const askedFor = (readSharing?: boolean) =>
+      (new URL(dropboxConsentUrl({ clientId: 'app-key', redirectUri: REDIRECT, state: 'id.sig', readSharing })).searchParams.get('scope') ?? '')
+        .split(' ')
+        .sort();
+    const always = ['account_info.read', 'files.content.read', 'files.metadata.read'];
+    expect(askedFor()).toEqual(always);
+    expect(askedFor(false)).toEqual(always);
+    expect(askedFor(true)).toEqual([...always, 'sharing.read']);
   });
 });
 

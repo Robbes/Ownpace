@@ -121,6 +121,7 @@ import { SIGNED_IN_AS_HEADER, SOMEBODY_ELSE_SIGNED_IN } from '../../packages/sha
 import { CONFIRM_GUARD_MS } from '../../apps/web/src/components/queues/confirm-guard.ts';
 import { NO_SUCH_MIGRATION_HERE, addressTablePressDigest } from '../../packages/shared/src/address-changes.ts';
 import { mailboxAccessNotReadForThisSourceSaid } from '../../packages/shared/src/permissions.ts';
+import { mailboxAccessLine } from '../../packages/shared/src/sharing-not-read.ts';
 import { shareRefusalSaid } from '../../packages/shared/src/share-refusals.ts';
 import { CORRESPONDENT_ACCOUNT_NOTICE, CORRESPONDENT_NOTICE } from '../../packages/shared/src/correspondent-list.ts';
 import { SCOPE_MANIFEST } from '../../packages/shared/src/scope-manifest.ts';
@@ -7851,7 +7852,9 @@ describe('a calendar shared again in the new account, on a phone (0171 T7)', () 
           ),
         ];
         list();
-        return { seen: 3, created: 3, open: 3, blindSpots: [delegation.en], blindSpotsNl: [delegation.nl] };
+        // Its mail has switched too, so what was not read is said as something to look up.
+        const notRead = [{ ...mailboxAccessLine('oldProvider'), switched: true }];
+        return { open: 3, kindsRead: 1, notRead, blindSpots: [delegation.en], blindSpotsNl: [delegation.nl] };
       }),
       [`POST ${at}/anna/decision`]: new FromBody(() => settle('anna')),
       [`POST ${at}/opa/decision`]: new FromBody(() => settle('opa')),
@@ -12510,7 +12513,7 @@ describe('the steps before a switch, before anything was read back and after, on
       [`POST ${at}/sharing/rescan`]: new FromBody(() => {
         sharingIs([theShare]);
         readsSay({ sharingOpen: 1 });
-        return { open: 1, blindSpots: [], blindSpotsNl: [] };
+        return { open: 1, kindsRead: 1, notRead: [], blindSpots: [], blindSpotsNl: [] };
       }),
       [`POST ${at}/sharing/r1/decision`]: new FromBody(() => {
         const row = { ...theShare, state: 'done_manual', decidedBy: 'bea@example.org', decidedAt: new Date().toISOString() };

@@ -15,14 +15,19 @@ folder). On the **Permissions** tab enable exactly:
 
 - `files.metadata.read`
 - `files.content.read`
-- `sharing.read` — optional, read-only too: it powers the shared-folder **browse**
-  (**Show shared folders**, on *Start a migration*'s **Connect your accounts**, and
-  `scripts/list-dropbox-shared-folders.ts`).
-  Without it migrations work unchanged; the browse gets Dropbox's own refusal, naming
-  the scope. *Connect with Dropbox* does not ask for it, so a token from the button
-  cannot browse even where the app has it; a token consented the long way below can
-  (workplan 0140 T7 (b); whether the button should ask for it is that plan's open
-  question 5).
+- `sharing.read` — optional, read-only too: it reads **who the account shares folders and
+  files with**, for the sharing checklist and the permission report (workplan 0055 T6), and it
+  powers the shared-folder **browse** (**Show shared folders**, on *Start a migration*'s
+  **Connect your accounts**, and `scripts/list-dropbox-shared-folders.ts`). Without it
+  migrations work unchanged. The checklist then says that it may not be read yet, and the
+  browse gets Dropbox's own refusal, naming the scope.
+
+  **Put it on the app before anybody ticks the box for it.** *Connect with Dropbox* asks for it
+  only where the person ticks *Ownpace may also read who I share folders and files with*, and
+  Dropbox refuses the whole sign-in, with *"This app is not valid"*, when the address asks for a
+  permission that the app's **Permissions** tab does not carry. So that page of Dropbox's, after
+  somebody ticked the box, means that this app lacks `sharing.read`: add it on that tab. Without
+  the box ticked, the button works on an app that lacks it.
 
 Nothing else. The **App key** and **App secret** on the Settings tab are two of the three
 values.
@@ -45,11 +50,14 @@ right in the same panel: fill in the right one as the username, and then press t
 (workplan 0108 T8 (e)).
 
 The button asks Dropbox for `files.metadata.read`, `files.content.read` and
-`account_info.read`, and nothing else, whichever app it runs on (workplan 0140 T7 (b),
-2026-09-26). The third is the one Dropbox keeps on every app, and *Test* needs it for the
-space-usage figure below: Dropbox grants only the scopes the button names. As Dropbox documents
+`account_info.read`, whichever app it runs on (workplan 0140 T7 (b), 2026-09-26), and for
+`sharing.read` as well where the person ticked it (2027-01-01). A link sent to somebody else
+never asks for the fourth. The third is the one Dropbox keeps on every app, and *Test* needs it
+for the space-usage figure below: Dropbox grants only the scopes the button names. **A
+connection made before the box was ticked keeps what it was given**: press *Reconnect* on the
+**Accounts** page, tick it, and connect once more. As Dropbox documents
 the `scope` parameter, that is a subset of the app's permissions and cannot widen them. What
-comes back is still read: a grant carrying any scope outside those three and `sharing.read` is
+comes back is still read: a grant carrying any scope outside those four is
 refused, naming the scope, and nothing is stored. Take that scope off the app and press the
 button again.
 
@@ -77,7 +85,9 @@ resulting code once:
       -d client_id=APP_KEY -d client_secret=APP_SECRET
 
 The `refresh_token` in the answer is the third value. Access tokens are minted from it per
-run; nothing long-lived is stored beyond these three.
+run; nothing long-lived is stored beyond these three. A token consented this way carries
+everything the app has, `sharing.read` too. Was that added to the app later? Then get a new
+token: this one keeps what it was given.
 
 ## 3. Configure it
 
@@ -134,8 +144,17 @@ deployment's other half.
 
 ## What does not migrate (stated, not implied)
 
-Sharing state, file requests and version history stay behind —
+File requests and version history stay behind, and so does who anything is shared with —
 `docs/feature-matrix.md` carries the full per-type picture.
+
+**Who it is shared with is read, where `sharing.read` allows it** (workplan 0055 T6), when
+somebody presses *Refresh from the old account* on the migration's sharing checklist or gets its
+permission report: the people and groups in each shared folder the account owns, those a single
+file is shared with, and the links that open for somebody. A link's address is a key, and is
+never kept. Only what lies in the folder the migration reads is listed. More than 500 shared
+things are not listed at all, because a part of them would read as all of them. A folder that was
+taken out of this Dropbox has no path, so it is left out, as is everything that somebody else
+shares with the account.
 
 **Paper docs are refused by name unless the migration names a format** (workplan 0150).
 Dropbox hands a Paper doc over only as an export, in a format §3 chooses. With none chosen,

@@ -1109,13 +1109,14 @@ export const mappingApi = {
    * One ask, and no scopes sent from here: the server puts the read scopes on
    * the URL and refuses a grant that carries more (workplan 0140 T7 (b)), and
    * `token_access_type=offline` is pinned server-side so a refresh token comes
-   * back. The pair is both or neither (ADR-0041): absent,
+   * back. `readSharing` says that the person ticked the fourth, who folders and
+   * files are shared with (workplan 0055 T6). Left out, it is not asked for. The pair is both or neither (ADR-0041): absent,
    * the server uses the deployment's own Dropbox app. `redirectUri` is the
    * exact string that must be registered under the app's OAuth 2 Redirect
    * URIs before the first consent can work.
    */
   dropboxAuthorize: async (
-    p: { clientId?: string; clientSecret?: string } & ConsentAccount & ConsentLanguage,
+    p: { clientId?: string; clientSecret?: string; readSharing?: boolean } & ConsentAccount & ConsentLanguage,
   ): Promise<{ url: string; redirectUri: string }> => {
     const response = await apiClient.post('/migrations/dropbox/authorize', p);
     return response.data as { url: string; redirectUri: string };

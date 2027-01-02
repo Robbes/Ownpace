@@ -2310,6 +2310,18 @@ export interface Ledger {
    * (workplan 0171 T7) — an owner's decision is NEVER reset to open by looking
    * again. Returns how many rows are new.
    *
+   * The same thing under another name is the same row, where the source says
+   * which thing it is (`itemKey`): a settled one stays settled when a file is
+   * renamed, and when a release names it by its path where it had the bare name.
+   *
+   * `replaced` are the subjects whose open rows this list takes the place of:
+   * those that are not in it go (workplan 0052 T7). A settled row never does,
+   * and nor does one of a kind of data that has switched by the time this is
+   * written: after the switch people clear out the old account, and what is
+   * missing there proves nothing. `notCopied` are the subjects that the
+   * migration does not copy: no switch is theirs, and their open rows go at any
+   * time.
+   *
    * The Postgres ledger writes nothing, and throws `ShareListWithoutMigration`,
    * when the migration is not there (workplan 0139 T6): the list goes with its
    * migration, and a list written for one a delete already took would never
@@ -2334,6 +2346,8 @@ export interface Ledger {
       readonly parentKey?: string;
       readonly isContainer?: boolean;
     }>,
+    replaced?: readonly string[],
+    notCopied?: readonly string[],
   ): Promise<number>;
   /**
    * Setup-checklist state for one side of one provider, for this tenant
@@ -2576,10 +2590,11 @@ export interface Ledger {
    * The files whose name another file has in the new account (`LedgerRecord.nameTaken`, 0058 T23), as far as the old account
    * still has them, and up to `most` of those that an earlier release found there, of which nobody looked. A pass asks at
    * its beginning what stands at those names now. Folder by folder, those after the folder `after` first and then the others.
-   * OPTIONAL, and `recordNameTaken` with it, which writes down what it found.
+   * OPTIONAL, and `recordNameTaken` with it, which writes down what it found: another file, this very one (`false`), or that
+   * nothing has the name there any more (`null`). That last one is asked about no more, and it is no copy (0055 T6).
    */
   namesToAskAbout?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, most: number, after?: string): Promise<ReadonlyArray<LedgerRecord>>;
-  recordNameTaken?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, naturalKeyHash: string, taken: string | false): Promise<void>;
+  recordNameTaken?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, naturalKeyHash: string, taken: string | false | null): Promise<void>;
   /**
    * The item of this row goes by another name in the old account, and to the new account that name is
    * the same (0058 T19): *photos* became *Photos*. The copy is the one there is, so the row stays the

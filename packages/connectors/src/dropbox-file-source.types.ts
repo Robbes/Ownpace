@@ -100,6 +100,94 @@ export interface DropboxEntry {
     readonly export_as?: string;
     readonly export_options?: ReadonlyArray<string>;
   };
+  /**
+   * Whether the file was shared with somebody by itself, whatever folder it is
+   * in. Said only where `include_has_explicit_shared_members` was asked for.
+   */
+  readonly has_explicit_shared_members?: boolean;
+  /** The shared folder that holds it, where one does. */
+  readonly sharing_info?: { readonly parent_shared_folder_id?: string };
+}
+
+/** One of Dropbox's tagged values (`{".tag": "editor"}`), by its tag alone. */
+export interface DropboxTag {
+  readonly '.tag'?: string;
+}
+
+/** A shared folder, as `sharing/list_folders` returns it, reduced to the fields used. */
+export interface DropboxSharedFolder {
+  readonly shared_folder_id: string;
+  readonly name: string;
+  /** What this account may do with it: `owner` for its own. */
+  readonly access_type?: DropboxTag;
+  /** Absent for a folder that is not in this Dropbox: it was removed there, and is still shared. */
+  readonly path_lower?: string;
+  readonly path_display?: string;
+  /** Whether whoever is on the folder around it is on this one too: `inherit`, as it is where nothing is said, or `no_inherit`. */
+  readonly access_inheritance?: DropboxTag;
+}
+
+export interface DropboxSharedFolders {
+  readonly entries: ReadonlyArray<DropboxSharedFolder>;
+  /** Present while there are more. */
+  readonly cursor?: string;
+}
+
+/** What everybody in a folder's or a file's list has: what they may do, and where that comes from. */
+interface DropboxMember {
+  readonly access_type?: DropboxTag;
+  /** Given through a folder above it, and not here. */
+  readonly is_inherited?: boolean;
+}
+
+/** Somebody with an account, as `sharing/list_folder_members` and `sharing/list_file_members` return them. */
+export interface DropboxUserMember extends DropboxMember {
+  readonly user?: { readonly account_id?: string; readonly email?: string; readonly display_name?: string };
+}
+
+/** A group of people of a Dropbox team. It has a name, and no address. */
+export interface DropboxGroupMember extends DropboxMember {
+  readonly group?: { readonly group_id?: string; readonly group_name?: string };
+}
+
+/** Somebody who was invited and has not accepted yet. */
+export interface DropboxInvitee extends DropboxMember {
+  readonly invitee?: DropboxTag & { readonly email?: string };
+  readonly user?: DropboxUserMember['user'];
+}
+
+export interface DropboxMembers {
+  readonly users?: ReadonlyArray<DropboxUserMember>;
+  readonly groups?: ReadonlyArray<DropboxGroupMember>;
+  readonly invitees?: ReadonlyArray<DropboxInvitee>;
+  /** Present while there are more. */
+  readonly cursor?: string;
+}
+
+/**
+ * A link somebody made, as `sharing/list_shared_links` returns it. Its address
+ * (`url`) is a key: who has it, has what it opens. So it is not in this type,
+ * and nothing here reads it.
+ */
+export interface DropboxLink extends DropboxTag {
+  readonly id?: string;
+  readonly name: string;
+  readonly expires?: string;
+  /** Only for a link of this account's own, to something in this Dropbox. */
+  readonly path_lower?: string;
+  readonly link_permissions?: {
+    readonly resolved_visibility?: DropboxTag;
+    /** What Dropbox gives for some links in place of the one above. */
+    readonly effective_audience?: DropboxTag;
+    readonly link_access_level?: DropboxTag;
+    readonly require_password?: boolean;
+  };
+}
+
+export interface DropboxLinks {
+  readonly links: ReadonlyArray<DropboxLink>;
+  readonly has_more: boolean;
+  readonly cursor?: string;
 }
 
 /**

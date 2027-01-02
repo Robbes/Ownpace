@@ -131,6 +131,9 @@ export const en = {
   'account.dropbox.deploymentClient':
     'Ownpace has its own Dropbox app; fill in both only to use your own instead.',
   'account.dropbox.ownClient': 'Use your own Dropbox app',
+  // A permission of its own at Dropbox, and off until somebody ticks it (0055 T6).
+  'account.dropbox.readSharing': 'Ownpace may also read who I share folders and files with',
+  'account.dropbox.readSharing.hint': 'Read-only. It will then be in your sharing checklist.',
   'account.dropbox.redirectUri':
     'Register this exact address in your Dropbox app under OAuth 2 → Redirect URIs:',
   // Connect with Microsoft (workplan 0114): the same button a third time.
@@ -776,7 +779,7 @@ export const en = {
   'setup.dropbox.create_app.yields': 'an App key and an App secret.',
   'setup.dropbox.scopes.title': 'Give it read-only permissions',
   'setup.dropbox.scopes.detail':
-    'On the Permissions tab enable files.metadata.read and files.content.read, and nothing that writes. Add sharing.read as well if you want to browse shared folders here.',
+    'On the Permissions tab enable files.metadata.read and files.content.read, and nothing that writes. Add sharing.read as well to see shared folders here, and who you share with.',
   // Connect with Dropbox consents and exchanges the code (2026-09-02) where the
   // deployment serves it; the appliance does not, so both manual steps stay and
   // each line is true with or without the button (0148 T2 (b)).
@@ -994,6 +997,8 @@ export const nl: Record<keyof typeof en, string> = {
   'account.dropbox.deploymentClient':
     'Ownpace heeft een eigen Dropbox-app; vul beide alleen in om uw eigen oauth-app te gebruiken.',
   'account.dropbox.ownClient': 'Uw eigen Dropbox-app gebruiken',
+  'account.dropbox.readSharing': 'Ownpace mag ook lezen met wie ik mappen en bestanden deel',
+  'account.dropbox.readSharing.hint': 'Alleen lezen. Dan staat het straks in uw deel-checklist.',
   'account.dropbox.redirectUri':
     'Registreer dit exacte adres in uw Dropbox-app onder OAuth 2 → Redirect URIs:',
   'account.microsoft.connect': 'Verbinden met Microsoft',
@@ -1409,7 +1414,7 @@ export const nl: Record<keyof typeof en, string> = {
   'setup.dropbox.create_app.yields': 'een App-sleutel en een App-secret.',
   'setup.dropbox.scopes.title': 'Geef de app alleen-leesrechten',
   'setup.dropbox.scopes.detail':
-    'Zet op het tabblad Permissions files.metadata.read en files.content.read aan; niets dat schrijft. Voeg sharing.read toe als u hier gedeelde mappen wilt inventariseren.',
+    'Zet op het tabblad Permissions files.metadata.read en files.content.read aan; niets dat schrijft. Voeg sharing.read toe als u hier gedeelde mappen wilt zien, en met wie u deelt.',
   'setup.dropbox.redirect_uri.title': 'Gebruikt u de knop? Registreer dan het redirect-adres',
   'setup.dropbox.redirect_uri.detail':
     'Alleen voor Verbinden met Dropbox met uw eigen oauth-app: onder de knop toont het formulier een adres. Voeg precies dat adres toe in de Dropbox App Console onder OAuth 2 → Redirect URIs en druk daarna opnieuw op de knop. Zonder de knop slaat u deze stap over.',

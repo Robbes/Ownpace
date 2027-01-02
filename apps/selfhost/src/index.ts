@@ -52,7 +52,7 @@ import {
   qualificationReportLines,
   qualifyAccount,
 } from '@openmig/orchestration/account-qualification';
-import { compareRevision, revisionSnapshotOf, type RevisionSnapshot, isCredentialRefusal, refusalText, SCOPE_MANIFEST, DELETION_CONFIRMATIONS, DISCOVERY_DOMAINS, FAILURE_CATEGORIES, isFailureCategory, carriesGoogleNativeFiles, googleMailboxDelegationNotRead, buildCompletionReport, buildDomainStatusReports, foundByDomain, renderCompletionReportMarkdown, phasesOfTheMigration, pathRunsNow, stepFrom, stopReasonOf, dataTypesPastCutover, HALT_IN_WORDS, countFirstCopy, firstCopyOf, NAMED_PER_REASON, notCopiedStatuses, readWindowView, WINDOWED_DOMAINS, ignoredDeleteSwitchWarning, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_SWITCHED_OVER, type CountedFirstCopy, type FirstCopyFacts } from '@openmig/shared';
+import { compareRevision, revisionSnapshotOf, type RevisionSnapshot, isCredentialRefusal, refusalText, SCOPE_MANIFEST, DELETION_CONFIRMATIONS, DISCOVERY_DOMAINS, FAILURE_CATEGORIES, isFailureCategory, carriesGoogleNativeFiles, buildCompletionReport, buildDomainStatusReports, foundByDomain, renderCompletionReportMarkdown, phasesOfTheMigration, pathRunsNow, stepFrom, stopReasonOf, dataTypesPastCutover, HALT_IN_WORDS, countFirstCopy, firstCopyOf, NAMED_PER_REASON, notCopiedStatuses, readWindowView, WINDOWED_DOMAINS, ignoredDeleteSwitchWarning, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_SWITCHED_OVER, type CountedFirstCopy, type FirstCopyFacts } from '@openmig/shared';
 // The operating contract (ADR-0026): the queue shapes and the operator-facing
 // prose that goes with them, shared with the UI and the managed edition so the
 // three cannot drift apart in the explanations that stop somebody destroying
@@ -142,25 +142,47 @@ import { readEverythingBack } from '@openmig/orchestration/run-confirmation-pass
 import { writeWithBackpressure } from '@openmig/orchestration/write-with-backpressure';
 import { buildCalendarSourceFromConfig, buildDeps, calendarTargetEndpointFromConfig } from '@openmig/orchestration/build-deps';
 import { calendarTargetOf, shareCalendarRow } from '@openmig/orchestration/calendar-share';
+import { whereFilesAreShared, whoToShareWith, type WhereToShare } from '@openmig/orchestration/file-share';
 import {
   CALENDAR_SHARING_IS_PER_MIGRATION,
   CALENDAR_SHARING_OF_NO_CALENDARS,
+  FILE_SHARING_OF_NO_FILES,
+  MAILBOX_ACCESS_OF_NO_MAIL,
+  SHARING_NEEDS_AN_ADDRESS,
+  fileSharingLine,
+  fileSharingNotReadForThisSourceSaid,
+  googleMailboxDelegationNotReadSaid,
   localeOf,
   log,
+  mailboxAccessNotReadForThisSourceSaid,
   messagePair,
+  microsoftAccountCalendarSharingNotRead,
+  microsoftAccountFileSharingNotRead,
+  microsoftAccountMailboxAccessNotRead,
   notReadListing,
   notReadSaid,
   permissionsNotDiscoverable,
+  reasonPair,
   shareLimitOf,
   shareRefusalKind,
   shareRefusalSaid,
+  inItsOwnWordsNl,
+  sharingLinesOf,
+  whyNotRead,
+  withItsLine,
+  withWhatHelps,
+  type Bilingual,
+  type DropboxSource,
   type PermissionListing,
   type ShareGrantRow,
+  type SharingSource,
 } from '@openmig/shared';
 import {
   buildGoogleDriveSourceFrom,
   ENV_GOOGLE_CREDENTIAL_NAMES,
+  type GoogleDriveEndpoint,
 } from '@openmig/orchestration/drive-source-factory';
+import { buildDropboxSourceFrom, ENV_DROPBOX_CREDENTIAL_NAMES } from '@openmig/orchestration/dropbox-source-factory';
 import { renderMetrics, METRICS_CONTENT_TYPE, setAppEventSink, parseLogFilters, setAuditExportSink, AUDIT_PSEUDONYM_PURPOSE, auditCursorAfter, auditExportLine, parseAuditExportQuery, pseudonymizer } from '@openmig/shared';
 import { UNREADABLE_ANSWER_EVENT, loggableUrl, newReference, parseUnreadableAnswer, recordAppEvent, unreadableAnswerLogLine } from '@openmig/shared';
 import { MxCheckPace, microsoftTokenEndpoint } from '@openmig/shared';
@@ -228,6 +250,50 @@ import {
   type CalendarTarget,
 } from '@openmig/core';
 import { flooredFetch } from '@openmig/shared/tls-floor';
+
+/**
+ * Whose old account a source of a mapping file is, as far as its sharing goes
+ * (`sharingLinesOf`). Every `graph-` source reads through the operator's own
+ * Microsoft app, which has an administrator behind it.
+ */
+function sharingSourceOf(type: string): SharingSource {
+  if (type.startsWith('graph-')) return 'microsoft';
+  if (type === 'microsoft') return 'microsoftAccount';
+  if (type === 'gmail' || type.startsWith('google')) return 'google';
+  return type === 'dropbox' || type === 'box' ? type : 'other';
+}
+
+/**
+ * Who a Dropbox is shared with (workplan 0055 T6), asked of the Dropbox a pass
+ * would open: the same variables, the same one folder, and the same format for
+ * Paper documents, which is in the names of their copies.
+ */
+async function dropboxSharing(endpoint: DropboxSource): Promise<PermissionListing> {
+  try {
+    const source = buildDropboxSourceFrom(
+      endpoint,
+      {
+        appKey: process.env[ENV_DROPBOX_CREDENTIAL_NAMES.appKey],
+        appSecret: process.env[ENV_DROPBOX_CREDENTIAL_NAMES.appSecret],
+        refreshToken: process.env[ENV_DROPBOX_CREDENTIAL_NAMES.refreshToken],
+      },
+    ) as unknown as { listOwnedShareGrants(): Promise<PermissionListing> };
+    return await source.listOwnedShareGrants();
+  } catch (err) {
+    return sharingNotOpened(err, 'Dropbox');
+  }
+}
+
+/** A source that could not be opened, or threw: a missing variable says so itself, and for the rest it depends on what it says. */
+function sharingNotOpened(err: unknown, place: string): PermissionListing {
+  if (isCredentialRefusal(err)) return notReadListing(notReadSaid(err.refusal));
+  const why = whyNotRead(err);
+  return {
+    kind: 'not_discoverable',
+    reason: permissionsNotDiscoverable(err instanceof Error ? err.message : String(err)),
+    ...(why === 'signIn' ? { needs: 'signIn' as const } : { line: fileSharingLine(place, why) }),
+  };
+}
 
 /**
  * Graph speaks plain JSON over fetch; the detector needs nothing more. Held to
@@ -2511,13 +2577,32 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       // migration's report listed a Google migration's Drive shares, and its
       // rescan saved them into its own checklist (the owner, 2026-10-03; the
       // managed edition's `migrationInventoryScans` says the same).
-      const inventoryScansFor = (mailbox: string, scope: typeof mappings) => {
+      //
+      // `mailbox` is whose account it is, where the file says so. Only Graph is
+      // asked by it, and says so itself where there is none (the owner,
+      // 2027-01-01): a Dropbox has no mailbox, and was refused for that.
+      //
+      // And only what a migration copies is read, as on managed: nothing else
+      // of the account is its business, and nothing else could be shared again.
+      const inventoryScansFor = (mailbox: string | undefined, scope: typeof mappings) => {
+        const one = scope.length === 1 ? scope[0]! : undefined;
+        const copies =
+          one && new Set<DiscoveryDomain>(domainsFromConfig(one.config).filter((d) => d.enabled).map((d) => d.name));
+        const copied = (kind: DiscoveryDomain): boolean => copies === undefined || copies.has(kind);
+        /** What each mapping reads one kind of data from: its own source for it, or the one of the whole file. */
+        const sourcesOf = (kind: 'mail' | 'calendar' | 'files') =>
+          scope.map((m) => m.config.domains?.[kind]?.source ?? m.config.source);
+        /** And whose accounts those are. Of several, the first of these that is among them. */
+        const familyOf = (kind: 'mail' | 'calendar' | 'files'): SharingSource => {
+          const found = sourcesOf(kind).map(({ type }) => sharingSourceOf(type));
+          return (['microsoft', 'microsoftAccount', 'google', 'dropbox', 'box'] as const).find((f) => found.includes(f)) ?? 'other';
+        };
         // The Graph tenant, from whichever mapping has a Graph source. An
         // appliance migrating only IMAP has none, which is a legitimate
         // configuration — every category then says so.
         const graphSource = scope
-          .map((m) => m.config.source)
-          .find((src) => src.type.startsWith('graph-')) as { tenantId?: string } | undefined;
+          .flatMap((m) => [m.config.source, m.config.domains?.calendar?.source, m.config.domains?.files?.source])
+          .find((src) => src?.type.startsWith('graph-')) as { tenantId?: string } | undefined;
         // A Google Drive mapping (workplan 0029, the Google half): its
         // outbound shares are readable with the scope the pass already uses —
         // same env credential names, no extra consent decision.
@@ -2525,25 +2610,14 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         // `google` account source carries Drive files, and asking only for the
         // legacy type string made its shares a blind spot on this edition too.
         // `carriesGoogleNativeFiles` is the one list, guarded in shared.
-        //
-        // What this does NOT claim is that the appliance MIGRATES files from a
-        // `google` mapping file: `build-deps.ts` still branches on
-        // `google-drive` for the file face, which #988 recorded as an open
-        // edition gap. Reading the account's outbound shares needs only the
-        // Drive credentials this deployment already holds in its environment,
-        // so the scan is answerable whether or not that gap is closed — and a
-        // blind spot nobody asked for is worse than a section that is right.
-        const hasGoogleDriveSource = scope.some((m) =>
-          carriesGoogleNativeFiles(m.config.source.type),
-        );
+        const hasGoogleDriveSource = sourcesOf('files').some(({ type }) => carriesGoogleNativeFiles(type));
         // A Nextcloud/WebDAV files source: its outbound shares are one OCS
         // GET away (0104 T2) — before this, a DAV appliance's sharing was a
         // blind spot wearing a Graph-worded reason.
-        const davFilesSource = scope
-          .map((m) => (m.config.domains?.files?.source ?? m.config.source) as
-            | { type?: string; url?: string; user?: string; auth?: { passwordFromEnv?: string } }
-            | undefined)
-          .find((src) => src?.type === 'webdav');
+        const davFilesSource = sourcesOf('files').find((src) => src.type === 'webdav') as
+          | { type?: string; url?: string; user?: string; auth?: { passwordFromEnv?: string } }
+          | undefined;
+        const dropboxSource = sourcesOf('files').find((src): src is DropboxSource => src.type === 'dropbox');
         const available = directoryAvailability(process.env, graphSource?.tenantId);
         const scanOptions = { applicationPermissions: true } as const;
         const driveSharing = driveSharingAvailability(process.env);
@@ -2557,101 +2631,127 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           });
           return async () => (await provider.getToken()).accessToken;
         };
+        // Each kind of account its own sentence, as on managed.
+        // `mailboxDelegations()` names Exchange Online PowerShell cmdlets that
+        // will never run against a Gmail account, a Dropbox or an IMAP mailbox.
+        const mail = familyOf('mail');
+        const delegation = ((): Bilingual => {
+          if (!copied('email')) return MAILBOX_ACCESS_OF_NO_MAIL;
+          if (mail === 'google') return googleMailboxDelegationNotReadSaid();
+          if (mail === 'microsoftAccount') return microsoftAccountMailboxAccessNotRead();
+          if (mail !== 'microsoft') return mailboxAccessNotReadForThisSourceSaid();
+          const d = mailboxDelegations();
+          // Always `not_discoverable`; the narrowing is the type
+          // system's, not a runtime possibility.
+          return d.kind === 'not_discoverable'
+            ? { en: d.reason, nl: d.reasonNl ?? d.reason }
+            : { en: 'not inventoried', nl: 'niet gelezen' };
+        })();
+
+        const readCalendars = async (): Promise<PermissionListing> => {
+          // Whose sharing would it be? Which calendars are copied is one
+          // migration's to say, and one that copies none has no sharing to
+          // carry over (workplan 0171 T7, as `inventoryScansFrom` on managed).
+          if (!copied('calendar')) return notReadListing(CALENDAR_SHARING_OF_NO_CALENDARS);
+          const calendars = one?.config.domains?.calendar;
+          if (calendars ? calendars.source.type === 'graph-calendar' : graphSource) {
+            if (!available.ok) return { kind: 'not_discoverable' as const, reason: available.reason };
+            if (mailbox === undefined) return notReadListing(notReadSaid(SHARING_NEEDS_AN_ADDRESS));
+            return scanCalendarPermissions(mailbox, graphToken(), detectorHttpClient, scanOptions);
+          }
+          if (!calendars) return notReadListing(notReadSaid(CALENDAR_SHARING_IS_PER_MIGRATION));
+          if (familyOf('calendar') === 'microsoftAccount') return notReadListing(microsoftAccountCalendarSharingNotRead());
+          // Google, and every calendar server, by its own word: from the
+          // source the calendars are copied from, built as its pass builds it.
+          const signedInAs = [mailbox, (calendars.source as { user?: string }).user];
+          return scanCalendarSharing(
+            () => buildCalendarSourceFromConfig(calendars.source, undefined, { readSharing: true }),
+            signedInAs.filter((name) => typeof name === 'string'),
+          );
+        };
+
+        const readFiles = async (): Promise<PermissionListing> => {
+          if (!copied('file')) return notReadListing(FILE_SHARING_OF_NO_FILES);
+          if (davFilesSource?.url && davFilesSource.user) {
+            const passwordFromEnv = davFilesSource.auth?.passwordFromEnv;
+            return scanNextcloudShares({
+              webdavUrl: davFilesSource.url,
+              username: davFilesSource.user,
+              password: passwordFromEnv ? (process.env[passwordFromEnv] ?? '') : '',
+              httpClient: detectorHttpClient,
+            });
+          }
+          if (hasGoogleDriveSource) {
+            // Same factory and env names as a pass; a refusal (missing
+            // variable, bad consent) arrives verbatim as the blind spot.
+            try {
+              // From the folder it begins at, and with its formats for Google's
+              // own documents, which are in the names of their copies.
+              const source = buildGoogleDriveSourceFrom(
+                one === undefined ? {} : ((one.config.domains?.files?.source ?? one.config.source) as GoogleDriveEndpoint),
+                {
+                  clientId: process.env.GOOGLE_CLIENT_ID,
+                  clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+                  refreshToken: process.env.GOOGLE_REFRESH_TOKEN,
+                },
+                ENV_GOOGLE_CREDENTIAL_NAMES,
+              ) as unknown as { listOwnedShareGrants(): Promise<PermissionListing> };
+              return await source.listOwnedShareGrants();
+            } catch (err) {
+              return sharingNotOpened(err, 'Google Drive');
+            }
+          }
+          if (dropboxSource) return dropboxSharing(dropboxSource);
+          // A source that is not Microsoft's has no OneDrive or SharePoint, so
+          // none of the sentences below is its own.
+          const files = familyOf('files');
+          if (files === 'microsoftAccount') return notReadListing(microsoftAccountFileSharingNotRead());
+          if (files !== 'microsoft') return notReadListing(fileSharingNotReadForThisSourceSaid());
+          // The consent decision answers before the credentials do; see
+          // `drive-sharing-availability.ts` for why a 403 is the wrong
+          // sentence to give somebody here.
+          if (!driveSharing.ok)
+            return { kind: 'not_discoverable' as const, reason: driveSharing.reason };
+          if (!available.ok)
+            return { kind: 'not_discoverable' as const, reason: available.reason };
+          if (mailbox === undefined) return notReadListing(notReadSaid(SHARING_NEEDS_AN_ADDRESS));
+          const token = graphToken();
+          const drive = await resolveUserDriveId(
+            mailbox,
+            token,
+            detectorHttpClient,
+            scanOptions,
+          );
+          if (!drive.ok) return { kind: 'not_discoverable' as const, reason: drive.reason };
+          return scanDrivePermissions(drive.id, token, detectorHttpClient, scanOptions);
+        };
+
         return {
-          // A Google appliance gets Google's sentence. `mailboxDelegations()`
-          // names Exchange Online PowerShell cmdlets that will never run
-          // against a Gmail account — the same wrong errand the calendar
-          // branch below already avoids.
-          delegationReason: hasGoogleDriveSource && !graphSource
-            ? googleMailboxDelegationNotRead()
-            : (() => {
-                const d = mailboxDelegations();
-                // Always `not_discoverable`; the narrowing is the type
-                // system's, not a runtime possibility.
-                return d.kind === 'not_discoverable' ? d.reason : 'not inventoried';
-              })(),
-          scanCalendars: async (): Promise<PermissionListing> => {
-            // Whose sharing would it be? Which calendars are copied is one
-            // migration's to say, and one that copies none has no sharing to
-            // carry over (workplan 0171 T7, as `inventoryScansFrom` on managed).
-            const [migration, another] = scope;
-            const calendars = another ? undefined : migration?.config.domains?.calendar;
-            if (!another && !calendars?.enabled) return notReadListing(notReadSaid(CALENDAR_SHARING_OF_NO_CALENDARS));
-            if (calendars ? calendars.source.type === 'graph-calendar' : graphSource) {
-              return available.ok
-                ? scanCalendarPermissions(mailbox, graphToken(), detectorHttpClient, scanOptions)
-                : { kind: 'not_discoverable' as const, reason: available.reason };
-            }
-            if (!calendars) return notReadListing(notReadSaid(CALENDAR_SHARING_IS_PER_MIGRATION));
-            // Google, and every calendar server, by its own word: from the
-            // source the calendars are copied from, built as its pass builds it.
-            const signedInAs = (calendars.source as { user?: string }).user;
-            return scanCalendarSharing(
-              () => buildCalendarSourceFromConfig(calendars.source, undefined, { readSharing: true }),
-              signedInAs ? [mailbox, signedInAs] : [mailbox],
-            );
-          },
-          scanDrive: async (): Promise<PermissionListing> => {
-            if (davFilesSource?.url && davFilesSource.user) {
-              const passwordFromEnv = davFilesSource.auth?.passwordFromEnv;
-              return scanNextcloudShares({
-                webdavUrl: davFilesSource.url,
-                username: davFilesSource.user,
-                password: passwordFromEnv ? (process.env[passwordFromEnv] ?? '') : '',
-                httpClient: detectorHttpClient,
-              });
-            }
-            if (hasGoogleDriveSource) {
-              // Same factory and env names as a pass; a refusal (missing
-              // variable, bad consent) arrives verbatim as the blind spot.
-              try {
-                const source = buildGoogleDriveSourceFrom(
-                  {},
-                  {
-                    clientId: process.env.GOOGLE_CLIENT_ID,
-                    clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-                    refreshToken: process.env.GOOGLE_REFRESH_TOKEN,
-                  },
-                  ENV_GOOGLE_CREDENTIAL_NAMES,
-                ) as unknown as { listOwnedShareGrants(): Promise<PermissionListing> };
-                return await source.listOwnedShareGrants();
-              } catch (err) {
-                return {
-                  kind: 'not_discoverable' as const,
-                  reason: permissionsNotDiscoverable(
-                    err instanceof Error ? err.message : String(err),
-                  ),
-                };
-              }
-            }
-            // The consent decision answers before the credentials do; see
-            // `drive-sharing-availability.ts` for why a 403 is the wrong
-            // sentence to give somebody here.
-            if (!driveSharing.ok)
-              return { kind: 'not_discoverable' as const, reason: driveSharing.reason };
-            if (!available.ok)
-              return { kind: 'not_discoverable' as const, reason: available.reason };
-            const token = graphToken();
-            const drive = await resolveUserDriveId(
-              mailbox,
-              token,
-              detectorHttpClient,
-              scanOptions,
-            );
-            if (!drive.ok) return { kind: 'not_discoverable' as const, reason: drive.reason };
-            return scanDrivePermissions(drive.id, token, detectorHttpClient, scanOptions);
-          },
+          delegationReason: delegation.en,
+          delegationReasonNl: delegation.nl,
+          // And as the Sharing page lists it: one short line for each.
+          delegationLine: sharingLinesOf(mail).mailbox,
+          ...(copies === undefined ? {} : { copies }),
+          scanCalendars: async () =>
+            withItsLine(withWhatHelps(await readCalendars(), 'calendar', 'appliance'), sharingLinesOf(familyOf('calendar')).calendars),
+          scanDrive: async () =>
+            withItsLine(withWhatHelps(await readFiles(), 'drive_item', 'appliance'), sharingLinesOf(familyOf('files')).files),
         };
       };
       /**
        * Whose account a mapping reads, for its sharing: the mailbox it states,
        * or else the name it signs in to its source with. A DAV or a Google
        * source is no mailbox (`resolveCoverage`), and what it holds is shared
-       * all the same. A Graph source that reads /me states neither.
+       * all the same. Nor is a OneDrive, which states whose it is as `mailbox`.
+       * A Graph source that reads /me states neither, and a Dropbox has none.
        */
-      const accountOf = (m: (typeof mappings)[number]): string | undefined =>
-        resolveCoverage([{ mappingId: m.config.mappingId, source: m.config.source }]).addresses[0] ??
-        ((m.config.source as { user?: string }).user?.trim() || undefined);
+      const accountOf = (m: (typeof mappings)[number]): string | undefined => {
+        const { user, mailbox } = m.config.source as { user?: string; mailbox?: string };
+        return (
+          resolveCoverage([{ mappingId: m.config.mappingId, source: m.config.source }]).addresses[0] ??
+          (user?.trim() || mailbox?.trim() || undefined)
+        );
+      };
       /** Where a mapping's calendars go, as far as sharing one again depends on it (workplan 0171 T7). */
       const calendarsGoTo = (m: (typeof mappings)[number]): CalendarTarget => {
         const calendars = m.config.domains?.calendar;
@@ -2681,12 +2781,26 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
        */
       const sharesOfTheTarget = async (
         m: (typeof mappings)[number],
-        note?: string,
+        // `only` is the one row that is pressed, where it is one.
+        { note, only }: { readonly note?: string | undefined; readonly only?: string } = {},
       ): Promise<Pick<ApplyShareDeps, 'createShare' | 'createCalendarShare'>> => {
-        const createShare = nextcloudCapabilityFor(m, note);
+        const tenantId = m.config.tenantId as string;
+        const to = m.config.domains?.files?.target ?? m.config.target;
+        const from = m.config.domains?.files?.source ?? m.config.source;
+        const fileAt =
+          to?.type === 'webdav'
+            ? await withTenant(persistenceBackend.driver, tenantId, (tdb) =>
+                whereFilesAreShared(
+                  tdb,
+                  { tenantId, mappingId: m.mailboxMappingId, ...(only === undefined ? {} : { only }) },
+                  { kind: from.type, config: { ...from } },
+                  { kind: to.type, config: { ...to }, into: m.config.targetFolderPrefix },
+                ),
+              )
+            : undefined;
+        const createShare = fileAt && nextcloudCapabilityFor(m, fileAt, note);
         const calendars = m.config.domains?.calendar;
         if (!calendars || calendarsGoTo(m) !== 'nextcloud') return createShare ? { createShare } : {};
-        const tenantId = m.config.tenantId as string;
         const calendarAt = await withTenant(persistenceBackend.driver, tenantId, (tdb) =>
           readCalendarsAtTarget(tdb, tenantId, m.mailboxMappingId),
         );
@@ -2714,23 +2828,18 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       // yet, and undefined makes `applyShareGrant` refuse with the
       // protocol-gap sentence. The target notifies the grantee itself —
       // that is the point.
-      const nextcloudCapabilityFor = (m: (typeof mappings)[number], note?: string) => {
+      const nextcloudCapabilityFor = (m: (typeof mappings)[number], fileAt: WhereToShare, note?: string) => {
         const t = m.config.domains?.files?.target ?? m.config.target;
         if (!t || t.type !== 'webdav') return undefined;
         const passwordFromEnv = (t.auth as { passwordFromEnv?: string } | undefined)
           ?.passwordFromEnv;
         const password = passwordFromEnv ? (process.env[passwordFromEnv] ?? '') : '';
         return async (row: ShareGrantRow, confirmed?: string) => {
-          // Where a person confirmed it should go, then what the source recorded.
-          const shareWith = confirmed ?? row.grantee;
-          if (!shareWith) {
-            return {
-              ok: false as const,
-              reason:
-                'This grant names no grantee address (a link or domain share) — there is ' +
-                'nobody to share with. Handle it by hand and mark the row done.',
-            };
-          }
+          const who = whoToShareWith(row, confirmed);
+          if ('refusal' in who) return { ok: false as const, ...reasonPair(who.refusal) };
+          // Where the COPY stands, by our books: nothing else there is shared for it.
+          const at = fileAt(row);
+          if ('refusal' in at) return { ok: false as const, ...reasonPair(at.refusal) };
           const created = await createNextcloudShare(
             {
               webdavUrl: t.url,
@@ -2739,10 +2848,8 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
               httpClient: shareHttpClient,
             },
             {
-              path: m.config.targetFolderPrefix
-                ? `${m.config.targetFolderPrefix}/${row.onLabel}`
-                : row.onLabel,
-              shareWith,
+              path: at.path,
+              shareWith: who.who,
               role: row.role,
               ...(note ? { note } : {}),
             },
@@ -2750,13 +2857,14 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           if (created.ok) return created;
           // THE TARGET'S LIMIT IS SAID IN OUR WORDS HERE TOO (workplan 0104,
           // Status of 2026-10-25). Every other refusal reaches the owner in
-          // the target's words. A limit has none worth reading (Nextcloud's
-          // 429 is an empty OCS reply), and what the owner needs is when to
-          // apply again; the reply goes to the log.
+          // the target's words, in Dutch behind a sentence of ours. A limit
+          // has none worth reading (Nextcloud's 429 is an empty OCS reply),
+          // and what the owner needs is when to apply again; the reply goes
+          // to the log.
           const limited = shareLimitOf(created.said);
           // Which refusal it was, for a press that meets the limit after it
-          // (`limitAfterRefusals`); the reason stays the target's words.
-          if (limited === undefined) return { ...created, refusedAs: shareRefusalKind(created.said) };
+          // (`limitAfterRefusals`).
+          if (limited === undefined) return { ...created, reasonNl: inItsOwnWordsNl(created.reason), refusedAs: shareRefusalKind(created.said) };
           log.warn(`[share] the target's limit on new shares: ${created.reason}`);
           const said = shareRefusalSaid(created.said);
           return { ok: false as const, reason: said.en, reasonNl: said.nl, limited };
@@ -2932,17 +3040,8 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const id = decodeURIComponent(sharingRescanMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
         if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
-        const mailbox = accountOf(m);
-        if (!mailbox) {
-          // The same fact the permission report refuses over, named (rule 9).
-          return writeRefusal(res, 409, {
-            error: 'address_unstated',
-            message:
-              'This mapping does not state which mailbox it reads, so its sharing cannot ' +
-              'be inventoried.',
-          });
-        }
-        const scans = inventoryScansFor(mailbox, [m]);
+        // No address is no reason to refuse: what needs one says so itself.
+        const scans = inventoryScansFor(accountOf(m), [m]);
         const result = await refreshShareGrants({
           tenantId: m.config.tenantId as TenantId,
           mappingId: m.mailboxMappingId as MappingId,
@@ -2953,6 +3052,12 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           // grant on any provider, so the checklist must say so itself or the
           // silence reads as "nothing to find". See `RefreshShareGrantsDeps`.
           delegationReason: scans.delegationReason,
+          delegationReasonNl: scans.delegationReasonNl,
+          delegationLine: scans.delegationLine,
+          // The page speaks of what this migration copies, and of each in the
+          // tense of its own switch.
+          ...(scans.copies ? { copies: scans.copies } : {}),
+          isCutOver: await shareGateOf(m),
         });
         return sendJson(res, 200, result);
       }
@@ -2995,7 +3100,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
                   {
                     ...deps,
                     isCutOver,
-                    ...(await sharesOfTheTarget(m)),
+                    ...(await sharesOfTheTarget(m, { only: grantId })),
                     // A confirmed address change is a grantee's confirmation (ADR-0055).
                     addressChanges: await ledger.listConfirmedAddressChanges(deps.tenantId),
                   },
@@ -3018,7 +3123,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           return writeRefusal(res, notFound ? 404 : 409, {
             error: notFound ? 'share_not_found' : outcome.code,
             message: outcome.reason,
-            // The target's limit is said in both languages (workplan 0104).
+            // Said in both languages (0055 T6).
             ...(outcome.reasonNl === undefined ? {} : { messageNl: outcome.reasonNl }),
           });
         }
@@ -3050,11 +3155,11 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           decidedBy: 'operator',
           onError: (msg: string, err: unknown) => log.error(msg, err),
           isCutOver,
-          ...(await sharesOfTheTarget(m, note)),
+          ...(await sharesOfTheTarget(m, { note })),
           addressChanges: await ledger.listConfirmedAddressChanges(m.config.tenantId as TenantId),
         });
         if (!outcome.ok) {
-          return writeRefusal(res, 409, { error: outcome.code, message: outcome.reason });
+          return writeRefusal(res, 409, { error: outcome.code, message: outcome.reason, messageNl: outcome.reasonNl });
         }
         return sendJson(res, 200, { status: 'ok', pressedBy: 'operator', ...outcome });
       }
@@ -3112,7 +3217,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
             confirmed,
             // A confirmed address change is a grantee's confirmation (ADR-0055).
             addressChanges: await ledger.listConfirmedAddressChanges(m.config.tenantId as TenantId),
-            ...(await sharesOfTheTarget(m, note)),
+            ...(await sharesOfTheTarget(m, { note })),
           },
           parentKey,
         );
@@ -3120,7 +3225,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           return writeRefusal(
             res,
             outcome.code === 'no_such_folder' ? 404 : 409,
-            { error: outcome.code, message: outcome.reason },
+            { error: outcome.code, message: outcome.reason, messageNl: outcome.reasonNl },
             outcome.code === 'unconfirmed_grantees' ? { grantees: outcome.grantees } : undefined,
           );
         }
@@ -3219,24 +3324,19 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         // The mappings this report may read: the one migration asked about,
         // or every mapping for an address asked for directly.
         let scope = mappings;
+        /** What the report is headed by. */
+        let label = mailbox;
         if (!mailbox && askedMappingId) {
           const m = mappings.find((x) => x.config.mappingId === askedMappingId);
           if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
           scope = [m];
           mailbox = accountOf(m);
-          if (!mailbox) {
-            // An UNSTATED mapping — a Graph source reading /me, whose address
-            // the config never records. Said, not guessed (rule 9).
-            return writeRefusal(res, 409, {
-              error: 'address_unstated',
-              message:
-                'This mapping does not state which mailbox it reads, so its permissions ' +
-                'cannot be inventoried. Ask for a mailbox directly: ' +
-                '?mailbox=someone@example.com',
-            });
-          }
+          // An UNSTATED mapping, a Graph source reading /me or a Dropbox, is
+          // called what its file calls it. Graph, which has to be asked by
+          // address, says in its own section that there is none (rule 9).
+          label = mailbox ?? (m.config.name?.trim() || m.config.mappingId);
         }
-        if (!mailbox) {
+        if (!label) {
           return writeRefusal(res, 400, {
             error: 'missing_mailbox',
             message:
@@ -3244,7 +3344,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
               '(or ?mappingId=… to resolve it from a migration)',
           });
         }
-        const scans = inventoryScansFor(mailbox, scope);
+        const scans = inventoryScansFor(mailbox || undefined, scope);
 
         // The target's side of the story (0105 T0): the first mapping in scope
         // with a DAV-shaped calendar (or files) target, measured live at
@@ -3278,12 +3378,14 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
             : undefined;
 
         const markdown = await runPermissionInventory({
-          mappingLabel: mailbox,
+          mappingLabel: label,
           generatedOn: new Date().toISOString().slice(0, 10),
           lang,
           // Always in the report, and now worded for this appliance's own
           // source — see the scans object above.
           delegationReason: scans.delegationReason,
+          delegationReasonNl: scans.delegationReasonNl,
+          ...(scans.copies ? { copies: scans.copies } : {}),
           ...(scope.length === 1 ? { calendars: calendarsGoTo(scope[0]!) } : {}),
           // Both scans always passed, never omitted: an absent dep falls back
           // to the pass's generic "no reader is configured", and neither of

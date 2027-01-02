@@ -15,7 +15,7 @@
  */
 
 import React from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, Clock, XCircle, HelpCircle, Loader2, Plus, UserCheck } from 'lucide-react';
 import {
@@ -67,6 +67,8 @@ import { ProviderConsentPanel, landsInView, useProviderConsent, withoutToken } f
 import { AccountForm, usePlaceholderFor, useRefusalText } from '../components/AccountForm.tsx';
 import { CredentialInput } from '../components/CredentialInput.tsx';
 import { CirruxDrivePanel, isCirruxAccount } from '../components/CirruxDrive.tsx';
+import { useBroughtIntoView } from '../components/BroughtIntoView.tsx';
+import { allowSharingAnchor } from '../services/allow-sharing-link.ts';
 
 /**
  * The categories where the CONNECTION is the thing to act on (workplan 0094
@@ -291,6 +293,44 @@ const Row: React.FC<{
     initialDomains: (served) => carriedFaces(connection.qualification, served),
   });
 
+  /**
+   * The panel, opened: on what the connection ALREADY knows (workplan 0078).
+   * Rotating an expired secret used to mean retyping the server address and the
+   * account name that had not changed. Only non-secret values arrive here: the
+   * settings, and what the account is saved as (2026-12-24), which a DAV
+   * account keeps beside its password. So the secrets are still, correctly,
+   * blank. Never where its server is: that is shown, not sent.
+   *
+   * Closed or opened, the fold starts without the last consent's answer (0145
+   * T4). The note outlives the fold, and a panel drawn again with a refusal
+   * already in it is a new alert: a screen reader would say a failure nobody
+   * just caused. And with the face ticks back where they start, on what the
+   * account carries (`carriedFaces`), not on none.
+   */
+  const openPanel = (): void => {
+    rotateConsent.reset();
+    const known = Object.entries(connection.knownValues ?? {}).filter(([key]) => !isServerSetting(key));
+    setNewValues({ ...Object.fromEntries(known), ...(connection.savedAs ?? {}) });
+    setRotating(true);
+  };
+
+  // A LINK THAT NAMES THIS ACCOUNT AND WHAT TO ALLOW ON IT (workplan 0055 T6).
+  // The Sharing page cannot read who a Dropbox is shared with until its sign-in
+  // may, and only a new sign-in can change that. So the panel is opened with the
+  // box ticked, and the box is what the reader lands on. Once for each arrival:
+  // whoever closes the panel, or unticks the box, has decided.
+  const row = React.useRef<HTMLLIElement>(null);
+  const sharingBox = React.useRef<HTMLInputElement>(null);
+  const { hash, key: arrival } = useLocation();
+  const mayAllowSharing = rotateConsent.provider === 'dropbox' && theirSignIn === undefined;
+  const sentToAllow = mayAllowSharing && hash === `#${allowSharingAnchor(connection.id)}`;
+  React.useEffect(() => {
+    if (!sentToAllow) return;
+    openPanel();
+    rotateConsent.setReadSharing(true);
+  }, [sentToAllow, arrival]); // the arrival alone: what is typed or ticked after it is the person's
+  useBroughtIntoView(allowSharingAnchor(connection.id), row, sharingBox);
+
   // THE CLIENT FOLDS AWAY HERE TOO (the owner, 2026-11-15). Where this kind
   // has a consent button and the deployment carries the provider's own
   // application (ADR-0041), Reconnect is that button: the token comes back
@@ -478,7 +518,7 @@ const Row: React.FC<{
        each wrapped wherever its words ran out. Now the name leads, what it is
        used by and what it carries are the lines under it, and the actions
        keep one place, at the right, on every row. */
-    <li className="py-4 first:pt-3 last:pb-0">
+    <li ref={row} className="scroll-mt-20 py-4 first:pt-3 last:pb-0">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -692,28 +732,9 @@ const Row: React.FC<{
             <button
               type="button"
               onClick={() => {
-                // Closed or opened, the fold starts without the last consent's
-                // answer (0145 T4). The note outlives the fold, and a panel
-                // drawn again with a refusal already in it is a new alert: a
-                // screen reader would say a failure nobody just caused. And
-                // with the face ticks back where they start, on what the
-                // account carries (`carriedFaces`), not on none.
+                if (!rotating) return openPanel();
                 rotateConsent.reset();
-                setRotating((open) => {
-                  // Opening: start from what the connection ALREADY knows
-                  // (workplan 0078). Rotating an expired secret used to mean
-                  // retyping the server address and the account name that had
-                  // not changed. Only non-secret values arrive here: the
-                  // settings, and what the account is saved as (2026-12-24),
-                  // which a DAV account keeps beside its password. So the
-                  // secrets are still, correctly, blank.
-                  // Never where its server is: that is shown, not sent.
-                  if (!open) {
-                    const known = Object.entries(connection.knownValues ?? {}).filter(([key]) => !isServerSetting(key));
-                    setNewValues({ ...Object.fromEntries(known), ...(connection.savedAs ?? {}) });
-                  }
-                  return !open;
-                });
+                setRotating(false);
               }}
               className="text-sm px-3 py-1.5 border border-gray-300 rounded-md bg-white hover:bg-gray-50"
             >
@@ -822,6 +843,7 @@ const Row: React.FC<{
             className="mt-3"
             tokenInView={fieldsInView.some((f) => f.key === 'refreshToken')}
             saveButton={t('connections.rotate.save')}
+            sharingBox={sharingBox}
           />
           <button
             type="button"
