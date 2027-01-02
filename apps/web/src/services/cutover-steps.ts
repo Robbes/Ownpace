@@ -29,9 +29,10 @@
  * - Sharing is worked right after the switch (ADR-0032 §5; workplan 0189 T1,
  *   F22; the owner, 2026-12-29: *"Right after the switch, as the rule says"*).
  *   Before it the step asks for one thing, the list, because that is read from
- *   the old account: it needs the person while a migration that copies has no
- *   share on its list at all. The list is read only when somebody asks for it,
- *   so an empty one is no word that nothing was shared. With a list it waits
+ *   the old account: it needs the person while a migration that copies was
+ *   never read for it. The list is read only when somebody asks for it, so an
+ *   empty one is no word that nothing was shared; a reading that found nothing
+ *   is, and asks for nothing any more (2027-01-02). With shares on it, it waits
  *   for the switch, *Not yet*. From the switch on (`isAfterCutover`, the phases
  *   a share may be applied in) it needs the person while a share is open. It is
  *   done when every share is settled. A migration that has switched is asked
@@ -117,7 +118,7 @@ export interface Step {
     readonly id: string;
     readonly count: number | undefined;
     readonly closed?: true;
-    readonly listEmpty?: true;
+    readonly notRead?: true;
   }>;
   /** Undefined when the count could not be read: a state from half a read would be a guess. */
   readonly state: StepState | undefined;
@@ -167,9 +168,9 @@ export function cutoverSteps(
     return a === undefined || (a.blindSpots?.length ?? 0) > 0 ? 'unread' : a;
   };
 
-  /** It copies, has not switched, and its sharing list has no share: somebody has to ask for the list before the switch. */
+  /** It copies, has not switched, and nobody ever read in who has access: somebody has to ask for the list before the switch. */
   const wantsList = (m: StepsMigration, a: MappingAttention): boolean =>
-    a.sharingListEmpty === true && !notStarted(m) && !pastCheck(m);
+    a.sharingNotRead === true && !notStarted(m) && !pastCheck(m);
 
   const queueStep = (key: 'deletions' | 'moves' | 'failures' | 'sharing'): Step => {
     // Sharing is worked after finishing; the other three stop reporting then.
@@ -181,7 +182,7 @@ export function cutoverSteps(
       return {
         id: m.id,
         count: Number(a[QUEUE[key]] ?? 0),
-        ...(key === 'sharing' && wantsList(m, a) ? { listEmpty: true } : {}),
+        ...(key === 'sharing' && wantsList(m, a) ? { notRead: true } : {}),
       };
     });
     if (migrations.length > 0 && migrations.every(closed)) {
@@ -205,7 +206,7 @@ export function cutoverSteps(
     if (count === undefined || lifecycleUnread) return { state: undefined };
     const due = migrations.reduce((n, m, i) => n + (pastCheck(m) ? (own[i]!.count ?? 0) : 0), 0);
     if (due > 0) return { state: 'needsYou', sharing: { kind: 'due', n: due } };
-    if (own.some((p) => p.listEmpty === true)) return { state: 'needsYou', sharing: { kind: 'noList' } };
+    if (own.some((p) => p.notRead === true)) return { state: 'needsYou', sharing: { kind: 'noList' } };
     if (count > 0) return { state: 'notYet', sharing: { kind: 'waits', n: count } };
     return { state: migrations.some(notStarted) ? 'notYet' : 'done' };
   };

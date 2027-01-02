@@ -104,7 +104,7 @@ export async function collectAttention(deps: CollectDeps): Promise<MappingAttent
     );
     const sharing = await guarded('the sharing checklist', () => deps.countSharing(mapping), {
       open: 0,
-      listEmpty: false,
+      notRead: false,
     });
     const graceEnded = deps.graceEndedWithoutAChoice
       ? await guarded('the grace periods', () => deps.graceEndedWithoutAChoice!(mapping), [] as readonly DiscoveryDomain[])
@@ -138,7 +138,7 @@ export async function collectAttention(deps: CollectDeps): Promise<MappingAttent
         status,
         autoApplied,
         sharingOpen: sharing.open,
-        sharingListEmpty: sharing.listEmpty,
+        sharingNotRead: sharing.notRead,
         graceEnded,
         failing,
         blindSpots,

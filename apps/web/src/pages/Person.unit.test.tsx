@@ -378,7 +378,7 @@ describe("a person's page (0153 T5)", () => {
     });
     renderAt('/people/p-anna', (qc) => {
       qc.setDefaultOptions({ queries: { retry: false, staleTime: 5 * 60_000 } });
-      qc.setQueryData(['attention'], { mappings: [quiet('m-mail', { sharingListEmpty: true }), quiet('m-files')] });
+      qc.setQueryData(['attention'], { mappings: [quiet('m-mail', { sharingNotRead: true }), quiet('m-files')] });
       qc.setQueryData(['progress'], { mappings: ['m-mail', 'm-files'].map(report) });
     });
     await answered();

@@ -59,6 +59,7 @@ async function found(grants: ReadonlyArray<PermissionGrant>, calendars: 'nextclo
       tenantId: TENANT,
       mappingId: MAPPING,
       ledger,
+      readBy: 'somebody',
       delegationReason: 'not read',
       calendars: to,
       scans: [async () => ({ kind: 'listed' as const, grants: of })],
@@ -97,7 +98,7 @@ describe('one calendar’s row', () => {
     const outcome = await applyShareGrant(press(), row!.id);
     expect(outcome).toMatchObject({ ok: true, row: { state: 'applied', decidedBy: 'bea@example.org' } });
     expect(asked).toEqual([`calendar ${FAMILY} -> anna@example.org`]);
-    expect(ledger.auditEvents).toMatchObject([
+    expect(ledger.auditEvents.filter((e) => e.action !== 'share.read')).toMatchObject([
       { action: 'share.applied', entity: 'share_grant', detail: { on: 'Family', grantee: 'anna@example.org', role: 'writer' } },
     ]);
   });
@@ -198,7 +199,7 @@ describe('a grantee’s new address (workplan 0168)', () => {
     const { rows, press, asked, ledger } = await found([calendar()]);
     await applyShareGrant(press({ addressChanges: NEW_ADDRESS }), await idOf(rows, 'Family'), 'anna');
     expect(asked).toEqual([`calendar ${FAMILY} -> anna`]);
-    expect(ledger.auditEvents[0]).toMatchObject({ detail: { sentTo: 'anna' } });
+    expect(ledger.auditEvents.find((e) => e.action === 'share.applied')).toMatchObject({ detail: { sentTo: 'anna' } });
   });
 });
 

@@ -6349,6 +6349,29 @@ paths:
                 type: object
                 properties:
                   migrationStatus: { type: string }
+                  lastRead:
+                    type: object
+                    description: |
+                      What the last reading of the old account said
+                      (`…/sharing/rescan`), for a later visit (workplan 0052 T8).
+                      Absent where nobody asked for one yet, and where another one
+                      would bring more: after a permission, a new sign-in, or a
+                      server that was busy.
+                    properties:
+                      at: { type: string, format: date-time }
+                      kindsRead: { type: integer, description: 'As the reading answered it. With 0 nothing of it can be read.' }
+                      fromOthers: { type: boolean }
+                      apartInTheirs: { type: boolean }
+                      notRead:
+                        type: array
+                        description: What Ownpace does not read there, one line for each, in the tense of its own switch.
+                        items:
+                          type: object
+                          properties:
+                            about: { type: string, enum: [mailbox, calendar, drive_item] }
+                            en: { type: string }
+                            nl: { type: string }
+                            switched: { type: boolean }
                   summary:
                     type: object
                     properties:
@@ -7856,11 +7879,12 @@ paths:
         made and never on Free. The question then stands also where something is
         left to do: `why` is `a_year`, and `since` the latest confirmation.
 
-        `sharingListEmpty` is there, and `true`, when the sharing checklist of a
-        migration that is not finished has no row at all, settled ones included
-        (workplan 0189 T1). The checklist is read only when somebody asks for it
-        (`…/sharing/rescan`), so this does not say that nothing was shared. It
-        is no reason by itself to list a migration.
+        `sharingNotRead` is there, and `true`, when somebody still has to ask for
+        the sharing checklist of a migration that is not finished (workplan 0189
+        T1): it has no row, settled ones included, and no reading of it is kept
+        (`lastRead` of `GET …/sharing`). The checklist is read only when somebody
+        asks for it (`…/sharing/rescan`), so this does not say that nothing was
+        shared. It is no reason by itself to list a migration.
 
         The queues of a migration whose status is `done` are not read — a
         finished migration keeps its history and stops nagging. Its sharing

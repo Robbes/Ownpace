@@ -206,7 +206,6 @@ import {
   renderEvent,
   renderDigest,
   digestSchedule,
-  countSharing,
   wantsAttention,
   type Notifier,
   type NotificationEvent,
@@ -253,7 +252,10 @@ import {
   applyShareGrant,
   asJudgedNow,
   markShareGrant,
+  inTheTenseOfNow,
+  lastSharingReading,
   refreshShareGrants,
+  readSharingCount,
   summariseShareGrants,
   verdictTargetFor,
   itemsHandled,
@@ -850,13 +852,8 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       },
       // Open checklist rows, from the same table the Sharing screen reads
       // (ADR-0032) — the digest and the page cannot disagree.
-      countSharing: async (c) =>
-        countSharing(
-          await ledger.listShareGrants(
-            byId(c).config.tenantId as TenantId,
-            byId(c).mailboxMappingId as MappingId,
-          ),
-        ),
+      countSharing: (c) =>
+        readSharingCount(ledger, byId(c).config.tenantId as TenantId, byId(c).mailboxMappingId as MappingId),
       // A grace period that ended while nobody chose (0128 D7), by the rows
       // the Finish page offers.
       graceEndedWithoutAChoice: async (c) => {
@@ -3025,8 +3022,10 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           m.mailboxMappingId as MappingId,
         );
         const addressChanges = await ledger.listConfirmedAddressChanges(m.config.tenantId as TenantId);
+        const lastRead = await lastSharingReading(ledger, m.config.tenantId as TenantId, m.mailboxMappingId as MappingId);
         return sendJson(res, 200, {
           migrationStatus: lifecycle,
+          ...(lastRead === undefined ? {} : { lastRead: inTheTenseOfNow(lastRead, await shareGateOf(m)) }),
           summary: summariseShareGrants(grants, calendarsGoTo(m)),
           // The Dutch line beside the stored English, as managed answers it,
           // and the grantee's new address from the address table (ADR-0055).
@@ -3056,6 +3055,9 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           tenantId: m.config.tenantId as TenantId,
           mappingId: m.mailboxMappingId as MappingId,
           ledger,
+          // As a decision on its page is: the one person with the file in their hands.
+          readBy: 'operator',
+          onError: (msg, err) => log.error(msg, err),
           scans: [scans.scanCalendars, scans.scanDrive],
           calendars: calendarsGoTo(m),
           // Always, and not one of `scans`: no connector emits a mailbox

@@ -900,7 +900,7 @@ const WhyAlone: React.FC<{ row: ShareStandalone }> = ({ row }) => {
   );
 };
 
-/** What the last refresh of this visit came back with. */
+/** What a refresh came back with: the last of this visit, or the one that the server kept. */
 type Refreshed =
   | { readonly as: 'read'; readonly answer: RescanAnswer }
   | { readonly as: 'refused'; readonly en: string; readonly nl?: string | undefined };
@@ -1045,6 +1045,7 @@ const Sharing: React.FC = () => {
   const [folderWaiting, setFolderWaiting] = React.useState<Record<string, WaitingRows | undefined>>({});
   const [busyFolder, setBusyFolder] = React.useState<string | null>(null);
   const [rescanning, setRescanning] = React.useState(false);
+  const { dateTime } = useFormatters();
   // What it answered, in both languages, so the page follows a language switch
   // (the owner, 2026-10-16). Null until somebody refreshes in this visit.
   const [refreshed, setRefreshed] = React.useState<Refreshed | null>(null);
@@ -1335,6 +1336,10 @@ const Sharing: React.FC = () => {
         <ActionButton pending={rescanning} onClick={rescan}>
           {t('sharing.rescan')}
         </ActionButton>
+        {/* How old the list is: the old account goes on, and what is shared there with it. */}
+        {data?.lastRead !== undefined && data.lastRead.kindsRead > 0 && !rescanning && (
+          <span className="text-sm text-gray-600">{t('sharing.lastRead', { at: dateTime(data.lastRead.at) })}</span>
+        )}
       </div>
       {summary && summary.openManual > 0 && (
         <p className="mt-1 text-sm text-gray-600">
@@ -1356,6 +1361,14 @@ const Sharing: React.FC = () => {
           )
         )}
       </div>
+      {/* What the last one said, on every later visit: what to note by hand before the switch was gone with the page. */}
+      {data?.lastRead !== undefined && !rescanning && refreshed === null && (
+        <WhatCameBack
+          refreshed={{ as: 'read', answer: { ...data.lastRead, open: data.summary.open, blindSpots: [] } }}
+          finished={finished}
+          empty={data.grants.length === 0}
+        />
+      )}
 
       {isLoading && <Loader2 className="mt-6 w-5 h-5 animate-spin text-gray-400" />}
       {error != null && (
@@ -1364,8 +1377,8 @@ const Sharing: React.FC = () => {
           {serverMessage(error)}
         </p>
       )}
-      {/* Only before a refresh. After one, the place above has said what is true. */}
-      {data && data.grants.length === 0 && !rescanning && refreshed === null && (
+      {/* Only before a refresh. After one, the places above have said what is true. */}
+      {data && data.grants.length === 0 && data.lastRead === undefined && !rescanning && refreshed === null && (
         <p className="mt-6 text-sm text-gray-500">{t('sharing.empty')}</p>
       )}
       {nothingPlaced && (
