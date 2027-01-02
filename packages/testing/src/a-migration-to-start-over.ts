@@ -5,26 +5,23 @@
  * books say then. For the two suites that do it at real servers, the files at Nextcloud and the mail at Stalwart.
  */
 
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 import { SecretStore } from '@openmig/core/secret-store';
 import { PgCursorStore, createPgDb } from '@openmig/ledger';
 import { asMappingId, asTenantId, confirmStartOver, orderStartOver, readStartOver, type DiscoveryDomain, type StartOver } from '@openmig/shared';
-import { asAppUser, asSystemRole, byName, NOTHING_ASKED } from '../../../../../packages/testing/src/managed-job.ts';
-
-const PG_CONNECTION_STRING = process.env.TEST_DATABASE_URL;
-if (!PG_CONNECTION_STRING) throw new Error('TEST_DATABASE_URL is not set. Run: pnpm test:integration');
+import { NOTHING_ASKED } from './managed-job.ts';
 
 /** A sign-in as the create door stores it. */
 export const stored = (username: string, password: string): string => JSON.stringify(SecretStore.encryptCredentials({ username, password }).encrypted);
 
-/** One migration of one kind, its passes, and the presses that its owner's page sends. */
-export function migration(prefix: string, domain: DiscoveryDomain) {
-  const db = createPgDb(PG_CONNECTION_STRING!);
+/** One migration of one kind, its passes, and the presses that its owner's page sends. `theJob` imports the managed job, after the environment is set. */
+export function migration(databaseUrl: string, prefix: string, domain: DiscoveryDomain, theJob: () => Promise<{ runDeltaSyncRun: (of: { tenantId: string; mappingId: string }, run: typeof NOTHING_ASKED) => Promise<unknown> }>) {
+  const db = createPgDb(databaseUrl);
   const [tenantId, mappingId] = [asTenantId(`${prefix}01`), asMappingId(`${prefix}02`)];
   const of = { cursors: new PgCursorStore(db), tenantId, mappingId };
   const value = async <T>(sql: string): Promise<T | undefined> => (await db.$pool.query<{ v: T }>(sql, [mappingId])).rows[0]?.v;
   const status = (word: string) => db.$pool.query('UPDATE mailbox_mapping SET status = $2 WHERE id = $1', [mappingId, word]);
-  const run = async () => (await import('../run-delta-sync.ts')).runDeltaSyncRun({ tenantId, mappingId }, NOTHING_ASKED);
+  const run = async () => (await theJob()).runDeltaSyncRun({ tenantId, mappingId }, NOTHING_ASKED);
   /** As the tick has it: a run after a run, until the order waits for somebody or is over. */
   const until = async (state: StartOver['state']): Promise<StartOver> => {
     for (let n = 0; n < 5; n += 1) {
@@ -66,11 +63,3 @@ export function migration(prefix: string, domain: DiscoveryDomain) {
 }
 /** Of one kind: how many go, and why how many stay. */
 export const told = (kinds: NonNullable<StartOver['counted']>['kinds']) => ({ goes: kinds[0]!.goes, ...Object.fromEntries(kinds[0]!.stays.map(({ why, count }) => [why, count])) });
-
-/** The worker's environment, before its job is imported. The Alpha holds nobody at a ceiling. */
-export function asTheWorkerRuns(hosts: readonly string[]): void {
-  vi.stubEnv('APP_DATABASE_URL', asAppUser(PG_CONNECTION_STRING!));
-  vi.stubEnv('SYSTEM_DATABASE_URL', asSystemRole(PG_CONNECTION_STRING!));
-  vi.stubEnv('OWNPACE_STAGE', 'alpha');
-  vi.stubEnv('OWNPACE_REACHABLE_HOSTS', hosts.map((host) => byName(host)).join(','));
-}

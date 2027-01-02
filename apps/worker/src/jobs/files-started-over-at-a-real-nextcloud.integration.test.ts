@@ -17,14 +17,24 @@ process.env.SECRET_ENCRYPTION_KEY ??= '0123456789abcdef0123456789abcdef012345678
 
 import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { byName } from '../../../../packages/testing/src/managed-job.ts';
+import { asAppUser, asSystemRole, byName } from '../../../../packages/testing/src/managed-job.ts';
 import { seedMigration } from '../../../../packages/testing/src/seeded-migration.ts';
-import { asTheWorkerRuns, migration, stored, told } from './__testing__/a-migration-to-start-over.ts';
+import { migration, stored, told } from '../../../../packages/testing/src/a-migration-to-start-over.ts';
+
+const PG_CONNECTION_STRING = process.env.TEST_DATABASE_URL ?? '';
+if (!PG_CONNECTION_STRING) throw new Error('TEST_DATABASE_URL is not set. Run: pnpm test:integration');
 
 const NEXTCLOUD = process.env.NEXTCLOUD_WEBDAV_URL;
 const RUN = randomUUID().slice(0, 8);
 
-beforeAll(() => asTheWorkerRuns(NEXTCLOUD ? [new URL(NEXTCLOUD).hostname] : []));
+beforeAll(() => {
+  // The worker's environment, before its job is imported. The Alpha holds nobody at a ceiling.
+  vi.stubEnv('APP_DATABASE_URL', asAppUser(PG_CONNECTION_STRING));
+  vi.stubEnv('SYSTEM_DATABASE_URL', asSystemRole(PG_CONNECTION_STRING));
+  vi.stubEnv('OWNPACE_STAGE', 'alpha');
+  const hosts = NEXTCLOUD ? [new URL(NEXTCLOUD).hostname] : [];
+  vi.stubEnv('OWNPACE_REACHABLE_HOSTS', hosts.map((host) => byName(host)).join(','));
+});
 afterAll(() => void vi.unstubAllEnvs());
 
 if (!NEXTCLOUD) console.warn('[files-started-over] Skipping the files: needs the integration Nextcloud (NEXTCLOUD_WEBDAV_URL).');
@@ -45,7 +55,7 @@ describe.skipIf(!NEXTCLOUD)('files that are started over, from one Nextcloud acc
     'werk/plan.txt': 'the plan',
     'werk/oud.txt': 'thrown away in the old account',
   };
-  const files = migration('0190a505-e29b-41d4-a716-4466554400', 'file');
+  const files = migration(PG_CONNECTION_STRING, '0190a505-e29b-41d4-a716-4466554400', 'file', () => import('./run-delta-sync.ts'));
 
   const basic = ({ user, password }: { user: string; password: string }) => `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`;
   async function asAdmin(method: string, path: string, form?: Record<string, string>): Promise<void> {
