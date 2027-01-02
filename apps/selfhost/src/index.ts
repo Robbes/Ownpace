@@ -3992,18 +3992,15 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       const oldCopiesMatch = req.url ? /^\/mappings\/([^/]+)\/moves\/old-copies(\/stop)?$/.exec(req.url) : null;
       const stops = oldCopiesMatch?.[2] !== undefined;
       if (oldCopiesMatch && ((req.method === 'GET' && !stops) || req.method === 'POST')) {
-        const sent = req.method === 'POST' && !stops ? await readJson(req).catch(unlessRefused({})) : undefined;
-        if (stops) await drain(req);
+        // Read for *Stop* as well, which takes nothing from it: what nothing here can store is refused at every door.
+        const sent = req.method === 'POST' ? await readJson(req).catch(unlessRefused({})) : undefined;
         const id = decodeURIComponent(oldCopiesMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
         if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
 
-        const answer = (status: 200 | 202, oldCopies: OldCopiesOrder | undefined) => {
-          const body: OldCopiesResponse = oldCopies ? { oldCopies } : {};
-          return sendJson(res, status, body);
-        };
-        if (req.method === 'GET') return answer(200, await oldCopiesOrderOf(m));
-        if (stops) return answer(200, await stopOldCopies(oldCopiesOf(m), new Date()));
+        const told = (oldCopies: OldCopiesOrder | undefined): OldCopiesResponse => (oldCopies ? { oldCopies } : {});
+        if (req.method === 'GET') return sendJson(res, 200, told(await oldCopiesOrderOf(m)));
+        if (stops) return sendJson(res, 200, told(await stopOldCopies(oldCopiesOf(m), new Date())));
 
         const request = oldCopiesAsked(sent);
         if (!request.ok) return writeRefusal(res, 400, request.refusal);
@@ -4025,7 +4022,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
             log.error(`[selfhost] ${m.config.mappingId}: the pass for the old copies failed. The next one goes on with them:`, err);
           });
         }
-        return answer(202, pressed.oldCopies);
+        return sendJson(res, 202, told(pressed.oldCopies));
       }
       // And the moved items, all left where they are with one press (0164 T6).
       const movesKeptMatch =

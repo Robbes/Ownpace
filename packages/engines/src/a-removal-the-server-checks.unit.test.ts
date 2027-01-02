@@ -195,12 +195,13 @@ const WRITES = [
 
 describe('a removal', () => {
   for (const w of WRITERS) {
-    it(`${w.name}: the DELETE carries If-Match with the recorded version, quoted, and nothing is asked first`, async () => {
+    it(`${w.name}: the DELETE carries If-Match with the recorded version, quoted`, async () => {
       const s = davServer({ current: 'v1' });
       const result = await w.remove(w.make(s.client) as never, 'v1');
 
       expect(result).toEqual(w.name === 'WebDAV' ? { kind: 'binned' } : { kind: 'deleted' });
-      expect(s.sent.map((c) => c.method)).toEqual(['DELETE']);
+      // A file is looked at first since 0058 T31, for some servers pass `If-Match` by. Of an appointment or a card nothing is asked.
+      expect(s.sent.map((c) => c.method)).toEqual(w.name === 'WebDAV' ? ['HEAD', 'DELETE'] : ['DELETE']);
       expect(s.of('DELETE')[0]!.headers['If-Match']).toBe('"v1"');
     });
 

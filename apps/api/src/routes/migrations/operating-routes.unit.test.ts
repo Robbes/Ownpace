@@ -71,6 +71,11 @@ describe('route registration', () => {
         // GET that lists the queue, with the rows named in the body.
         'POST /:mappingId/deletions',
         'POST /:mappingId/moves',
+        // The old copies of all files that moved (workplan 0058 T31): how far
+        // they are, the order for them, and that nothing more goes.
+        'GET /:mappingId/moves/old-copies',
+        'POST /:mappingId/moves/old-copies',
+        'POST /:mappingId/moves/old-copies/stop',
         'POST /:mappingId/failures/:hash/:action',
         'GET /:mappingId/moves/:hash/receipt',
         'POST /:mappingId/finish',

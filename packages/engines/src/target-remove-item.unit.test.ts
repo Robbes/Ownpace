@@ -115,17 +115,14 @@ describe('WebDAVTargetWriter.removeItem', () => {
     expect(result).toEqual({ kind: 'deleted' });
   });
 
-  it('refuses when the target has been edited: the server checks the version it is sent', async () => {
-    // A server that honours If-Match, as a real one does, holding somebody
-    // else's edit. The DELETE goes out with our version and is refused
-    // (workplan 0149 T3); it used to be a HEAD and a comparison first.
+  /** A server that honours If-Match, as a real one does. Its file is in one version when it is looked at, and in another when it is to go. */
+  async function editedThere(whenLookedAt: string, whenItIsToGo: string) {
     const calls: Call[] = [];
-    const current = '"someone-elses-edit"';
     const httpClient: HttpClient = {
       async request(o): Promise<{ status: number; body: string; headers: Record<string, string> }> {
         calls.push({ method: o.method, url: o.url, headers: o.headers });
-        if (o.method === 'HEAD') return { status: 200, body: '', headers: { etag: current } };
-        if (o.headers?.['If-Match'] !== current) return { status: 412, body: '', headers: {} };
+        if (o.method === 'HEAD') return { status: 200, body: '', headers: { etag: whenLookedAt } };
+        if (o.headers?.['If-Match'] !== whenItIsToGo) return { status: 412, body: '', headers: {} };
         return { status: 204, body: '', headers: {} };
       },
     };
@@ -133,9 +130,18 @@ describe('WebDAVTargetWriter.removeItem', () => {
       { url: 'https://cloud.example.com/remote.php/dav/files/alice', username: 'alice', password: 'pw' },
       { ledger: emptyLedger, tenantId: TENANT, mappingId: MAPPING, httpClient },
     );
+    return { calls, result: await writer.removeItem('report.pdf', { expectedTargetVersion: 'our-etag' }) };
+  }
 
-    const result = await writer.removeItem('report.pdf', { expectedTargetVersion: 'our-etag' });
+  it('refuses when the target has been edited: it is looked at first, and then nothing is sent to remove it', async () => {
+    // There are servers that do not look at If-Match (0058 T31, 2027-01-02).
+    const { calls, result } = await editedThere('"someone-elses-edit"', '"someone-elses-edit"');
+    expect(result).toEqual({ conflicted: true });
+    expect(calls.map(({ method }) => method)).toEqual(['HEAD']);
+  });
 
+  it('and when it is edited right after that: the server checks the version it is sent (0149 T3)', async () => {
+    const { calls, result } = await editedThere('"our-etag"', '"someone-elses-edit"');
     expect(result).toEqual({ conflicted: true });
     expect(calls.find((c) => c.method === 'DELETE')?.headers?.['If-Match']).toBe('"our-etag"');
   });

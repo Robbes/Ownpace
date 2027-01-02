@@ -7874,7 +7874,7 @@ describe('a calendar shared again in the new account, on a phone (0171 T7)', () 
       const rowOf = (who: string) => page.getByRole('listitem').filter({ hasText: 'Agenda' }).filter({ hasText: who });
       await rowOf('anna').waitFor({ timeout: 15_000 });
       await expectItFitsAPhone(page, 'the sharing list with a calendar');
-      expect(await rowOf('koor').innerText()).toContain('een groep had deze toegang, niet één persoon');
+      expect(await rowOf('koor').innerText()).toContain('Een groep had deze toegang, niet één persoon');
       expect(await rowOf('koor').getByRole('button', { name: 'Delen in het nieuwe account' }).count()).toBe(0);
 
       // One press shares nothing; it says what the second does.

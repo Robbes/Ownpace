@@ -132,6 +132,9 @@ function ownDate(item: FileItem): { 'X-OC-Mtime'?: string } {
   return at === undefined ? {} : { 'X-OC-Mtime': String(Math.floor(at.getTime() / 1000)) };
 }
 
+/** What a server answers that does not know the method it was asked with. */
+const KNOWS_NO_HEAD: ReadonlySet<number> = new Set([405, 501]);
+
 /** A file's name with every other letter in the other capitals: one that nobody gives a file. Undefined where it has too few letters for that. */
 function inOddCapitals(name: string): string | undefined {
   let letters = 0;
@@ -1853,9 +1856,10 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     // nothing that is in another one. But there are WebDAV servers that pass `If-Match` by. Such a one removes what somebody worked on
     // there, and on a disk that takes `photos` and `Photos` for one it removes a file's new copy by the name of its old one. What
     // changes after this look is the server's to refuse, where it does. So is all of it where the server tells no version now, or a front
-    // server made it a weak one: nothing says that somebody changed it.
+    // server made it a weak one, or it knows no HEAD at all: nothing says that somebody changed it.
     if (ifMatchFor(options?.expectedTargetVersion) !== undefined) {
-      const stands = await this.standsAs(targetId, options?.expectedTargetVersion);
+      const answer = await this.headOf(path);
+      const stands = KNOWS_NO_HEAD.has(answer.status) ? 'unknown' : this.standsBy(answer, path, options?.expectedTargetVersion);
       if (stands === 'gone') return { kind: 'deleted' };
       if (stands === 'changed') return { conflicted: true };
     }
@@ -1902,7 +1906,11 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
    */
   async standsAs(targetId: string, recordedVersion: string | undefined): Promise<StandsAs> {
     const path = this.normalizeRelativePath(targetId);
-    const answer = await this.headOf(path);
+    return this.standsBy(await this.headOf(path), path, recordedVersion);
+  }
+
+  /** The same, by what a HEAD answered. */
+  private standsBy(answer: HttpResponse, path: string, recordedVersion: string | undefined): StandsAs {
     if (answer.status === 404 || answer.status === 410) return 'gone';
     if (answer.status < 200 || answer.status >= 300) {
       throw new Error(`The target could not say how ${path} stands there (HTTP ${answer.status}). Nothing was removed.`);

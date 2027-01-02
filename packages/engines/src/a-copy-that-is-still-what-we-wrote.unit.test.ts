@@ -74,6 +74,15 @@ describe('a removal looks at the copy first, for some servers pass `If-Match` by
     expect(conditions).toEqual([undefined, '"abc"']);
   });
 
+  it.each([405, 501])('where the server knows no HEAD, its own check decides as it did before: HTTP %i', async (status) => {
+    const { asked, conditions, made } = writer(status);
+    await made.removeItem(FILE, { expectedTargetVersion: 'abc' }).catch(() => undefined);
+    expect(asked).toEqual([`HEAD /dav/Old/${FILE}`, `DELETE /dav/Old/${FILE}`]);
+    expect(conditions).toEqual([undefined, '"abc"']);
+    // Whether a NEW copy stands is another question: that it cannot be asked is a no there.
+    await expect(made.standsAs(FILE, 'abc')).rejects.toThrow('could not say how');
+  });
+
   it('with no version on its row nothing is asked and nothing goes', async () => {
     const { asked, made } = writer(200, '"abc"');
     expect(await made.removeItem(FILE)).toEqual({ unversioned: true });
