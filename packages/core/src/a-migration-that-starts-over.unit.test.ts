@@ -192,10 +192,22 @@ describe('what stays', () => {
   it('a copy that another migration has as well, whatever its old account says', async () => {
     const all = await copied();
     const row = (await all.row('Photos/2.txt'))!;
-    all.ledger.copiesOfOtherMigrations = async (_t, _m, _d, of: { readonly targetId?: string; readonly sameOldAccountToo?: true }) =>
-      of.targetId === row.targetId && of.sameOldAccountToo ? [{ ...row, mappingId: 'another' as never, status: 'adopted', deletionReportedAt: '2027-01-01T00:00:00Z' }] : [];
+    all.ledger.copiesOfOtherMigrations = async (_t, _m, _d, of) =>
+      [of.targetId ?? []].flat().includes(row.targetId) && of.sameOldAccountToo ? [{ ...row, mappingId: 'another' as never, status: 'adopted', deletionReportedAt: '2027-01-01T00:00:00Z' }] : [];
     expect(staysOf(await all.startsOver())).toEqual({ another_migrations_too: 1 });
     expect([...all.there.keys()]).toEqual(['Photos/2.txt']);
+  });
+
+  it('and that is asked of many copies at once, and right before one goes by its key alone: to find an id, each row of the other migration is read', async () => {
+    const all = await copied();
+    const asked: string[] = [];
+    const real = all.ledger.copiesOfOtherMigrations.bind(all.ledger);
+    all.ledger.copiesOfOtherMigrations = async (...of) => {
+      asked.push(of[3].targetId === undefined ? 'by a key' : `by ${[of[3].targetId].flat().length} ids`);
+      return real(...of);
+    };
+    await all.startsOver();
+    expect(asked).toEqual(['by 30 ids', 'by 30 ids', ...Array.from({ length: 30 }, () => 'by a key')]);
   });
 
   it('a copy of which no version was written down, and one of which the last try failed', async () => {

@@ -556,9 +556,10 @@ export class MemoryLedger implements Ledger {
     tenantId: LedgerRecord['tenantId'],
     mappingId: LedgerRecord['mappingId'],
     domain: LedgerRecord['itemType'],
-    of: { readonly itemKey: string; readonly orKeys?: ReadonlyArray<string>; readonly targetId?: string; readonly sameOldAccountToo?: true },
+    of: { readonly itemKey: string; readonly orKeys?: ReadonlyArray<string>; readonly targetId?: string | ReadonlyArray<string>; readonly sameOldAccountToo?: true },
   ): Promise<ReadonlyArray<LedgerRecord>> {
     const keys = [of.itemKey, ...(of.orKeys ?? [])];
+    const ids = [of.targetId ?? []].flat().filter((id) => id !== '');
     const mine = this.accountsOf.get(mappingId);
     const sharesTheNewOne = (id: string): boolean =>
       mine !== undefined && this.accountsOf.get(id)?.to === mine.to && (of.sameOldAccountToo === true || this.accountsOf.get(id)?.from !== mine.from);
@@ -568,7 +569,7 @@ export class MemoryLedger implements Ledger {
         r.mappingId !== mappingId &&
         r.itemType === domain &&
         sharesTheNewOne(r.mappingId) &&
-        (keys.includes(r.naturalKeyHash) || keys.includes(r.placeOf ?? '') || (of.targetId !== undefined && r.targetId === of.targetId)),
+        (keys.includes(r.naturalKeyHash) || keys.includes(r.placeOf ?? '') || ids.includes(r.targetId)),
     );
     return Promise.resolve(found.map((r) => ({ absentPasses: 0, ...r })));
   }

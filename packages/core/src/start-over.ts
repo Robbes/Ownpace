@@ -22,6 +22,7 @@ import {
   type CollectionOfStartOver, type CursorStore, type DiscoveryDomain, type KindSoFar, type Ledger, type LedgerRecord, type MappingId, type PlaceMade, type RemovalKind,
   type StartOverOf, type StartOverOrdered, type StartOverPlace, type StartOverSoFar, type TargetPlaces, type TenantId, type WhyItEnded, type WhyItStays,
 } from '@openmig/shared';
+import { copiesThatOthersCountOn, copyIsAnotherMigrationsToo } from './a-copy-for-two-accounts.ts';
 import { forgetWhatWent, MASS_DELETION_FRACTION, MASS_DELETION_MIN_ITEMS, removeForAStartOver, whatBecomesOf, type CopyOfAStartOver, type GoesOrStays } from './apply-deletion.ts';
 
 /** Whether the old account still has the item of a row, from listings that came to their end in this run. */
@@ -293,7 +294,8 @@ class Run {
     let notedAt = Date.now();
     for await (const rows of this.#rowsOf(domain, this.#kind(domain).after)) {
       await this.mayGoOn();
-      const became = await sideBySide(rows, LOOKS_AT_ONCE, async (row): Promise<GoesOrStays | { readonly unknown: unknown }> => whatBecomesOf(copy, row).catch((err: unknown) => ({ unknown: err })));
+      const asked = { ...copy, anothersToo: await copiesThatOthersCountOn(copy.ledger, rows) };
+      const became = await sideBySide(rows, LOOKS_AT_ONCE, async (row): Promise<GoesOrStays | { readonly unknown: unknown }> => whatBecomesOf(asked, row).catch((err: unknown) => ({ unknown: err })));
       for (const [n, one] of became.entries()) {
         if (one !== 'none' && 'unknown' in one) await this.#silence(domain, rows[n]!, one.unknown);
         else if (one !== 'none' && !('stays' in one && one.stays === 'theirs')) this.#answered();
@@ -384,6 +386,8 @@ class Run {
       await this.#clearSending();
     }
     for await (const rows of this.#rowsOf(domain, this.#kind(domain).after)) {
+      const others = await copiesThatOthersCountOn(ledger, rows);
+      const anothersToo = async (row: LedgerRecord) => others(row) || copyIsAnotherMigrationsToo(ledger, row, { whoeverHasIt: true, byItsKeyAlone: true });
       for (const listed of rows) {
         await this.mayGoOn();
         if (Date.now() >= now.until) {
@@ -393,7 +397,7 @@ class Run {
         }
         // Read again: it can have gone along with another one that had the same copy.
         const row = await ledger.find(tenantId, mappingId, domain, listed.naturalKeyHash);
-        if (row !== undefined) await this.#removeCopy(domain, copy, row, false);
+        if (row !== undefined) await this.#removeCopy(domain, { ...copy, anothersToo }, row, false);
       }
     }
     this.#soFar = this.#with(domain, { ...this.#kind(domain), done: true });

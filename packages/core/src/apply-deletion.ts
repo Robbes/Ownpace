@@ -1588,6 +1588,8 @@ export interface CopyOfAStartOver {
   readonly holds: Pick<WhatTheOldAccountHolds, 'has' | 'collections'>;
   /** Why this row was told to stay when it was counted, or undefined. */
   readonly toldToStay?: (row: LedgerRecord) => WhyItStays | undefined;
+  /** Whether another migration counts on this copy, where the caller asked that of many at once (`copiesThatOthersCountOn`). Without it, each is asked about. */
+  readonly anothersToo?: (row: LedgerRecord) => boolean | Promise<boolean>;
 }
 
 /** What becomes of one row. `none`: nothing of it is in the new account, so there is nothing to ask. */
@@ -1604,7 +1606,8 @@ export type GoesOrStays =
  * `wasSending`: an earlier run wrote that it was about to remove this one, and was killed. A copy that is not there is then the one that went.
  */
 export async function whatBecomesOf(deps: CopyOfAStartOver, row: LedgerRecord, { wasSending = false }: { readonly wasSending?: boolean } = {}): Promise<GoesOrStays> {
-  const { ledger, target, holds, toldToStay } = deps;
+  const askTheBooks = (one: LedgerRecord) => copyIsAnotherMigrationsToo(ledger, one, { whoeverHasIt: true });
+  const { ledger, target, holds, toldToStay, anothersToo = askTheBooks } = deps;
   if (!hasACopy(row) || row.targetId === '') return 'none';
   // Another file has its name there: that one is no copy of it.
   if (row.status === 'adopted') return typeof row.nameTaken === 'string' ? 'none' : { stays: 'theirs' };
@@ -1630,7 +1633,7 @@ export async function whatBecomesOf(deps: CopyOfAStartOver, row: LedgerRecord, {
   const gone = notThere(row);
   if (gone !== undefined) return { stays: gone };
   /** The other rows that have this very copy, or why it stays for one of them, or for another migration. */
-  const whoElseHasIt = async (copy: LedgerRecord): Promise<{ readonly stays: WhyItStays } | { readonly sharing: readonly LedgerRecord[] }> => {
+  const whoElseHasIt = async (copy: LedgerRecord, anothers = anothersToo): Promise<{ readonly stays: WhyItStays } | { readonly sharing: readonly LedgerRecord[] }> => {
     // A server that keeps a message once shows it in each of its folders. Taken out for the one, it is gone for the others.
     const sharing = await othersWithThisCopy(ledger, copy);
     for (const other of sharing) {
@@ -1638,7 +1641,7 @@ export async function whatBecomesOf(deps: CopyOfAStartOver, row: LedgerRecord, {
       const why = toldToStay?.(other) ?? (other.status === 'copied' || other.status === 'updated' ? notThere(other) : 'no_version');
       if (why !== undefined) return { stays: why };
     }
-    return (await copyIsAnotherMigrationsToo(ledger, copy, { whoeverHasIt: true })) ? { stays: 'another_migrations_too' } : { sharing };
+    return (await anothers(copy)) ? { stays: 'another_migrations_too' } : { sharing };
   };
   const others = await whoElseHasIt(row);
   if ('stays' in others) return others;
@@ -1651,8 +1654,9 @@ export async function whatBecomesOf(deps: CopyOfAStartOver, row: LedgerRecord, {
   if (!looked.kind) return { stays: 'moved_there' };
   if (looked.nowAs !== undefined) {
     // Under another id than in our books. Whoever came since has it in theirs by that one, so the same is asked once more by it. And where the books have a
-    // copy of this letter that is not ours, the one that is left there can be that one.
-    const since = await whoElseHasIt({ ...row, targetId: looked.nowAs });
+    // copy of this letter that is not ours, the one that is left there can be that one. Of the books themselves, for what was asked of many at once
+    // was asked by the ids that they have there.
+    const since = await whoElseHasIt({ ...row, targetId: looked.nowAs }, askTheBooks);
     if ('stays' in since) return since;
     const beside = await otherRowsOf(ledger, row, { sameOldAccountToo: true });
     if (beside.some(({ mappingId, status }) => mappingId !== row.mappingId || status === 'adopted')) return { stays: 'cannot_tell' };

@@ -2857,6 +2857,9 @@ export interface Ledger {
    * this migration would have for that copy, since a file's is its path in the folder its migration brings
    * everything into. What stands outside this one's folder is left out. `orKeys`: others that it can have there.
    *
+   * Of many items at once as well: their keys in `orKeys`, and the ids of their copies in `targetId`. To find an id each row of those migrations is
+   * read, so whoever asks it of very many copies asks it of a page of them.
+   *
    * `sameOldAccountToo`: with a second migration of the same old account (workplan 0190, 2027-01-02). Starting over removes what the old
    * account still has, so there that one counts on the copy as much as any other does.
    */
@@ -2867,7 +2870,7 @@ export interface Ledger {
     of: {
       readonly itemKey: string;
       readonly orKeys?: ReadonlyArray<string>;
-      readonly targetId?: string;
+      readonly targetId?: string | ReadonlyArray<string>;
       readonly sameOldAccountToo?: true;
     },
   ): Promise<ReadonlyArray<LedgerRecord>>;

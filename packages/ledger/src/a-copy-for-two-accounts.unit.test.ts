@@ -87,7 +87,7 @@ beforeEach(async () => {
   await sql('DELETE FROM mailbox_mapping WHERE id = $1', [`${P}32`]);
 });
 
-const asked = (of: { itemKey: string; orKeys?: string[]; targetId?: string; sameOldAccountToo?: true }, domain: 'email' | 'file' = 'email') =>
+const asked = (of: { itemKey: string; orKeys?: string[]; targetId?: string | string[]; sameOldAccountToo?: true }, domain: 'email' | 'file' = 'email') =>
   db((handle) => new PgLedger(handle).copiesOfOtherMigrations(TENANT, MINE, domain, of));
 
 describe('a second migration into the same new account', () => {
@@ -216,6 +216,23 @@ describe('a second migration into the same new account', () => {
         await into(MINE, null);
       }
     });
+  });
+
+  it('gives many at once, each by its key or by where its copy stands, as it gives them one by one (workplan 0190)', async () => {
+    const other = await besideMine('work', 'new');
+    await sql(`UPDATE mailbox_mapping SET target_folder_prefix = 'Work' WHERE id = $1`, [other]);
+    // With every sign in them that an array of texts has a meaning for.
+    const names = ['a.txt', "it's, {so} \\ \"here\".txt", 'NULL', 'caf\u00e9.txt'];
+    for (const name of names) await row(other, 'file', `theirs: ${name}`, { target: { id: name } });
+    await row(other, 'file', 'by its key', { target: { id: 'somewhere.txt' } });
+    await row(other, 'file', 'nobody asks', { target: { id: 'else.txt' } });
+    const ids = [...names.map((name) => `Work/${name}`), 'a.txt', ''];
+    const atOnce = await asked({ itemKey: 'x', orKeys: ['y', 'by its key'], targetId: ids }, 'file');
+    const oneByOne = (await Promise.all([asked({ itemKey: 'by its key' }, 'file'), ...ids.map((targetId) => asked({ itemKey: 'x', targetId }, 'file'))])).flat();
+    const said = (rows: typeof atOnce) => rows.map(({ naturalKeyHash, targetId }) => `${naturalKeyHash} at ${targetId}`).sort();
+    expect(said(atOnce)).toEqual(said(oneByOne));
+    // (One that could be a server's number for it is given as that as well.)
+    expect(said(atOnce)).toEqual([...names.map((name) => `theirs: ${name} at Work/${name}`), 'theirs: NULL at NULL', 'by its key at Work/somewhere.txt'].sort());
   });
 
   /**

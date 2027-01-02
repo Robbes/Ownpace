@@ -108,6 +108,20 @@ describe('a file that two migrations brought', () => {
   });
 });
 
+describe('a letter that a second migration found there, which reaches the new account over IMAP', () => {
+  it('stays, with the reason: our books have its JMAP id, and the other one’s a number in its mailbox', async () => {
+    const life = new Life(kind('mail from IMAP to JMAP'), booksInMemory());
+    for (let n = 0; n < 2; n += 1) does(life.olds[0].acts, 'gets a letter');
+    await life.pass(0);
+    const [both] = await life.rows(0);
+    // As the IMAP writer and the loop leave it: the number of the message in its mailbox, that mailbox, and its UIDVALIDITY.
+    await life.books.ledger.recordIfAbsent({ ...both!, mappingId: life.books.mappings[1], targetId: '7', targetCollection: 'INBOX', targetVersion: '1788000000', status: 'adopted' });
+    const over = await life.startsOver(0);
+    for (const told of [over.counted!, over.removed!]) expect(told.kinds[0]).toMatchObject({ goes: 1, stays: [{ why: 'another_migrations_too', count: 1 }] });
+    expect(life.anew.ids()).toEqual([both!.targetId]);
+  });
+});
+
 describe('mail that starts over into an account over JMAP, where our copies lie in the bin after that', () => {
   const overAndOut = async (sameOldAccount: boolean) => {
     const life = new Life(kind('mail from IMAP to JMAP'), booksInMemory({ sameOldAccount }), { sameOldAccount });

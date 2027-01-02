@@ -398,7 +398,7 @@ export class PgLedger implements Ledger {
     tenantId: TenantId,
     mappingId: MappingId,
     domain: DiscoveryDomain,
-    of: { readonly itemKey: string; readonly orKeys?: ReadonlyArray<string>; readonly targetId?: string; readonly sameOldAccountToo?: true },
+    of: { readonly itemKey: string; readonly orKeys?: ReadonlyArray<string>; readonly targetId?: string | ReadonlyArray<string>; readonly sameOldAccountToo?: true },
   ): Promise<ReadonlyArray<LedgerRecord>> {
     const { mine, others } =
       this.othersInto?.(mappingId, domain, of.sameOldAccountToo) ?? (await othersIntoTheSameAccount(this.db, tenantId, mappingId, of.sameOldAccountToo));
@@ -406,9 +406,13 @@ export class PgLedger implements Ledger {
     const keys = [...new Set([of.itemKey, ...(of.orKeys ?? [])])];
     // A file goes by its path inside the folder that its migration brings everything into.
     const idsAt = (id: string, from: IntoAFolder, to: IntoAFolder) => (domain === 'file' ? idsAtAnother(id, from.intoFolder, to.intoFolder) : [id]);
-    const standsThere = of.targetId
-      ? others.flatMap((other) => idsAt(of.targetId!, mine, other).map((id) => and(eq(schemaPg.item.mappingId, other.id), sql`${schemaPg.item.targetRef}->>'id' = ${id}`)))
-      : [];
+    // No index has an id: row security lets one be used only by what cannot tell of a row, and to take a part out of a `jsonb` is not of that kind. So
+    // all rows of that migration are read, once for all the ids.
+    const ids = [of.targetId ?? []].flat().filter((id) => id !== '');
+    const standsThere = others.flatMap((other) => {
+      const its = [...new Set(ids.flatMap((id) => idsAt(id, mine, other)))];
+      return its.length === 0 ? [] : [and(eq(schemaPg.item.mappingId, other.id), sql`${schemaPg.item.targetRef}->>'id' = ANY(${sql.param(its)}::text[])`)];
+    });
     const rows = await this.db
       .select()
       .from(schemaPg.item)

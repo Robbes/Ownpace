@@ -12,6 +12,10 @@
  * nobody, as for a Google account, whose credentials are in the environment, two migrations count as two old accounts.
  * Then the press says so, and removes nothing.
  *
+ * OVER ANOTHER PROTOCOL ONE NEW ACCOUNT CAN BE AT ANOTHER HOST (workplan 0190, 2027-01-02): a provider has one for IMAP and one for JMAP. Two
+ * migrations to one account were then two accounts, and the one removed what the other had found there. So there the name is enough, where it is an
+ * address, as it is in the hosted edition.
+ *
  * Starting over asks for a second migration of the same old account as well (workplan 0190): it can count on our copy too.
  */
 
@@ -19,13 +23,22 @@ import { DOMAIN_CONFIG_KEY, type DiscoveryDomain } from '@openmig/shared';
 import type { OthersInto } from '@openmig/ledger';
 import type { LoadedMapping } from './config-dir.ts';
 
-function accountOf(endpoint: object): string | undefined {
-  const { user, host, url, baseUrl } = endpoint as { user?: string; host?: string; url?: string; baseUrl?: string };
+interface Account {
+  readonly name: string;
+  readonly host: string;
+  /** The kind of endpoint, as the file calls it: over which protocol the account is reached. */
+  readonly over: string;
+}
+
+function accountOf(endpoint: { readonly type: string }): Account | undefined {
+  const { type, user, host, url, baseUrl } = endpoint as { type: string; user?: string; host?: string; url?: string; baseUrl?: string };
   const address = url ?? baseUrl;
   const at = address !== undefined && URL.canParse(address) ? new URL(address).hostname : host;
   const name = user?.trim().toLowerCase();
-  return name && at ? `${name} at ${at.trim().toLowerCase()}` : undefined;
+  return name && at ? { name, host: at.trim().toLowerCase(), over: type } : undefined;
 }
+const isTheSame = (one: Account, other: Account): boolean => one.name === other.name && one.host === other.host;
+const isOneNewAccount = (one: Account, other: Account): boolean => isTheSame(one, other) || (one.name === other.name && one.name.includes('@') && one.over !== other.over);
 
 const between = ({ config }: LoadedMapping, domain: DiscoveryDomain) => {
   const own = config.domains?.[DOMAIN_CONFIG_KEY[domain]];
@@ -44,7 +57,8 @@ export const othersIntoOneNewAccount =
       .filter((other) => other !== mine && other.config.tenantId === mine.config.tenantId)
       .filter((other) => {
         const its = between(other, domain);
-        return to !== undefined && its.to === to && (sameOldAccountToo === true || from === undefined || its.from !== from);
+        const isOneOldAccount = from !== undefined && its.from !== undefined && isTheSame(from, its.from);
+        return to !== undefined && its.to !== undefined && isOneNewAccount(to, its.to) && (sameOldAccountToo === true || !isOneOldAccount);
       });
     return { mine: withFolder(mine), others: others.map(withFolder) };
   };
