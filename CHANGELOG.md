@@ -4,6 +4,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **Old copies go four at a time** (0058 T32). *Remove all old copies* took them one by one, and looks at both copies before it removes one. For a
+  long list that took hours. Two that have to do with each other never go side by side, and what is asked of each one stays the same.
+
 ## [0.2.0-alpha.62] - 2027-01-02
 
 This release is about double copies, and about what could not be copied.

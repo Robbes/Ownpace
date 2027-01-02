@@ -973,7 +973,7 @@ export async function applyRelocation(
  * A path as a disk can keep it that does not take every name for what it is: no capitals count, an accent is one sign, and Windows drops a
  * dot or a space at the end of each part. By way of the capitals, for two small letters can have one of them (the two sigmas of Greek).
  */
-const nameOnADisk = (id: string): string =>
+export const nameOnADisk = (id: string): string =>
   id.normalize('NFC').toUpperCase().toLowerCase().split('/').map((part) => withoutTrailing(part, '. ')).join('/');
 
 /**

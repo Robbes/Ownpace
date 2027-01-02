@@ -175,6 +175,8 @@ export interface OldCopiesGone {
   readonly removed: number;
   readonly stayed: Readonly<Record<string, number>>;
   readonly after?: string;
+  /** The keys of those that are being removed now. Only there while they are, so what stands here at a pass's begin is of one that was cut off. */
+  readonly now?: readonly string[];
   readonly endedAt?: string;
   readonly because?: string;
 }

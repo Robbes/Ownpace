@@ -168,9 +168,12 @@ export, carries its **Dropbox id**. A rename changes neither.
     reading, also of one that was cut (`removeOldCopiesAsOrdered`, in both editions), at most a quarter of an hour in each. So nothing of
     this migration runs beside it, and a page may be closed. What somebody was told has ended, by the switch for one, has: an undone
     switch does not wake it.
-  - **Each goes through the gates above**, in turn, the next only after an answer. Two are asked otherwise. The half of gate 6 about
-    relocations is not: it stands for a doubt whether the pairs are right, and here each pair shows that it is. The half about
-    deletions is asked once, before the first.
+  - **Each goes through the gates above.** Two are asked otherwise. The half of gate 6 about relocations is not: it stands for a doubt
+    whether the pairs are right, and here each pair shows that it is. The half about deletions is asked once, before the first.
+  - **A few at a time** (T32), as many as a pass copies, and the next few only after an answer about each of these. **Never two that have to
+    do with each other** (`apartFromEachOther`): no row and no place stands twice among them, as an old copy or as a new one. That the new
+    copy is there is looked at right before its old one goes, so it must not be on its way out itself. Which ones are going is written down
+    before, so that the count is right after a pass that was killed. One that gave no answer beside others is asked once more by itself.
   - **The new copy has to be as we wrote it, where we wrote it** (`standsAs`: `written`, by the version on its row). Its owner can have
     worked on it, or put a file of their own in its place, and then the old copy is the only one that still holds what came over. Or they
     saw everything twice and threw the new folder away as a whole, and then the old one is what they kept. In a Nextcloud those files are

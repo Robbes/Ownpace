@@ -7,10 +7,13 @@
  * - **Each through every gate of the press for one** (`applyRelocation`), and one more: both copies are of one file beyond
  *   doubt. So the two that are measured over the whole list are asked otherwise. Whether the list of what is gone looks wrong
  *   is asked once, before the first. How many moved at once is not asked, for it stands for a doubt that no pair here leaves.
- * - **In turn**, the next only once the one before it has answered (ADR-0024).
+ * - **A few at a time** (`OLD_COPIES_AT_ONCE`, T32), and never two that have to do with each other (`apartFromEachOther`): where two files changed
+ *   places, each one's new copy stands where the other's old one did, and side by side each would be found there by the other.
+ *   The next few go only once these have answered. One that gave no answer beside others is asked once more by itself.
  * - **Only the rows that the page showed**, by their keys. One that is beyond doubt since is for the next press.
  * - **A refusal stays, and is counted by its code.** The row is still on the list, with a press of its own. An order asks
- *   about each row once. How far it is, is kept after each of them: a pass can be killed, and the count is right all the same.
+ *   about each row once. How far it is, is kept after each few, and which ones are going before that: a pass can be killed, and
+ *   the count is right all the same.
  * - **It ends at an answer that is about all of them**: the switch, a list of deletions that looks wrong, a target that
  *   removes nothing or cannot be asked, a removal that could not be written down. And where the new account gave no answer
  *   several times in a row. Whoever pressed it reads why, and presses again.
@@ -19,6 +22,7 @@
  */
 
 import {
+  DEFAULT_CONCURRENCY,
   NO_ANSWER,
   OLD_COPIES_AFTER_CUTOVER,
   OLD_COPIES_CHANGED,
@@ -36,13 +40,16 @@ import {
   type OldCopiesOrder,
   type RemovalKind,
 } from '@openmig/shared';
-import { applyRelocation, massDeletionCheck, type ApplyDeletionDeps, type ApplyDeletionOutcome, type ApplyRefusal } from './apply-deletion.ts';
+import { applyRelocation, massDeletionCheck, nameOnADisk, type ApplyDeletionDeps, type ApplyDeletionOutcome, type ApplyRefusal } from './apply-deletion.ts';
 
 /** How long one pass spends on them at most, so that the rest of a migration has its turn. */
 export const OLD_COPIES_IN_ONE_PASS_MS = 15 * 60_000;
 
 /** And when it stops with them in any case, counted from when the pass began: well within the hour that a pass has. */
 export const OLD_COPIES_UNTIL_IN_A_PASS_MS = 55 * 60_000;
+
+/** So many at a time, as a pass copies. */
+export const OLD_COPIES_AT_ONCE = DEFAULT_CONCURRENCY;
 
 /** So many in a row without an answer, and the order ends: then it is the new account, and not a file. */
 export const SILENT_IN_A_ROW = 5;
@@ -64,7 +71,7 @@ export interface OldCopiesDeps extends Omit<ApplyDeletionDeps, 'oneOfMany'> {
   readonly cursors: CursorStore;
   /** Why this pass stops, or null where it goes on: paused, taken back, closed. Asked now and then. */
   readonly whyItStops?: () => Promise<string | null>;
-  /** Where the edition keeps a record of each removal. */
+  /** Where the edition keeps a record of each removal. Several can come at once. */
   readonly onRemoved?: (one: { readonly naturalKeyHash: string; readonly kind: RemovalKind }) => Promise<void>;
 }
 
@@ -89,6 +96,12 @@ export async function removeOldCopiesAsOrdered(deps: OldCopiesDeps, until: numbe
 
   let gone: OldCopiesGone = underWay.gone;
   const [removedBefore, stayedBefore] = [gone.removed, sum(gone.stayed)];
+  if (gone.now !== undefined) {
+    // The pass before this one was cut off while these went. The books say which of them are gone, and the rest is still on the list.
+    const { now, ...before } = gone;
+    gone = { ...before, removed: before.removed + (await alreadyGone(deps, now)) };
+    await noteOldCopiesGone(of, gone);
+  }
   const said = (ended: OldCopiesInThisPass['ended'], because?: string): OldCopiesInThisPass => {
     const report = { removed: gone.removed - removedBefore, stayed: sum(gone.stayed) - stayedBefore, ended, ...(because !== undefined ? { because } : {}) };
     log.warn(
@@ -118,10 +131,23 @@ export async function removeOldCopiesAsOrdered(deps: OldCopiesDeps, until: numbe
     .sort()
     .filter((key) => listed.has(key) && (gone.after === undefined || key > gone.after));
 
-  let [silent, askedAt] = [0, Date.now()];
-  for (const naturalKeyHash of rows) {
+  /** One of them, through the gates. Undefined where what became of it is not known: it is still on the list, and is asked again. */
+  const ask = async (naturalKeyHash: string): Promise<ApplyDeletionOutcome | undefined> => {
+    let outcome: ApplyDeletionOutcome;
+    try {
+      outcome = await applyRelocation({ ...deps, oneOfMany: true }, naturalKeyHash);
+    } catch (err) {
+      log.error(`[old-copies] ${domain}: no answer about the old copy of ${naturalKeyHash.slice(0, 12)}:`, err);
+      return undefined;
+    }
+    if (outcome.ok) await onRemoved?.({ naturalKeyHash, kind: outcome.kind });
+    return outcome;
+  };
+
+  let [silent, askedAt, next] = [0, Date.now(), 0];
+  while (next < rows.length) {
     const now = Date.now();
-    // Asked before each, so that a *Stop* is one: what was sent is over, and nothing more is. Where it was pressed again since,
+    // Asked before each few, so that a *Stop* is one: what was sent is over, and nothing more is. Where it was pressed again since,
     // that is another order, and the next pass begins with it.
     if ((await oldCopiesUnderWay(of))?.gone.of !== gone.of) return said('by_hand');
     let stops: string | null = null;
@@ -131,28 +157,70 @@ export async function removeOldCopiesAsOrdered(deps: OldCopiesDeps, until: numbe
     }
     if (stops !== null || now >= until) return said('goes_on', stops ?? undefined);
 
-    let outcome: ApplyDeletionOutcome | undefined;
-    try {
-      outcome = await applyRelocation({ ...deps, oneOfMany: true }, naturalKeyHash);
-    } catch (err) {
-      // What became of it is not known. It is still on the list, and the next press finds out.
-      log.error(`[old-copies] ${domain}: no answer about the old copy of ${naturalKeyHash.slice(0, 12)}:`, err);
+    const few = await apartFromEachOther(deps, rows.slice(next, next + OLD_COPIES_AT_ONCE));
+    next += few.length;
+    await noteOldCopiesGone(of, { ...gone, now: few });
+    const answered = await Promise.allSettled(few.map(ask));
+    // A removal whose record could not be kept fails the pass, as it did, once none of them is on its way any more.
+    for (const one of answered) if (one.status === 'rejected') throw one.reason;
+    const outcomes = answered.map((one) => (one.status === 'fulfilled' ? one.value : undefined));
+    // A server can say no to one for the sake of another beside it: both are in one folder, say, and it locks that. So it is asked by itself.
+    if (few.length > 1) {
+      for (const [nth, outcome] of outcomes.entries()) if (outcome === undefined) outcomes[nth] = await ask(few[nth]!);
     }
-    const isGone = outcome !== undefined && (outcome.ok || GONE_ALL_THE_SAME.has(outcome.code));
-    const why = outcome === undefined ? NO_ANSWER : outcome.ok ? undefined : outcome.code;
-    gone = {
-      ...gone,
-      after: naturalKeyHash,
-      ...(isGone ? { removed: gone.removed + 1 } : { stayed: { ...gone.stayed, [why!]: (gone.stayed[why!] ?? 0) + 1 } }),
-    };
-    await noteOldCopiesGone(of, gone);
-    if (outcome?.ok) await onRemoved?.({ naturalKeyHash, kind: outcome.kind });
 
-    silent = outcome === undefined ? silent + 1 : 0;
-    if (outcome !== undefined && !outcome.ok && ABOUT_ALL.has(outcome.code)) return end(outcome.code);
+    let aboutAll: ApplyRefusal | undefined;
+    for (const [nth, outcome] of outcomes.entries()) {
+      const isGone = outcome !== undefined && (outcome.ok || GONE_ALL_THE_SAME.has(outcome.code));
+      const why = outcome === undefined ? NO_ANSWER : outcome.ok ? undefined : outcome.code;
+      gone = {
+        ...gone,
+        after: few[nth]!,
+        ...(isGone ? { removed: gone.removed + 1 } : { stayed: { ...gone.stayed, [why!]: (gone.stayed[why!] ?? 0) + 1 } }),
+      };
+      silent = outcome === undefined ? silent + 1 : 0;
+      if (outcome !== undefined && !outcome.ok && ABOUT_ALL.has(outcome.code)) aboutAll ??= outcome.code;
+    }
+    await noteOldCopiesGone(of, gone);
+    if (aboutAll !== undefined) return end(aboutAll);
     if (silent >= SILENT_IN_A_ROW) return end(NO_ANSWER);
   }
   return end();
+}
+
+/**
+ * THE FIRST OF THESE THAT HAVE NOTHING TO DO WITH EACH OTHER, in their order and at least one (0058 T32).
+ *
+ * That a new copy is there is looked at right before its old one goes. So it must not go in the meantime, and it would where it is the old
+ * copy of another file: two files that changed places, or a file that went on from there. So no row stands twice among these, neither as
+ * the old copy nor as the new one, and no place either. Places count as one where a disk can take them for one (`nameOnADisk`), for the
+ * same reason: then they can be one file. What the books do not say goes by itself, and the gates say why it stays.
+ */
+export async function apartFromEachOther(
+  { tenantId, mappingId, domain, ledger }: Pick<OldCopiesDeps, 'tenantId' | 'mappingId' | 'domain' | 'ledger'>,
+  keys: readonly string[],
+): Promise<readonly string[]> {
+  const rows = await Promise.all(
+    keys.map(async (key) => {
+      const old = await ledger.find(tenantId, mappingId, domain, key);
+      const now = old?.movedToNaturalKeyHash === undefined ? undefined : await ledger.find(tenantId, mappingId, domain, old.movedToNaturalKeyHash);
+      return old && now ? [key, now.naturalKeyHash, `/${nameOnADisk(old.targetId)}`, `/${nameOnADisk(now.targetId)}`] : undefined;
+    }),
+  );
+  const taken = new Set<string>();
+  let many = 0;
+  for (const row of rows) {
+    if (row === undefined || row.some((one) => taken.has(one))) break;
+    for (const one of row) taken.add(one);
+    many++;
+  }
+  return keys.slice(0, Math.max(1, many));
+}
+
+/** How many of these went, by the books. */
+async function alreadyGone({ tenantId, mappingId, domain, ledger }: OldCopiesDeps, keys: readonly string[]): Promise<number> {
+  const rows = await Promise.all(keys.map((key) => ledger.find(tenantId, mappingId, domain, key)));
+  return rows.filter((row) => row?.deletionAppliedAt !== undefined).length;
 }
 
 /** What the press gets at the door of either edition: the order, or why there is none. */
