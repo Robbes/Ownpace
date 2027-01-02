@@ -71,16 +71,22 @@ Met wie u uw eigen agenda's deelt, gaat niet vanzelf mee. De **Deel-checklist** 
 
 ## Opnieuw beginnen {#start-over}
 
-Is er iets misgegaan, of wilt u het anders doen? Onderaan de pagina van de migratie staat **Begin opnieuw**. Daarmee gaat uit het nieuwe account weg wat deze migratie daar heeft gekopieerd. Daarna is ze weer een concept. Alleen een eigenaar van de organisatie kan dit doen.
+Bevalt het nieuwe account niet, of hebt u een verkeerde map gekozen? Onderaan de pagina van de migratie staat **Begin opnieuw**. Ownpace haalt dan weg wat deze migratie naar het nieuwe account heeft gekopieerd. In uw oude account verandert er niets. Daarna staat de migratie weer aan het begin. Alleen een eigenaar van de organisatie kan dit doen.
 
-1. Kies welke soorten gegevens weg moeten. Ze zijn allemaal aangevinkt. De migratie wordt dan gepauzeerd.
-2. Ownpace leest het oude account en telt. U ziet per soort hoeveel er weg kan, en wat er blijft en waarom.
-3. Bevestig met het aantal. Ownpace verwijdert de kopieën dan een voor een. U kunt de pagina sluiten, en met **Stoppen** houdt het op.
-4. Daarna kunt u de migratie starten, veranderen of verwijderen.
+1. **Kies welke soorten gegevens weg moeten.** Ze zijn allemaal aangevinkt. Ownpace pauzeert de migratie.
+2. **Ownpace telt.** Het leest daarvoor het hele oude account, en dat kan lang duren. U kunt de pagina sluiten. Er gaat nog niets weg.
+3. **Bekijk het aantal.** U ziet per soort hoeveel er weg kan, en of dat naar de prullenbak gaat of voorgoed weg is. U leest ook wat er blijft, en waarom.
+4. **Bevestig het aantal.** Ownpace leest het oude account nog een keer, en verwijdert de kopieën dan een voor een.
+5. **Ga verder.** U kunt de migratie starten, veranderen of verwijderen.
 
-- **Dit gaat weg:** wat Ownpace heeft gekopieerd, en de mappen, agenda's en lijsten die Ownpace heeft gemaakt, als ze leeg zijn. Kopieën van e-mails gaan ook weg als u ze daar hebt gelezen of beantwoord. Heeft uw aanbieder een prullenbak, dan komen ze daarin terecht.
-- **Dit blijft staan:** wat er al stond, en wat u daar hebt veranderd. Ook blijft wat niet meer in het oude account staat, want dat kan de enige kopie zijn. En ook wat Ownpace daar niet met zekerheid terugvindt. Hetzelfde geldt voor wat een andere migratie van u daar gebruikt, en voor een afspraak waarvan de genodigden een afzegging zouden krijgen.
-- **Deelt u daar een map of agenda**, dan raken de anderen die kwijt. U ziet het aantal mensen voordat u bevestigt.
+- **Dit gaat weg:** wat Ownpace heeft gekopieerd, als niemand het in het nieuwe account heeft veranderd. E-mails gaan ook weg als u ze daar hebt gelezen of beantwoord. Lege mappen, agenda's, adresboeken en takenlijsten die Ownpace daar heeft gemaakt, gaan mee.
+- **Dit blijft staan:** wat er al stond, en wat u daar hebt veranderd. Wat niet meer in het oude account staat, blijft ook, want dat kan de enige kopie zijn. Een afspraak met andere mensen blijft staan als de nieuwe aanbieder die mensen een afzegging kan mailen. En wat Ownpace niet kon nagaan, blijft staan. Bij sommige aanbieders blijft ook een e-mail staan die u daar naar een andere map hebt verplaatst. Dat leest u als u de soorten kiest.
+- **Wat blijft staan, haalt Ownpace later niet meer weg.** Als Ownpace iets niet kon nagaan en u wilt dat ook weg, kies dan **Stoppen**. Probeer het later nog een keer.
+- **Naar de prullenbak of voorgoed weg** verschilt per aanbieder en per soort. Wat in de prullenbak van het nieuwe account ligt, kunt u daar terughalen tot die wordt geleegd.
+- **Zeg het oude account nog niet op.** Wat Ownpace weghaalt, staat daarna alleen nog daar. Als u de migratie weer start, kopieert Ownpace het opnieuw.
+- **Stoppen kan altijd**, en iedereen van de organisatie kan het. Wat dan al weg is, kopieert Ownpace opnieuw als u de migratie weer start.
+- **Deelt u daar iets**, dan kunnen de anderen er niet meer bij als het weg is. Bij het aantal staat om hoeveel mensen het gaat. Ownpace telt alleen wat op de **Deel-checklist** is gedeeld of afgevinkt.
+- **Gaat een andere migratie naar hetzelfde nieuwe account?** Die wacht terwijl Ownpace de kopieën weghaalt, en gaat daarna vanzelf verder. Wat ook bij die migratie hoort, blijft staan.
 - **Lege mappen waarvan Ownpace niet weet wie ze heeft gemaakt**, staan aan het eind in een lijst. U vinkt aan welke weg mogen.
 - **Na de overstap kan het niet meer.** Dan is het nieuwe account in gebruik.
 
@@ -101,3 +107,5 @@ Een migratie laat de agenda's die iemand anders deelt aan hun eigenaar over als 
 ```
 
 De pagina **Controleer en bevestig uw migratie** toont ze dan, elk met het pad. Wilt u er een toch kopiëren, zet het pad dan in de lijst en herstart: `{ "calendars": { "copyNotOwned": ["/pad/van/de/agenda/"] } }`. Met `"all"` in plaats van een lijst worden ze allemaal gekopieerd. Haalt u een pad weer uit de lijst en herstart u, dan stopt het kopiëren van die agenda en wordt er niets verwijderd. Een mappingbestand zonder `calendars` kopieert elke agenda die het account toont, en vraagt geen server van wie een agenda is.
+
+Laat het mappingbestand van een migratie zoals het is zolang die migratie opnieuw begint. Zegt de pagina dat de migratie weer aan het begin staat, dan mag alles in dat bestand anders, ook het nieuwe account. Herstart de appliance daarna. Een soort gegevens die in het mappingbestand is uitgeschakeld, gaat niet weg. Schakel die eerst weer in, en herstart.

@@ -71,16 +71,22 @@ Who you share your own calendars with does not come along by itself. The migrati
 
 ## Starting over {#start-over}
 
-Did something go wrong, or do you want it done another way? At the bottom of the migration's page is **Start over**. It takes out of the new account what this migration copied there. Then it is a draft again. Only an owner of the organisation can do this.
+Not happy with the new account, or did you choose the wrong folder? At the bottom of the migration's page is **Start over**. Ownpace then takes out what this migration copied to the new account. Nothing changes in your old account. After that the migration is back at the beginning. Only an owner of the organisation can do this.
 
-1. Choose which kinds of data should go. All of them are ticked. The migration is then paused.
-2. Ownpace reads the old account and counts. You see for each kind how many can go, and what stays and why.
-3. Confirm with the number. Ownpace then removes the copies one by one. You can close the page, and **Stop** ends it.
-4. After that you can start the migration, change it or delete it.
+1. **Choose which kinds of data should go.** All of them are ticked. Ownpace pauses the migration.
+2. **Ownpace counts.** It reads the whole old account for this, which can take long. You can close the page. Nothing goes yet.
+3. **Look at the number.** You see for each kind how many can go, and whether they go to the bin or are gone for good. You also read what stays, and why.
+4. **Confirm the number.** Ownpace reads the old account once more, and then removes the copies one by one.
+5. **Go on.** You can start the migration, change it or delete it.
 
-- **This goes:** what Ownpace copied, and the folders, calendars and lists that Ownpace made, if they are empty. Copies of emails go too when you read or answered them there. If your provider has a bin, they go there.
-- **This stays:** what was there already, and what you changed there. What the old account no longer has stays too, for that can be the only copy. So does anything that Ownpace cannot find there with certainty. The same goes for what another migration of yours uses there, and for an appointment whose guests would be mailed that it is off.
-- **If you share a folder or a calendar there**, the others lose it. You see the number of people before you confirm.
+- **This goes:** what Ownpace copied, if nobody changed it in the new account. Emails go too if you read or answered them there. Empty folders, calendars, address books and task lists that Ownpace made there go too.
+- **This stays:** what was there already, and what you changed there. What the old account no longer has stays too, for that can be the only copy. An appointment with other people stays if the new provider can mail those people a cancellation. And what Ownpace could not check stays. With some providers an email stays too if you moved it to another folder there. You read that when you choose the kinds.
+- **What stays, Ownpace cannot remove later.** If there is something that Ownpace could not check and you want it gone too, press **Stop** and try again later.
+- **To the bin or gone for good** differs by provider and by kind. What lies in the new account's bin you can take back out of it until it is emptied.
+- **Do not close the old account yet.** After that only the old account has what Ownpace removed. Once you start the migration again, Ownpace copies it again.
+- **You can always stop it**, and everybody in the organisation can. What is gone by then is copied again once you start the migration again.
+- **If you share something there**, the others can no longer reach it once it is gone. With the number you see how many people that is. Ownpace only counts what was shared or marked done on the **Sharing checklist**.
+- **Does another migration go to the same new account?** It waits while Ownpace removes the copies, and then goes on by itself. What belongs to that migration too stays.
 - **Empty folders of which Ownpace does not know who made them** are listed at the end. You tick which may go.
 - **After the switch it is no longer possible.** Then the new account is in use.
 
@@ -101,3 +107,5 @@ A migration leaves the calendars somebody else shares to their owner when its ma
 ```
 
 The page **Review & confirm your migration** then lists them, each with its path. To copy one anyway, put its path in the list and restart: `{ "calendars": { "copyNotOwned": ["/path/of/the/calendar/"] } }`. With `"all"` instead of a list, every one of them is copied. Taking a path out of the list, and restarting, stops copying that calendar and deletes nothing. A mapping file without `calendars` copies every calendar the account shows, and asks no server whose a calendar is.
+
+While a migration is starting over, leave its mapping file as it is. Once its page says that it is back at the beginning, anything in that file may change, the new account too. Restart the appliance after that. A kind of data that is switched off in the mapping file does not go. Switch it on again first, and restart.
