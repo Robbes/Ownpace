@@ -42,7 +42,7 @@ export const STARTING_OVER_STAT = 'startingOver';
 /** The same, as SQL on a `run` row by its alias. */
 export const notStartingOver = (run: string): string => `NOT (coalesce(${run}.stats, '{}'::jsonb) ? '${STARTING_OVER_STAT}')`;
 /** And for a query that drizzle builds over `run`. */
-export const ranAsAPass = sql`NOT (coalesce(${schemaPg.run.stats}, '{}'::jsonb) ? ${sql.raw(`'${STARTING_OVER_STAT}'`)})`;
+export const ranAsAPass = sql`NOT (coalesce(${schemaPg.run.stats}, '{}'::jsonb) ? ${STARTING_OVER_STAT}::text)`;
 
 /** What caused the run to start (mirrors the `run.trigger` CHECK). */
 export type RunTrigger = 'schedule' | 'manual' | 'event';

@@ -195,7 +195,9 @@ describe('the lane runs, in both editions and by one authority', () => {
     // still runs, and whether its source still decides what exists.
     const appliance = source('apps/selfhost/src/index.ts');
     const pass = appliance.slice(appliance.indexOf('const results = await runAllDomains('));
-    expect(appliance).toContain('readPathPhases(tdb, tenantId, mappingId)');
+    // By `readPassPhases`, which is that reader and the order to start over beside it (0190).
+    expect(appliance).toContain('readPassPhases(tdb, tenantId, mappingId)');
+    expect(read('packages/ledger/src/pass-phases.ts')).toContain('await readPathPhases(db, tenantId, mappingId)');
     expect(appliance).toContain('const phaseOf = phases?.phaseOf ?? phasesOfTheMigration(currentStatus);');
     // And hands over the reader itself (`phasesNow`), so a data type that
     // starts after the owner pressed execute is not handed the answer from
@@ -204,7 +206,7 @@ describe('the lane runs, in both editions and by one authority', () => {
       /statusStore,\s*phaseOf,\s*phasesNow,\s*ledgerOptions,\s*\(domain\) => pathRunsNow\(phaseOf\(domain\)\),/,
     );
     expect(appliance).toMatch(
-      /const phasesNow = \(\) =>\s*withTenant\(persistenceBackend\.driver, tenantId, \(tdb\) => readPathPhases\(tdb, tenantId, mappingId\)\);/,
+      /const phasesNow = \(\) =>\s*withTenant\(persistenceBackend\.driver, tenantId, \(tdb\) => readPassPhases\(tdb, tenantId, mappingId\)\);/,
     );
     const orchestration = source('packages/orchestration/src/orchestration.ts');
     expect(orchestration).toContain('stillTheAuthority: async () => sourceStillDecides(await phasesNow(), domain),');
@@ -233,7 +235,7 @@ describe('the lane runs, in both editions and by one authority', () => {
       /statusStore,\s*phases\.phaseOf,\s*phasesNow,\s*ledgerOptions,\s*\(domain\) => pathRunsNow\(phases\.phaseOf\(domain\)\),\s*\(domain\) => phasesNow\(\)\.then\(\(current\) => stopReasonOf\(stepFrom\(current, domain\)\)\),/,
     );
     expect(cli).toMatch(
-      /const phasesNow = \(\) =>\s*withTenant\(pools\.tenant, config\.tenantId, \(tx\) => readPathPhases\(tx, config\.tenantId, config\.mappingId\)\);/,
+      /const phasesNow = \(\) =>\s*withTenant\(pools\.tenant, config\.tenantId, \(tx\) => readPassPhases\(tx, config\.tenantId, config\.mappingId\)\);/,
     );
     // Both ways of firing go through it, and nothing else runs a pass.
     expect(cli.match(/await fire\(\)/g)?.length, 'a firing that does not read the phases').toBe(2);
