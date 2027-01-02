@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  asMappingId, asTenantId, naturalKeyForCalendar, naturalKeyForTask, naturalKeyHash, placeKeyHash,
+  asMappingId, asTenantId, fileNaturalKeyHash, naturalKeyForCalendar, naturalKeyForTask, naturalKeyHash, placeKeyHash,
   type CalendarSource, type DiscoveryDomain, type LedgerRecord, type MailFolder, type MailItem, type SourceConnector,
 } from '@openmig/shared';
 import { MemoryCursorStore, MemoryLedger, MemoryTarget } from './__testing__/memory.ts';
@@ -19,7 +19,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-type Letter = readonly [id: string, sentAt?: number];
+type Letter = readonly [id: string, sentAt?: number, more?: Partial<MailItem>];
 const FOLDERS: ReadonlyArray<MailFolder> = [
   { path: 'INBOX', specialUse: 'inbox' }, { path: 'Sent', specialUse: 'sent' }, { path: 'Drafts', specialUse: 'drafts' }, { path: 'Trash', specialUse: 'trash' },
 ];
@@ -31,7 +31,7 @@ function mailbox(holds: Readonly<Record<string, readonly Letter[]>>, { refuses =
     listSince: async (folder, cursor) => {
       cursorsAsked.push(cursor);
       if (refuses.includes(folder.path)) throw new Error('NO not now');
-      const items = (holds[folder.path] ?? []).map(([messageId, sentAt], n): MailItem => ({ messageId, folder, keywords: [], receivedAt: '2026-12-31T09:00:00Z', sourceRef: `${folder.path}:${n}`, ...(sentAt !== undefined ? { sentAt } : {}) }));
+      const items = (holds[folder.path] ?? []).map(([messageId, sentAt, more], n): MailItem => ({ messageId, folder, keywords: [], receivedAt: '2026-12-31T09:00:00Z', sourceRef: `${folder.path}:${n}`, ...(sentAt !== undefined ? { sentAt } : {}), ...more }));
       return { items, nextCursor: { value: '9' } };
     },
     fetch: async () => {
@@ -99,6 +99,70 @@ describe('an email', () => {
     const { has } = await read();
     expect(has(row('<a@example.test>', 'INBOX', { sentAt: 200 }))).toBe('there');
     expect(has(row('<a@example.test>', 'INBOX', { sentAt: 100 }))).not.toBe('there');
+  });
+
+  it('is another one where its id is listed with two other dates, and where a list without a date stands beside one', async () => {
+    for (const second of [300, undefined]) {
+      const { read, cursors } = mailbox({ INBOX: [['<a@example.test>', 200]], Sent: [['<a@example.test>', second]] });
+      // What tells the two apart is lost with the cursors, and the first that is listed has the key of the id alone.
+      await cursors.clear(TENANT, MAPPING);
+      const { has } = await read();
+      expect(has(row('<a@example.test>', 'INBOX', { sentAt: 100 })), `beside ${second}`).not.toBe('there');
+      expect(has(row('<a@example.test>', 'INBOX', { sentAt: 200 })), `beside ${second}`).toBe('there');
+    }
+  });
+
+  it('of which only a draft is left under its id is gone: a draft says something else', async () => {
+    const { read } = mailbox({ Drafts: [['<a@example.test>']], Sent: [] });
+    expect((await read()).has(row('<a@example.test>', 'Sent', { sentAt: 100 }))).toBe('not_there');
+  });
+
+  it('that its owner marked as deleted is gone, though the server has not taken it away yet', async () => {
+    const { read } = mailbox({ INBOX: [['<a@example.test>', 100, { deleted: true }], ['<b@example.test>', 100, { deleted: true }]], Sent: [['<b@example.test>', 100]] });
+    const { has } = await read();
+    expect(has(row('<a@example.test>', 'INBOX', { sentAt: 100 }))).toBe('not_there');
+    // As a mail program moves one at a server without MOVE: put in the other folder, and marked here.
+    expect(has(row('<b@example.test>', 'INBOX', { sentAt: 100 }))).toBe('there');
+  });
+});
+
+describe('an appointment that lies in two calendars', () => {
+  const inTwo = async (holds: Readonly<Record<string, string>>) => {
+    const item = (path: string, etag: string) => ({ uid: 'u1', sourcePath: `${path}u1.ics`, etag }) as never;
+    const source = {
+      listFolders: async () => ['/mine/', '/team/'].map((path) => ({ path, name: path })),
+      listSince: async ({ path }: { path: string }) => ({ items: holds[path] === undefined ? [] : [{ item: item(path, holds[path]), icalendar: 'BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n' }], nextCursor: { value: '1' } }),
+    } as unknown as CalendarSource;
+    const deps = { tenantId: TENANT, mappingId: MAPPING, source, target: {}, ledger: new MemoryLedger(), sourceIsAuthorityOnExistence: true, stillTheAuthority: async () => true } as never;
+    const { has } = await readTheOldAccount('calendar', deps);
+    return (more: Partial<LedgerRecord> = {}) => has(row('u1', '/mine/', { itemType: 'calendar', naturalKeyHash: naturalKeyForCalendar({ uid: 'u1', sourcePath: '/mine/u1.ics' } as never), sourceVersion: 'one', ...more }));
+  };
+
+  it('is there in its own calendar, whatever became of it there', async () => {
+    expect((await inTwo({ '/mine/': 'another', '/team/': 'one' }))()).toBe('there');
+  });
+  it('gone from its own, it is there where the other has the very same one, or where a pass saw it go', async () => {
+    expect((await inTwo({ '/team/': 'one' }))()).toBe('there');
+    expect((await inTwo({ '/team/': 'another' }))({ movedToCollection: '/team/' })).toBe('there');
+  });
+  it('and not where the one in the other says something else: ours can be the last that says it', async () => {
+    expect((await inTwo({ '/team/': 'another' }))()).toBe('cannot_tell');
+    expect((await inTwo({ '/team/': 'another' }))({ sourceVersion: undefined })).toBe('cannot_tell');
+  });
+});
+
+describe('a file at a server that gives it no number', () => {
+  const found = async (etag: string) => {
+    const source = {
+      listFolders: async () => [{ path: 'work', name: 'work' }],
+      listSince: async () => ({ items: [{ item: { path: 'work/plan.txt', name: 'plan.txt', isDirectory: false, size: 1, etag, modifiedAt: '2026-11-01T00:00:00Z' } }], nextCursor: { value: '1' } }),
+    };
+    const deps = { tenantId: TENANT, mappingId: MAPPING, source, target: {}, ledger: new MemoryLedger(), sourceIsAuthorityOnExistence: true, stillTheAuthority: async () => true } as never;
+    return (await readTheOldAccount('file', deps)).has(row('x', 'work', { itemType: 'file', naturalKeyHash: fileNaturalKeyHash('work/plan.txt'), sourceVersion: 'one' }));
+  };
+  it('is there as it was copied, and another one can have its name by now', async () => {
+    expect(await found('one')).toBe('there');
+    expect(await found('another')).toBe('cannot_tell');
   });
 });
 

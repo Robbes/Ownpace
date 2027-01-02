@@ -196,6 +196,7 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     // A copy made from one of them, before it was left out, is no deletion:
     // the message was in the bin when it was copied (2026-12-23).
     leftOutCollection: (collection) => leftOut.has(collection),
+    isOnItsWayOut: (item) => item.deleted === true,
     // A window's `since` reaches the source only when there is one, so every
     // other pass asks exactly what it always asked (workplan 0170 §3.5).
     //

@@ -1121,6 +1121,11 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    */
   readonly leftOutCollection?: (collection: string) => boolean;
   /**
+   * Whether its owner deleted this item and the server has not taken it away yet (`MailItem.deleted`). It is copied as any other. Asked by who
+   * removes a copy because the old account has the item (`what-the-old-account-holds.ts`).
+   */
+  readonly isOnItsWayOut?: (item: Item) => boolean;
+  /**
    * Derive the natural-key hash once the raw item is in hand. Required if
    * `naturalKey` can return undefined.
    *
