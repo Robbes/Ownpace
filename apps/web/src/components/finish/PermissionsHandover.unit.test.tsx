@@ -127,6 +127,18 @@ describe("the blind spots are the migration's own source's (the owner, 2026-10-0
     expect(screen.getByText(/Gmail delegation and send-as/)).toBeInTheDocument();
   });
 
+  it('a Google migration without mail has none: its one blind spot is the mailbox’s', () => {
+    for (const sourceKind of ['google', 'google_drive', 'google-drive']) {
+      const { unmount } = render(<PermissionsHandover mappingId="m1" sourceKind={sourceKind} carriesMail={false} />);
+      expect(screen.queryByText(/blind spot/i), sourceKind).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /list of shares/i })).toBeInTheDocument();
+      unmount();
+    }
+    // A Microsoft one still has its files' half of it.
+    render(<PermissionsHandover mappingId="m1" sourceKind="o365" carriesMail={false} />);
+    expect(screen.getByText(/sharing on OneDrive and SharePoint\./)).toBeInTheDocument();
+  });
+
   it('a source with no line of its own gets none, rather than another provider’s', () => {
     render(<PermissionsHandover mappingId="m1" sourceKind="dropbox" />);
 

@@ -23,6 +23,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   until you left the page. Now it is there on every visit, with the day of the last reading.
 - **The steps before the switch ask for your list of shares only while nobody has read it** (0052 T8). If you share nothing, they went
   on saying *No list yet*, however often you read it.
+- **A Google migration without mail is told of no blind spot in Gmail** (0055 T6). *Finish* named *Gmail delegation and send-as* for a
+  migration of files or calendars alone. Its list of shares has not named it since 0.2.0-alpha.61.
 
 ## [0.2.0-alpha.61] - 2027-01-02
 
