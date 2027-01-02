@@ -314,6 +314,23 @@ describe('an old account that somebody empties while the copies go', () => {
   });
 });
 
+describe('two runs of one order at once, as where an appliance was started twice', () => {
+  it('each copy goes once, what is somebody else\'s stays, and after the next run it is a draft that copies all again', async () => {
+    const all = await copied();
+    all.writes('Photos/3.txt', 'theirs');
+    all.old.delete('id:Photos/4.txt');
+    await all.press();
+    await Promise.all([all.carryOut(), all.carryOut()]);
+    await all.confirm();
+    await Promise.all([all.carryOut(), all.carryOut()]);
+    expect([all.there.get('Photos/3.txt')?.text, all.there.has('Photos/4.txt'), new Set(all.changes).size === all.changes.length]).toEqual(['theirs', true, true]);
+    // The one that finds the other's row gone ends the order, and then somebody orders it once more.
+    if ((await all.told())!.because !== undefined) await all.startsOver();
+    await all.pass();
+    expect([...all.there.keys()].sort()).toEqual([...new Set([...[...all.old.values()].map(({ path }) => path), 'Photos/4.txt'])].sort());
+  });
+});
+
 describe('an end that is an end', () => {
   it('a switch ends it, and undoing the switch does not bring it back', async () => {
     const all = await copied();
