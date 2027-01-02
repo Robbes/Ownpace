@@ -1713,7 +1713,7 @@ export class PgLedger implements Ledger {
         // and a press would give them the folder with its copy still in it. And a folder that is put away in another one has its copy
         // where it was. Only a bare name of an earlier release gets its path, for without that nothing can be pressed.
         if (!isThere && hadSwitched(g.subject) && same.some(({ raw }) => !hasABareName(raw))) {
-          await this.db.update(shareGrant).set({ scannedAt: new Date() }).where(inArray(shareGrant.id, same.map(({ id }) => id)));
+          await this.db.update(schemaPg.shareGrant).set({ scannedAt: new Date() }).where(inArray(shareGrant.id, same.map(({ id }) => id)));
           if (same.some(({ state }) => state === 'open')) created += 1;
           continue;
         }
