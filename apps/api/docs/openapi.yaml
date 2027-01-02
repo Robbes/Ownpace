@@ -3643,6 +3643,9 @@ paths:
         finished (workplan 0189 T1). Absent while none has: also while one runs,
         and after one that failed, was stopped, or read only a part.
 
+        `startingOver` is there while the migration starts over (workplan
+        0190), and says how far it is. `counted` waits for an owner to confirm.
+
         A data type the migration does not copy has no row.
       responses:
         '200':
@@ -3871,10 +3874,13 @@ paths:
             state that runs passes (`continuous`), for an organisation that was
             closed. Other edits, and a move that stops work, are not refused
             for that.
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
           content:
             application/json:
               schema:
                 anyOf:
+                  - { $ref: '#/components/schemas/StartingOver' }
                   - { $ref: '#/components/schemas/AccountClosed' }
                   - type: object
                     required: [error, message]
@@ -3926,6 +3932,7 @@ paths:
               schema: { $ref: '#/components/schemas/MigrationDeleted' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/StartingOver' }
 
   /api/migrations/{mappingId}/start:
     parameters:
@@ -3980,6 +3987,8 @@ paths:
             `needs` (the smallest tier that runs them, null past Large, the last
             plan); every door that takes a slot answers it the same way.
             `anyOf`, not `oneOf`: those bodies are an `Error` too.
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
           content:
             application/json:
               schema:
@@ -4042,6 +4051,8 @@ paths:
             measured that it cannot, or the migration is past cutover. Or
             `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2), and nothing was written.
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
           content:
             application/json:
               schema:
@@ -4099,6 +4110,8 @@ paths:
             carry this data type), `not_stoppable` (the data type is past its
             cutover or has ended), or `last_one_copying` (end the migration
             instead).
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
 
   /api/migrations/{mappingId}/domains/{domain}/resume:
     parameters:
@@ -4139,6 +4152,8 @@ paths:
             `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2), and nothing was written. A stop is not refused
             for that.
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
           content:
             application/json:
               schema:
@@ -4211,6 +4226,8 @@ paths:
             migration is never finished, workplan 0162 T3: delete it when the
             test is over). Each is said in both languages: `message` in
             English, `messageNl` in Dutch.
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
 
   /api/migrations/{mappingId}/domains/{domain}/keep:
     parameters:
@@ -4268,6 +4285,8 @@ paths:
             `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2), and nothing was written. Ending one is not
             refused for that.
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
           content:
             application/json:
               schema:
@@ -4334,6 +4353,8 @@ paths:
             last pass is refused with `free_pace`, its `message` in English and
             `nextPassAt`, when the pace lets the next pass run (workplan 0157
             T2). Never a `final` pass.
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
           content:
             application/json:
               schema:
@@ -4423,6 +4444,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/StartingOver' }
 
   /api/migrations/{mappingId}/address-changes/apply:
     parameters:
@@ -4521,21 +4543,25 @@ paths:
             The table moved since the page showed it (`address_table_moved`), in
             English and Dutch. Nothing was recorded; `digest` is the table's
             press digest now, for a page that shows the table again.
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
           content:
             application/json:
               schema:
-                type: object
-                required: [error, message, messageNl, digest, rows]
-                properties:
-                  error: { type: string, enum: [address_table_moved] }
-                  message: { type: string }
-                  messageNl: { type: string }
-                  digest:
-                    type: string
-                    pattern: '^[0-9a-f]{64}$'
-                  rows:
-                    type: integer
-                    minimum: 0
+                anyOf:
+                  - { $ref: '#/components/schemas/StartingOver' }
+                  - type: object
+                    required: [error, message, messageNl, digest, rows]
+                    properties:
+                      error: { type: string, enum: [address_table_moved] }
+                      message: { type: string }
+                      messageNl: { type: string }
+                      digest:
+                        type: string
+                        pattern: '^[0-9a-f]{64}$'
+                      rows:
+                        type: integer
+                        minimum: 0
 
   /api/migrations/{mappingId}/cutover:
     parameters:
@@ -4637,10 +4663,13 @@ paths:
             open (`PlatformHeld`). `account_closed`: the ledger would allow it,
             and the organisation was closed (`AccountClosed`, workplan 0085 T2).
             Nothing was enqueued.
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
           content:
             application/json:
               schema:
                 oneOf:
+                  - { $ref: '#/components/schemas/StartingOver' }
                   - type: object
                     required: [error, message]
                     properties:
@@ -4712,10 +4741,13 @@ paths:
             hold is open, on the whole platform or on this organisation alone.
             `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2). Either way nothing was enqueued or written.
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
           content:
             application/json:
               schema:
                 anyOf:
+                  - { $ref: '#/components/schemas/StartingOver' }
                   - { $ref: '#/components/schemas/PlatformHeld' }
                   - { $ref: '#/components/schemas/AccountClosed' }
 
@@ -6167,6 +6199,7 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/StartingOver' }
 
   /api/migrations/{mappingId}/deletions/{hash}/keep:
     parameters:
@@ -6186,6 +6219,7 @@ paths:
               schema: { $ref: '#/components/schemas/QueueDecisionAccepted' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/StartingOver' }
 
   /api/migrations/{mappingId}/deletions/{hash}/apply:
     parameters:
@@ -6236,10 +6270,13 @@ paths:
             hold is open, on the whole platform or on this organisation alone.
             `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2). Either way nothing was enqueued or written.
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
           content:
             application/json:
               schema:
                 anyOf:
+                  - { $ref: '#/components/schemas/StartingOver' }
                   - { $ref: '#/components/schemas/PlatformHeld' }
                   - { $ref: '#/components/schemas/AccountClosed' }
         '502':
@@ -6321,6 +6358,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/StartingOver' }
 
   /api/migrations/{mappingId}/sharing:
     get:
@@ -6488,6 +6526,8 @@ paths:
             than a day ago (`announced_again_today`). Or `account_closed`
             (`AccountClosed`): the organisation was closed (workplan 0085 T2),
             and nobody is mailed for it.
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
           content:
             application/json:
               schema:
@@ -6605,6 +6645,8 @@ paths:
             Not cut over yet — the press refuses with the reason. Or
             `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2), and no share is created.
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
           content:
             application/json:
               schema:
@@ -6720,10 +6762,13 @@ paths:
             so the screen can ask for them rather than saying "some address".
             Or `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2), and no share is created.
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
           content:
             application/json:
               schema:
                 anyOf:
+                  - { $ref: '#/components/schemas/StartingOver' }
                   - { $ref: '#/components/schemas/AccountClosed' }
                   - type: object
                     required: [error, message]
@@ -6857,6 +6902,8 @@ paths:
             shares on things whose own name carries its marker, and the source
             gave a share without saying what it is on, so nothing was saved.
             Its `message` comes with its Dutch, `messageNl`.
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
           content:
             application/json:
               schema:
@@ -6934,6 +6981,8 @@ paths:
             (`AccountClosed`): `apply`, for an organisation that was closed
             (workplan 0085 T2). Ticking a row off by hand, or skipping it, is
             not refused for that.
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
           content:
             application/json:
               schema:
@@ -7074,6 +7123,7 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/StartingOver' }
 
   /api/migrations/{mappingId}/moves/old-copies:
     parameters:
@@ -7149,6 +7199,8 @@ paths:
             operator holds it (`organisation_held`) or everybody
             (`platform_held`, `PlatformHeld`). `anyOf`, not `oneOf`: those two
             bodies are an `Error` too.
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
           content:
             application/json:
               schema:
@@ -7174,6 +7226,208 @@ paths:
               schema: { $ref: '#/components/schemas/OldCopiesResponse' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /api/migrations/{mappingId}/start-over:
+    parameters:
+      - $ref: '#/components/parameters/MappingId'
+    get:
+      tags: [Operating]
+      summary: Whether a migration can start over, and how far it is
+      description: |
+        *Start over* (workplan 0190; ADR-0024, amended 2027-01-02): one press
+        takes out of the new account what this migration copied there, and
+        nothing else, and then it is a draft again. `offered` says whether it
+        can be pressed, and for which kinds of data. `startOver` is the last
+        order and how far it is, and is absent where nobody pressed it.
+
+        Any member may read it. What stays is named, at most a hundred of each
+        kind and reason, and not for an account that a person granted through
+        their own link (ADR-0035): then only the numbers are there.
+      responses:
+        '200':
+          description: How it stands.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StartOverResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Operating]
+      summary: Have a migration start over
+      description: |
+        An owner alone. Pauses the migration where it runs, and orders a count
+        of what would go and what stays. Nothing is removed before that count
+        is confirmed (`.../confirm`). A pass carries it out, and one is asked
+        for at once, also on a plan whose passes are a day apart. A press
+        while one stands is answered with that one.
+
+        While it stands no pass copies, and every other door that changes this
+        migration or starts work on it answers 409 `starting_over`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                kinds:
+                  type: array
+                  minItems: 1
+                  description: Of those in `offered.kinds`.
+                  items: { $ref: '#/components/schemas/StartOverDomain' }
+              required: [kinds]
+      responses:
+        '202':
+          description: Ordered, or standing already.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StartOverResponse' }
+        '400':
+          description: No kind, or one that this migration has no copies of (`kinds_required`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: |
+            Nothing was removed or paused. A data type has switched over
+            (`after_cutover`), the migration is finished (`finished`), or a
+            cutover of it is being prepared (`switch_under_way`). Or the person whose account
+            it is took their permission back (`grant_withdrawn`), the
+            organisation was closed (`account_closed`, `AccountClosed`), or an
+            operator holds it (`organisation_held`) or everybody
+            (`platform_held`, `PlatformHeld`). `anyOf`, not `oneOf`: those two
+            bodies are an `Error` too.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - { $ref: '#/components/schemas/Error' }
+                  - { $ref: '#/components/schemas/PlatformHeld' }
+                  - { $ref: '#/components/schemas/AccountClosed' }
+  /api/migrations/{mappingId}/start-over/confirm:
+    parameters:
+      - $ref: '#/components/parameters/MappingId'
+    post:
+      tags: [Operating]
+      summary: Confirm how many go
+      description: |
+        An owner alone, with the time of the count and the number that the page
+        showed. From then on the copies that were counted as going are removed,
+        one by one. Each is asked about once more right before, so fewer can
+        go, and never more.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                countedAt: { type: string, description: '`startOver.counted.at`.' }
+                goes: { type: integer, minimum: 0, description: '`startOver.counted.goes`.' }
+              required: [countedAt, goes]
+      responses:
+        '202':
+          description: Confirmed. A pass was asked for.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StartOverResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: |
+            Nothing was removed. The count is another one by now, or there
+            is none to confirm (`count_changed`). Or a data type has switched
+            over (`after_cutover`), and the order has ended. Or the person whose account
+            it is took their permission back (`grant_withdrawn`), the
+            organisation was closed (`account_closed`, `AccountClosed`), or an
+            operator holds it (`organisation_held`) or everybody
+            (`platform_held`, `PlatformHeld`). `anyOf`, not `oneOf`: those two
+            bodies are an `Error` too.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - { $ref: '#/components/schemas/Error' }
+                  - { $ref: '#/components/schemas/PlatformHeld' }
+                  - { $ref: '#/components/schemas/AccountClosed' }
+  /api/migrations/{mappingId}/start-over/stop:
+    parameters:
+      - $ref: '#/components/parameters/MappingId'
+    post:
+      tags: [Operating]
+      summary: Stop it
+      description: |
+        An owner alone, at any step. Nothing more goes after the copy that is
+        being removed. What is gone stays gone, and the migration stays
+        paused. Where none stands, the last one is the answer.
+      responses:
+        '200':
+          description: How far it came.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StartOverResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/migrations/{mappingId}/start-over/places:
+    parameters:
+      - $ref: '#/components/parameters/MappingId'
+    post:
+      tags: [Operating]
+      summary: Say which empty folders, calendars and lists may go too
+      description: |
+        An owner alone, at its end. `startOver.places` are the ones that are
+        empty now, go by a name of the old account, and of which nobody wrote
+        down who made them. `which` names those of them that may go, and an
+        empty list leaves them all. It is asked once, and no more once the
+        migration was started again. A pass removes them, and each only while
+        it is still empty.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                which:
+                  type: array
+                  items: { $ref: '#/components/schemas/StartOverPlace' }
+              required: [which]
+      responses:
+        '202':
+          description: Kept. A pass was asked for where there is something for it to do.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StartOverResponse' }
+        '400':
+          description: No list of places (`places_required`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: |
+            Nothing was removed. One of them is not asked about, or nothing
+            is asked any more (`places_changed`). Or a data type has switched
+            over (`after_cutover`), or the migration is finished (`finished`). Or the person whose account
+            it is took their permission back (`grant_withdrawn`), the
+            organisation was closed (`account_closed`, `AccountClosed`), or an
+            operator holds it (`organisation_held`) or everybody
+            (`platform_held`, `PlatformHeld`). `anyOf`, not `oneOf`: those two
+            bodies are an `Error` too.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - { $ref: '#/components/schemas/Error' }
+                  - { $ref: '#/components/schemas/PlatformHeld' }
+                  - { $ref: '#/components/schemas/AccountClosed' }
   /api/migrations/{mappingId}/moves/{hash}/keep:
     parameters:
       - $ref: '#/components/parameters/MappingId'
@@ -7191,6 +7445,7 @@ paths:
               schema: { $ref: '#/components/schemas/QueueDecisionAccepted' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/StartingOver' }
 
   /api/migrations/{mappingId}/moves/{hash}/apply:
     parameters:
@@ -7236,10 +7491,13 @@ paths:
             hold is open, on the whole platform or on this organisation alone.
             `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2). Either way nothing was enqueued or written.
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
           content:
             application/json:
               schema:
                 anyOf:
+                  - { $ref: '#/components/schemas/StartingOver' }
                   - { $ref: '#/components/schemas/PlatformHeld' }
                   - { $ref: '#/components/schemas/AccountClosed' }
         '502':
@@ -7364,6 +7622,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/StartingOver' }
 
   /api/migrations/{mappingId}/failures/{hash}/{action}:
     parameters:
@@ -7393,6 +7652,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/StartingOver' }
 
   /api/migrations/{mappingId}/confirm:
     parameters:
@@ -7447,10 +7707,13 @@ paths:
             hold is open, on the whole platform or on this organisation alone.
             `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2). Either way nothing was enqueued or written.
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
           content:
             application/json:
               schema:
                 anyOf:
+                  - { $ref: '#/components/schemas/StartingOver' }
                   - { $ref: '#/components/schemas/PlatformHeld' }
                   - { $ref: '#/components/schemas/AccountClosed' }
         '502':
@@ -7772,10 +8035,13 @@ paths:
             hold is open, on the whole platform or on this organisation alone.
             `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2). Either way nothing was enqueued or written.
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
           content:
             application/json:
               schema:
                 anyOf:
+                  - { $ref: '#/components/schemas/StartingOver' }
                   - { $ref: '#/components/schemas/PlatformHeld' }
                   - { $ref: '#/components/schemas/AccountClosed' }
         '502':
@@ -7942,6 +8208,8 @@ paths:
             is never finished, workplan 0162 T3: delete it when the test is
             over). `force` goes over neither of the last two, and both are said
             in Dutch too, as `messageNl`.
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -9385,10 +9653,13 @@ paths:
             90 days ago; `scan_pace` (with `nextScanAt`): on Free, the next reading
             may start then; `already_scanning`: one is under way. Either way
             nothing was enqueued or read.
+            Or `starting_over`: the migration is starting over (workplan
+            0190), and nothing else changes it or starts work on it until then.
           content:
             application/json:
               schema:
                 anyOf:
+                  - { $ref: '#/components/schemas/StartingOver' }
                   - { $ref: '#/components/schemas/PlatformHeld' }
                   - { $ref: '#/components/schemas/AccountClosed' }
                   - { $ref: '#/components/schemas/CorrespondentRefusal' }
@@ -12283,6 +12554,14 @@ components:
       schema: { type: string, maxLength: 2048 }
 
   responses:
+    StartingOver:
+      description: |
+        `starting_over`: the migration is starting over (workplan 0190), and
+        nothing else changes it or starts work on it until then. Press *Stop*
+        there first (`.../start-over/stop`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/StartingOver' }
     BadRequest:
       description: |
         The request was refused, with the reason: a body the API cannot read,
@@ -13801,6 +14080,7 @@ components:
               waitsForItsTurn: { type: boolean, enum: [true] }
               recentOnly: { type: boolean, enum: [true] }
               readBack: { type: boolean, enum: [true] }
+              startingOver: { type: string, enum: [counting, counted, removing] }
     PersonProgressPage:
       type: object
       description: |
@@ -14830,6 +15110,136 @@ components:
                 migration is paused, or its files were stopped. It goes on
                 once one does. Absent otherwise.
           required: [orderedAt, count, removed, stayed, state]
+
+    StartingOver:
+      type: object
+      properties:
+        error: { type: string, enum: [starting_over] }
+        message: { type: string }
+        messageNl: { type: string }
+      required: [error, message, messageNl]
+
+    StartOverDomain: { type: string, enum: [email, calendar, contact, task, file] }
+
+    StartOverPlace:
+      type: object
+      properties:
+        domain: { $ref: '#/components/schemas/StartOverDomain' }
+        id: { type: string, description: What the new account knows it by. }
+        name: { type: string }
+      required: [domain, id]
+
+    StartOverKinds:
+      type: array
+      description: Of each kind how many go or went, and what stays.
+      items:
+        type: object
+        properties:
+          domain: { $ref: '#/components/schemas/StartOverDomain' }
+          goes: { type: integer, minimum: 0 }
+          alreadyGone: { type: integer, minimum: 0, description: How many were gone from the new account already. }
+          stays:
+            type: array
+            items:
+              type: object
+              properties:
+                why:
+                  type: string
+                  enum: [theirs, changed_there, only_copy, not_read, cannot_tell, guests, another_migrations_too, no_version, moved_there, no_answer]
+                  description: |
+                    `theirs`: it was there before us, or its owner changed it
+                    and a pass saw that. `changed_there`: changed there since
+                    we wrote it. `only_copy`: the old account does not have it
+                    any more. `not_read`: what it lies in was not read to its
+                    end this time. `cannot_tell`: the old account does not say
+                    which item it is. `guests`: an appointment whose guests
+                    would get a mail that it is off. `another_migrations_too`:
+                    another migration of theirs brought it there as well.
+                    `no_version`: nobody knows whether it was changed.
+                    `moved_there`: it is not where we put it. `no_answer`: the
+                    new account did not say what became of it.
+                count: { type: integer, minimum: 1 }
+                names:
+                  type: array
+                  description: The first hundred of them. Absent for an account that a person granted through their own link.
+                  items: { type: string }
+              required: [why, count]
+        required: [domain, goes, alreadyGone, stays]
+
+    StartOverResponse:
+      type: object
+      properties:
+        startOver:
+          type: object
+          properties:
+            state:
+              type: string
+              enum: [counting, counted, removing, ended]
+              description: |
+                `counting`: a pass reads the old account and counts. `counted`:
+                it waits for its owner to confirm. `removing`: a pass removes.
+            orderedAt: { type: string, format: date-time }
+            kinds:
+              type: array
+              items: { $ref: '#/components/schemas/StartOverDomain' }
+            counted:
+              type: object
+              properties:
+                at: { type: string, description: What a confirmation names it by. }
+                goes: { type: integer, minimum: 0 }
+                kinds: { $ref: '#/components/schemas/StartOverKinds' }
+              required: [at, goes, kinds]
+            shared:
+              type: object
+              description: |
+                Of the kinds that were chosen: how many things are shared in
+                the new account, as far as the checklist of shares says so, and
+                with how many people. They lose it when it goes.
+              properties:
+                things: { type: integer, minimum: 1 }
+                people: { type: integer, minimum: 0 }
+              required: [things, people]
+            removed:
+              type: object
+              properties:
+                goes: { type: integer, minimum: 0, description: How many went. }
+                kinds: { $ref: '#/components/schemas/StartOverKinds' }
+                places: { type: integer, minimum: 0, description: 'How many folders, calendars, address books and lists went.' }
+              required: [goes, kinds, places]
+            places:
+              type: array
+              description: |
+                At its end, which empty ones it asks about. Absent once that was
+                answered, and for an account that a person granted through their
+                own link.
+              items: { $ref: '#/components/schemas/StartOverPlace' }
+            placesGoing: { type: integer, minimum: 1, description: 'How many of those somebody said may go, while a pass is removing them.' }
+            endedAt: { type: string, format: date-time }
+            because:
+              type: string
+              enum: [stopped_by_hand, after_cutover, old_account_has_less, not_written_down, no_answer, count_lost, grant_withdrawn]
+              description: Why it ended before its end. Absent for one that came to it.
+          required: [state, orderedAt, kinds]
+        offered:
+          oneOf:
+            - type: object
+              properties:
+                ok: { type: boolean, enum: [true] }
+                kinds:
+                  type: array
+                  description: The kinds of which there are copies of this migration.
+                  items: { $ref: '#/components/schemas/StartOverDomain' }
+              required: [ok, kinds]
+            - type: object
+              properties:
+                ok: { type: boolean, enum: [false] }
+                why: { type: string, enum: [after_cutover, nothing_copied, finished] }
+              required: [ok, why]
+        isADraft:
+          type: boolean
+          enum: [true]
+          description: The migration is a draft after what was removed. Absent otherwise.
+      required: [offered]
 
     VerificationRunReport:
       type: object

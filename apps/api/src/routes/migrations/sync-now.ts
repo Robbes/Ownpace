@@ -30,6 +30,7 @@ import { enqueueUnlessHeld, type Enqueue } from '../../enqueue-unless-held.ts';
 import { freePaceRefusal } from './free-pace.ts';
 import { writeRefusal } from '../../write-refusal.ts';
 import { NO_SUCH_MIGRATION } from './not-found-by-id.ts';
+import { refusedAsStartingOver } from './not-while-it-starts-over.ts';
 import { resolveSyncJob } from './job-resolution.ts';
 import type { Answerable } from '../../types/api.ts';
 
@@ -72,6 +73,9 @@ export async function mayRunAPass(res: Answerable, tenantId: string, mappingId: 
   // `enqueueUnlessHeld` reads the close again; the other doors that
   // enqueue rely on that read alone.
   if (await refusedAsClosed(res, tenantId, pool)) return false;
+
+  // While it starts over it is paused too, and that is the one to say: *Start* is refused as well (workplan 0190 T6).
+  if (await refusedAsStartingOver(res, tenantId, mappingId, pool)) return false;
 
   // 0013 T5: a paused (draft) mapping must not sync until the owner green-lights it
   // via POST …/start. Refuse rather than silently kicking off a pass.

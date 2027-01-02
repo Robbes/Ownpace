@@ -102,6 +102,7 @@ import type { Pool } from 'pg';
 import * as schema from '@openmig/ledger';
 import {
   PgMigrationStatusStore,
+  isStartingOver,
   readPathPhases,
   recordMappingStatusChange,
   type LedgerDriver,
@@ -370,6 +371,8 @@ export async function startWhenGranted(
           .where(and(eq(schema.mailboxMapping.id, mappingId), eq(schema.mailboxMapping.tenantId, tenantId)))
           .for('update');
         if (!row || !(await isADraft(db, tenantId, mappingId, row.status))) return false;
+        // One that starts over is no draft yet: its copies are still being removed (workplan 0190 T6).
+        if (await isStartingOver(db, tenantId, mappingId)) return false;
         if (!(await personWhoseMoveStarted(db, tenantId, mappingId))) return false;
         // The other side may still wait for its own grant (0174): the one that lands last starts it.
         if (!(await hasAWayInOnBothSides(db, tenantId, mappingId))) return false;

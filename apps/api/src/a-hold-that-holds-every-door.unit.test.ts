@@ -126,6 +126,8 @@ const DOORS_BY_FILE: Readonly<Record<string, number>> = {
   'routes/migrations/sync-now.ts': 1,
   // The fifth is the press for all old copies of files that moved (0058 T31): a pass carries out what it orders.
   'routes/migrations/operating-routes.ts': 5,
+  // *Start over* (0190 T6): one call, in the one handler of its presses.
+  'routes/migrations/start-over-routes.ts': 1,
 };
 
 /**
