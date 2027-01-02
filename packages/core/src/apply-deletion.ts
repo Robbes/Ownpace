@@ -1410,8 +1410,8 @@ async function massRelocationCheck(
       'as moved or renamed and still open. At that scale the correlation itself is in doubt — a ' +
       'change in how this connector reports paths gives every file a new key, and looks exactly ' +
       'like this. Removing the old copies is not undoable by a later pass, so all of them are ' +
-      'refused while it is true. If the reorganisation is real, close these entries with `keep` ' +
-      'and tidy the old copies in the new account yourself.',
+      'refused while it is true. If the reorganisation is real, press Leave them all where they ' +
+      'are, and remove the old copies in the new account yourself.',
   };
 }
 

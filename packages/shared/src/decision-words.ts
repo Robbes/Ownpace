@@ -186,7 +186,26 @@ export function failureGroupEffect(action: 'retry' | 'accept', matched: number):
   if (matched === 1) {
     return action === 'retry' ? QUEUE_EFFECTS.failuresRetriedOne : QUEUE_EFFECTS.failuresAcceptedOne;
   }
-  const said = action === 'retry' ? QUEUE_EFFECTS.failuresRetried : QUEUE_EFFECTS.failuresAccepted;
+  return withCount(action === 'retry' ? QUEUE_EFFECTS.failuresRetried : QUEUE_EFFECTS.failuresAccepted, matched);
+}
+
+/**
+ * *Keep* for many deleted items at once (workplan 0164 T6), with how many were
+ * still open. One says what its own press says, and none says that.
+ */
+export function deletionsKeptEffect(matched: number): DecisionEffect {
+  if (matched === 0) return QUEUE_EFFECTS.keptNone;
+  return matched === 1 ? QUEUE_EFFECTS.deletionKept : withCount(QUEUE_EFFECTS.deletionsKept, matched);
+}
+
+/** The same for many moved items, left where they are. */
+export function movesKeptEffect(matched: number): DecisionEffect {
+  if (matched === 0) return QUEUE_EFFECTS.keptNone;
+  return matched === 1 ? QUEUE_EFFECTS.moveKept : withCount(QUEUE_EFFECTS.movesKept, matched);
+}
+
+/** A line with how many items it is about, in both languages. */
+function withCount(said: DecisionEffect, matched: number): DecisionEffect {
   // `replace(/…/g)` rather than `replaceAll`: the web app compiles this
   // module, and its lib target predates it (as `confirmed-list.ts` says).
   const count = String(matched);

@@ -137,6 +137,19 @@ describe('the appliance answers one decision over a group of failures', () => {
   });
 });
 
+/**
+ * *Keep all copies* and *Leave them all where they are* (workplan 0164 T6). One
+ * bundle sends both presses to either edition, and only in this one shape: a
+ * list of more than one row has no other way to be kept with one press.
+ */
+describe('the appliance answers one press that leaves many as they are', () => {
+  it.each(['deletions', 'moves'])('handles POST /mappings/:id/%s, and reads the body the managed API reads', (queue) => {
+    const at = SOURCE.indexOf(String.raw`/^\/mappings\/([^/]+)\/` + queue + '$/');
+    expect(at, `apps/selfhost does not match POST /mappings/:id/${queue}; the managed API does`).toBeGreaterThan(-1);
+    expect(SOURCE.slice(at, at + 400)).toContain('manyToKeep(');
+  });
+});
+
 describe('both editions answer through the SAME read', () => {
   it('reads the list through the shared reader, not its own query', () => {
     // The appliance had its own copy of the five-domain fan-out until

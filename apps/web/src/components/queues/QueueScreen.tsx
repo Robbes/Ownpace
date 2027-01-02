@@ -80,6 +80,11 @@ export interface QueueScreenProps<T extends QueueEnvelope> {
     setOutcome: (hash: string, outcome: ItemOutcome | undefined) => void,
     /** Re-read the queue from the server (never patch the cache by hand). */
     refresh: () => void,
+    /**
+     * `setOutcome` for many rows, in one change of state: a press that answers
+     * hundreds of them draws the list once (`KeepAllPress`).
+     */
+    setOutcomes: (hashes: readonly string[], outcome: ItemOutcome | undefined) => void,
   ) => React.ReactNode;
 }
 
@@ -88,6 +93,7 @@ const NO_OUTCOMES: Readonly<Record<string, ItemOutcome>> = Object.freeze({});
 
 type Act = (hash: string, run: () => Promise<Partial<DecisionEffectFields>>) => void;
 type SetOutcome = (hash: string, outcome: ItemOutcome | undefined) => void;
+type SetOutcomes = (hashes: readonly string[], outcome: ItemOutcome | undefined) => void;
 
 export function QueueScreen<T extends QueueEnvelope>({
   title,
@@ -112,16 +118,24 @@ export function QueueScreen<T extends QueueEnvelope>({
     staleTime: 30_000,
   });
 
-  const setOutcomeIn = React.useCallback(
-    (mappingId: string, hash: string, outcome: ItemOutcome | undefined) => {
+  const setOutcomesIn = React.useCallback(
+    (mappingId: string, hashes: readonly string[], outcome: ItemOutcome | undefined) => {
       setOutcomes((all) => {
-        const mine = all[mappingId] ?? NO_OUTCOMES;
-        if (outcome !== undefined) return { ...all, [mappingId]: { ...mine, [hash]: outcome } };
-        const { [hash]: _cleared, ...rest } = mine;
-        return { ...all, [mappingId]: rest };
+        const mine = new Map(Object.entries(all[mappingId] ?? NO_OUTCOMES));
+        for (const hash of hashes) {
+          if (outcome === undefined) mine.delete(hash);
+          else mine.set(hash, outcome);
+        }
+        return { ...all, [mappingId]: Object.fromEntries(mine) };
       });
     },
     [],
+  );
+
+  const setOutcomeIn = React.useCallback(
+    (mappingId: string, hash: string, outcome: ItemOutcome | undefined) =>
+      setOutcomesIn(mappingId, [hash], outcome),
+    [setOutcomesIn],
   );
 
   const refresh = React.useCallback(() => {
@@ -163,13 +177,14 @@ export function QueueScreen<T extends QueueEnvelope>({
   // `actIn` older than this render's.
   const actInRef = React.useRef(actIn);
   actInRef.current = actIn;
-  const bound = React.useRef(new Map<string, { act: Act; setOutcome: SetOutcome }>());
+  const bound = React.useRef(new Map<string, { act: Act; setOutcome: SetOutcome; setOutcomes: SetOutcomes }>());
   const boundTo = (mappingId: string) => {
     let pair = bound.current.get(mappingId);
     if (!pair) {
       pair = {
         act: (hash, run) => actInRef.current(mappingId, hash, run),
         setOutcome: (hash, outcome) => setOutcomeIn(mappingId, hash, outcome),
+        setOutcomes: (hashes, outcome) => setOutcomesIn(mappingId, hashes, outcome),
       };
       bound.current.set(mappingId, pair);
     }
@@ -249,6 +264,7 @@ export function QueueScreen<T extends QueueEnvelope>({
             outcomes[mappingId] ?? NO_OUTCOMES,
             boundTo(mappingId).setOutcome,
             refresh,
+            boundTo(mappingId).setOutcomes,
           )}
         </section>
       ))}

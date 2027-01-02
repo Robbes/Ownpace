@@ -67,6 +67,10 @@ describe('route registration', () => {
         // route below with `hash='group'`, and which of the two won would
         // depend on declaration order — silently, since both are valid.
         'POST /:mappingId/failures',
+        // MANY LEFT AS THEY ARE (workplan 0164 T6), the same way: beside the
+        // GET that lists the queue, with the rows named in the body.
+        'POST /:mappingId/deletions',
+        'POST /:mappingId/moves',
         'POST /:mappingId/failures/:hash/:action',
         'GET /:mappingId/moves/:hash/receipt',
         'POST /:mappingId/finish',

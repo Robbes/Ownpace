@@ -25,6 +25,10 @@
  * A row with no apply button gets no disabled one either, for the reason
  * Deletions records: a greyed-out button invites somebody to find out how to
  * enable it, and here there is no answer to that question.
+ *
+ * AND ONE PRESS THAT LEAVES THEM ALL (workplan 0164 T6). A folder that got
+ * another name is a row for each file in it, and every row asked for a press
+ * of its own. Only for `keep`, which changes nothing on either side.
  */
 
 import React from 'react';
@@ -37,6 +41,7 @@ import {
   type MovesQueue,
 } from '@openmig/shared';
 import { refusedReceiptFor, refusedRemovalWords } from '../components/queues/DeleteAllPanel.tsx';
+import { KeepAllPress } from '../components/queues/KeepAllPress.tsx';
 import { QueueScreen, type ItemOutcome } from '../components/queues/QueueScreen.tsx';
 import {
   ActionButton,
@@ -61,6 +66,7 @@ import {
   fetchMoveApplyReceipt,
   fetchMoves,
   keepMove,
+  keepMoves,
   DecisionRefusedError,
 } from '../services/operating-service.ts';
 import { useLocale, useT, useFormatters, type StringKey } from '../i18n/index.tsx';
@@ -336,7 +342,7 @@ const Moves: React.FC<{
     more={t('moves.intro.more')}
     queryKey="moves"
     fetcher={() => fetchMoves(mappingId)}
-    renderMapping={(mappingId, queue, act, outcomes, setOutcome, refresh) => (
+    renderMapping={(mappingId, queue, act, outcomes, setOutcome, refresh, setOutcomes) => (
       <>
         {/* Only the rows whose button the cutover took away (2026-10-05). */}
         <AfterCutoverNote
@@ -348,6 +354,21 @@ const Moves: React.FC<{
           title={t('queue.waitingOnYou')}
           count={queue.open.length}
           empty={t('moves.empty.open')}
+          lead={
+            // Leaving is the answer that removes nothing, so it has one press
+            // for all of them; removing keeps a press per row. Only a file has
+            // a second copy, where the old account lists it now: anything else
+            // has one, where we put it.
+            <KeepAllPress
+              rows={queue.open.flatMap((mv) => (outcomes[mv.naturalKeyHash] === undefined ? [mv.naturalKeyHash] : []))}
+              busy={queue.open.some((mv) => outcomes[mv.naturalKeyHash]?.state === 'pending')}
+              label={(count) => t('moves.keepAll', { count: String(count) })}
+              line={t(queue.open.some((mv) => mv.domain === 'file') ? 'moves.safe.files' : 'moves.safe')}
+              keep={(rows, kept) => keepMoves(mappingId, rows, kept)}
+              setOutcomes={setOutcomes}
+              refresh={refresh}
+            />
+          }
         >
           {queue.open.map((mv) => (
             <Row

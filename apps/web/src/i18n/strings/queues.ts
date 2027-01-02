@@ -26,15 +26,27 @@ export const en = {
   // that was ended is never rolled back (2026-12-23).
   'queue.afterCutover':
     'You have switched over for {dataTypes}. From then on, what happens in the old account removes nothing in the new one, so these rows have no remove button. To remove one anyway, delete it in the new account yourself.',
+  // One press that leaves every row as it is (workplan 0164 T6), on Deletions
+  // and on Moves, where it did not get to the end. The reason follows: the
+  // server's own, or that nothing answered. Said once, above the rows.
+  'queue.keepAll.failed': 'This did not go through. Press again to try once more. The reason:',
+  'queue.keepAll.stopped':
+    'Recorded for {done} of {count}. Then it stopped. Press again for the rest. The reason:',
   'moves.title': 'Moved in the old account',
   // Not "the owner": on the managed app the owner is a Team role, held by
   // whoever is signed in, and these were moved on the old system. "filed
   // elsewhere" is the comparator 0035 T5 restored (i18n.unit.test.tsx).
   'moves.intro': 'These were filed elsewhere after we copied them. We changed nothing on either side.',
-  'moves.intro.more': 'The new account still has them where we put them; each row is your call.',
+  'moves.intro.more': 'The new account still has them where we put them. You decide what happens there.',
   'moves.empty.open': 'Nothing has moved.',
   'moves.empty.acknowledged': 'Nothing has been decided yet.',
   'moves.keep': 'Leave it where it is',
+  // One press for all of them (workplan 0164 T6), with one line before it. A
+  // file that got another place has two copies by then. Mail and appointments
+  // have one, where we put it, so with no file among the rows it says less.
+  'moves.keepAll': 'Leave them all where they are ({count})',
+  'moves.safe.files': 'Leaving one where it is removes nothing. The old copy and the new one both stay.',
+  'moves.safe': 'Leaving one where it is changes nothing.',
   'moves.apply': 'Remove the old copy',
   'moves.applyArmed': 'Confirm removal',
   'moves.renamedTo': 'renamed',
@@ -78,7 +90,7 @@ export const en = {
   'moves.refused.massDeletionSuspected':
     'So much of this kind is waiting to be deleted at once that it looks like a problem at the old provider. While that many are waiting, the safeguard against mass deletion also refuses to remove old copies of this kind in this migration.',
   'moves.refused.massRelocationSuspected':
-    'So much of this kind is reported as moved or renamed at once that it looks like a mistake in how the old account was read. While that many are waiting, Ownpace removes no old copy of this kind in this migration. If they really were moved, choose Leave it where it is for each, and remove the old copies in the new account yourself.',
+    'So much of this kind is reported as moved or renamed at once that it looks like a mistake in how the old account was read. While that many are waiting, Ownpace removes no old copy of this kind in this migration. If they really were moved, press Leave them all where they are, and remove the old copies in the new account yourself.',
   'moves.refused.removedNotRecorded':
     'The old copy was removed in the new account, but this removal could not be recorded: the item changed while it ran. If another removal recorded it first, nothing more is needed; if not, Check reports it as missing until that is put right by hand.',
   'moves.refused.removedRecordPending':
@@ -305,13 +317,19 @@ export const nl: Record<keyof typeof en, string> = {
   'queue.alreadyDecided': 'Al besloten',
   'queue.afterCutover':
     'U bent overgestapt voor {dataTypes}. Wat daarna in het oude account gebeurt, verwijdert niets in het nieuwe. Daarom hebben deze regels geen verwijderknop. Wilt u er toch een verwijderen, doe dat dan zelf in het nieuwe account.',
+  'queue.keepAll.failed': 'Dit is niet gelukt. Druk nog een keer om het opnieuw te proberen. De reden:',
+  'queue.keepAll.stopped':
+    'Vastgelegd voor {done} van de {count}. Daarna stopte het. Druk nog een keer voor de rest. De reden:',
   'moves.title': 'Verplaatst in het oude account',
   'moves.intro': 'Iemand heeft deze verplaatst na het kopiëren. Wij hebben nergens iets veranderd.',
   'moves.intro.more':
-    'Het nieuwe account heeft deze nog, waar wij ze hadden geplaatst; beslis over elke regel.',
+    'Het nieuwe account heeft deze nog, waar wij ze hadden geplaatst. U beslist wat daar gebeurt.',
   'moves.empty.open': 'Er is niets verplaatst.',
   'moves.empty.acknowledged': 'Er is nog niets besloten.',
   'moves.keep': 'Laat staan',
+  'moves.keepAll': 'Laat alles staan ({count})',
+  'moves.safe.files': 'Laat u er een staan, dan verdwijnt er niets. De oude en de nieuwe kopie blijven allebei.',
+  'moves.safe': 'Laat u er een staan, dan verandert er niets.',
   'moves.apply': 'Verwijder de oude kopie',
   'moves.applyArmed': 'Bevestig verwijdering',
   'moves.renamedTo': 'hernoemd',
@@ -344,7 +362,7 @@ export const nl: Record<keyof typeof en, string> = {
   'moves.refused.massDeletionSuspected':
     'Er wacht zoveel van deze soort tegelijk op verwijderen dat het op een probleem bij de oude aanbieder lijkt. Zolang er zoveel wachten, weigert de beveiliging tegen massaal verwijderen ook om oude kopieën van deze soort in deze migratie te verwijderen.',
   'moves.refused.massRelocationSuspected':
-    'Van deze soort zijn zoveel items tegelijk als verplaatst of hernoemd gemeld dat het op een fout bij het lezen van het oude account lijkt. Zolang er zoveel wachten, verwijdert Ownpace in deze migratie geen oude kopie van deze soort. Zijn ze echt verplaatst, kies dan bij elk Laat staan en verwijder de oude kopieën zelf in het nieuwe account.',
+    'Van deze soort zijn zoveel items tegelijk als verplaatst of hernoemd gemeld dat het op een fout bij het lezen van het oude account lijkt. Zolang er zoveel wachten, verwijdert Ownpace in deze migratie geen oude kopie van deze soort. Zijn ze echt verplaatst, druk dan op Laat alles staan en verwijder de oude kopieën zelf in het nieuwe account.',
   'moves.refused.removedNotRecorded':
     'De oude kopie is in het nieuwe account verwijderd, maar deze verwijdering kon niet worden vastgelegd: het item veranderde terwijl die liep. Heeft een andere verwijdering het al vastgelegd, dan hoeft er niets meer; zo niet, dan meldt de verificatie het als ontbrekend totdat dat met de hand is rechtgezet.',
   'moves.refused.removedRecordPending':

@@ -2446,7 +2446,21 @@ export class PgLedger implements Ledger {
     // removing the copy from where it currently sits, which hard rule 2
     // forbids outright without its own explicitly destructive path.
     if (action !== 'keep') return false;
+    return (await this.keepMoves(tenantId, mappingId, [naturalKeyHash])) > 0;
+  }
 
+  /**
+   * The one rule for leaving a moved item where it is, for one row and for
+   * many (workplan 0164 T6): `resolveMove` asks it here too, so the press for
+   * all of them cannot come to close what a row's own press would not. One
+   * statement, so a piece is closed whole or not at all.
+   */
+  async keepMoves(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    naturalKeyHashes: readonly string[],
+  ): Promise<number> {
+    if (naturalKeyHashes.length === 0) return 0;
     const rows = await this.db
       .update(schemaPg.item)
       .set({ moveAcknowledgedAt: sql`now()`, updatedAt: sql`now()` })
@@ -2454,7 +2468,7 @@ export class PgLedger implements Ledger {
         and(
           eq(schemaPg.item.tenantId, tenantId),
           eq(schemaPg.item.mappingId, mappingId),
-          eq(schemaPg.item.naturalKeyHash, naturalKeyHash),
+          inArray(schemaPg.item.naturalKeyHash, [...naturalKeyHashes]),
           isNotNull(schemaPg.item.movedToCollection),
           // OPEN only. Re-stamping an already-decided move would report a
           // decision that did not happen and move its audit date forward.
@@ -2465,9 +2479,9 @@ export class PgLedger implements Ledger {
           or(isNull(schemaPg.item.movedToNaturalKeyHash), isNull(schemaPg.item.deletionAppliedAt)),
         ),
       )
-      .returning();
+      .returning({ naturalKeyHash: schemaPg.item.naturalKeyHash });
 
-    return rows.length > 0;
+    return rows.length;
   }
 
   async recordAbsent(
@@ -2831,7 +2845,19 @@ export class PgLedger implements Ledger {
     // gates). Returning false for it keeps this method incapable of closing a
     // destructive decision that was never carried out.
     if (action !== 'keep') return false;
+    return (await this.keepDeletions(tenantId, mappingId, [naturalKeyHash])) > 0;
+  }
 
+  /**
+   * The one rule for keeping a vanished item's copy, for one row and for many
+   * (workplan 0164 T6), as `keepMoves` is for a move.
+   */
+  async keepDeletions(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    naturalKeyHashes: readonly string[],
+  ): Promise<number> {
+    if (naturalKeyHashes.length === 0) return 0;
     const rows = await this.db
       .update(schemaPg.item)
       .set({ deletionAcknowledgedAt: sql`now()`, updatedAt: sql`now()` })
@@ -2839,7 +2865,7 @@ export class PgLedger implements Ledger {
         and(
           eq(schemaPg.item.tenantId, tenantId),
           eq(schemaPg.item.mappingId, mappingId),
-          eq(schemaPg.item.naturalKeyHash, naturalKeyHash),
+          inArray(schemaPg.item.naturalKeyHash, [...naturalKeyHashes]),
           // CONFIRMED only, by either kind of evidence. An absence seen once is
           // being watched, not reported, so there is nothing for anyone to have
           // decided about yet — and letting it be closed early would retire the
@@ -2861,9 +2887,9 @@ export class PgLedger implements Ledger {
           isNull(schemaPg.item.deletionAcknowledgedAt),
         ),
       )
-      .returning();
+      .returning({ naturalKeyHash: schemaPg.item.naturalKeyHash });
 
-    return rows.length > 0;
+    return rows.length;
   }
 
   async applyDeletion(

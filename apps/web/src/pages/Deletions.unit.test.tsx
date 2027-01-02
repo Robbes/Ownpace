@@ -32,6 +32,7 @@ import {
 const {
   fetchDeletions,
   keepDeletion,
+  keepDeletions,
   applyDeletion,
   fetchApplyReceipt,
   fetchApplyDeletionsFlag,
@@ -50,6 +51,7 @@ const {
     return {
       fetchDeletions: vi.fn(),
       keepDeletion: vi.fn(),
+      keepDeletions: vi.fn(),
       applyDeletion: vi.fn(),
       fetchApplyReceipt: vi.fn(),
       fetchApplyDeletionsFlag: vi.fn(),
@@ -61,6 +63,7 @@ const {
 vi.mock('../services/operating-service', () => ({
   fetchDeletions,
   keepDeletion,
+  keepDeletions,
   applyDeletion,
   fetchApplyReceipt,
   fetchApplyDeletionsFlag,
@@ -1110,6 +1113,7 @@ describe('the safe answer is cheap, and the rows come first (0189 T14, F17)', ()
 
   beforeEach(() => {
     keepDeletion.mockResolvedValue(decisionEffectFields(QUEUE_EFFECTS.deletionKept));
+    keepDeletions.mockResolvedValue(undefined);
   });
 
   it('says that doing nothing is safe, above the rows', async () => {
@@ -1135,8 +1139,11 @@ describe('the safe answer is cheap, and the rows come first (0189 T14, F17)', ()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Keep all copies (3)' }));
 
-    await waitFor(() => expect(keepDeletion).toHaveBeenCalledTimes(3));
-    for (const hash of ['h-a', 'h-b', 'h-c']) expect(keepDeletion).toHaveBeenCalledWith('acme-mail', hash);
+    // All three by their keys, in one call since 0164 T6: what is sent is
+    // `many-left-with-one-press.unit.test.tsx`'s.
+    await waitFor(() => expect(keepDeletions).toHaveBeenCalledTimes(1));
+    expect(keepDeletions).toHaveBeenCalledWith('acme-mail', ['h-a', 'h-b', 'h-c'], expect.any(Function));
+    expect(keepDeletion).not.toHaveBeenCalled();
     expect(applyDeletion).not.toHaveBeenCalled();
   });
 

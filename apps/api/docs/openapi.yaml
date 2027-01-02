@@ -6121,6 +6121,39 @@ paths:
               schema: { type: object }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Operating]
+      summary: Keep the copies of many of these items at once
+      description: |
+        The keep route below, for up to 500 items in one request (workplan 0164
+        T6). Each is decided by that route's own rule: an item that was decided
+        already, came back in the old account, or is only being watched is
+        passed over, and so is a key of another migration. Nothing is removed
+        on either side. There is no such request that deletes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/KeepManyDecision' }
+      responses:
+        '200':
+          description: |
+            Recorded, with the number of items it closed, which may be less
+            than were named. `matched: 0` is a successful call that found none
+            of them still open. `effect` says what the press did in English and
+            `effectNl` in Dutch.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManyKeptAccepted' }
+        '400':
+          description: |
+            `unknown_action`: any action but `keep`. `item_keys_required`: no
+            keys, more than 500, or one that is no key. Nothing was changed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /api/migrations/{mappingId}/deletions/{hash}/keep:
     parameters:
@@ -6955,6 +6988,39 @@ paths:
           content:
             application/json:
               schema: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Operating]
+      summary: Leave many of these items where they are, at once
+      description: |
+        The keep route below, for up to 500 items in one request (workplan 0164
+        T6). Each is decided by that route's own rule: a move that was decided
+        already, or undone in the old account, is passed over, and so is a key
+        of another migration. Nothing changes on either side. There is no such
+        request that removes old copies.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/KeepManyDecision' }
+      responses:
+        '200':
+          description: |
+            Recorded, with the number of moves it closed, which may be less
+            than were named. `matched: 0` is a successful call that found none
+            of them still open. `effect` says what the press did in English and
+            `effectNl` in Dutch.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManyKeptAccepted' }
+        '400':
+          description: |
+            `unknown_action`: any action but `keep`. `item_keys_required`: no
+            keys, more than 500, or one that is no key. Nothing was changed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
@@ -14511,6 +14577,20 @@ components:
           examples: ['MKCOL', '404']
       required: [action]
 
+    KeepManyDecision:
+      type: object
+      description: |
+        Which items of a queue to leave as they are (workplan 0164 T6), by the
+        `naturalKeyHash` each row of it carries.
+      properties:
+        action: { type: string, enum: [keep] }
+        naturalKeyHashes:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: { type: string, pattern: '^[0-9a-f]{64}$' }
+      required: [action, naturalKeyHashes]
+
     VerificationRunReport:
       type: object
       properties:
@@ -14623,6 +14703,22 @@ components:
           description: |
             `effect` in Dutch (workplan 0159 §6 item 18).
       required: [status, action, matched, match, effect, effectNl]
+
+    ManyKeptAccepted:
+      type: object
+      description: |
+        Many items of Deletions or Moves left as they are with one press
+        (workplan 0164 T6), and how many that were, with what it did in a
+        sentence for the person who pressed.
+      properties:
+        status: { type: string, enum: [ok] }
+        action: { type: string, enum: [keep] }
+        matched:
+          type: integer
+          description: How many items the press closed. Zero is not an error.
+        effect: { type: string, description: "What the press did, in English." }
+        effectNl: { type: string, description: "`effect` in Dutch." }
+      required: [status, action, matched, effect, effectNl]
 
     QueueDecisionAccepted:
       type: object
