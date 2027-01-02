@@ -47,6 +47,8 @@ export interface FilesAtTarget {
   (one: SharedPath): string | undefined;
   /** Whether that is because another file of the old account has the name by now. */
   readonly anotherHasItsName: (one: SharedPath) => boolean;
+  /** Or because the folder is there, and does not hold what the one in the old account does. */
+  readonly holdsOtherFiles: (one: SharedPath) => boolean;
 }
 
 /** The copy of this very file is there. */
@@ -95,7 +97,7 @@ export async function readFilesAtTarget(
     }
   }
 
-  const folders = new Set<string>();
+  const [folders, mixed] = [new Set<string>(), new Set<string>()];
   for (const path of new Set(shared.filter((one) => one.isContainer !== false && one.path !== '').map((one) => one.path))) {
     // To a Nextcloud a name is one however its accents are written, and it can have written them in the other way than the
     // old account did (0058 T19).
@@ -108,7 +110,7 @@ export async function readFilesAtTarget(
       sql`SELECT bool_or(${cameFromIt} AND ${standsInIt} AND ${ITS_COPY_IS_THERE}) AS whole, bool_or(${cameFromIt} <> ${standsInIt}) AS mixed
             FROM item WHERE ${ofThisMigration} AND ${A_COPY_OF_OURS} AND (${isInIt(sql`item.natural_key`)} OR ${standsInIt})`,
     );
-    if (said?.whole === true && said.mixed !== true) folders.add(path);
+    if (said?.whole === true) (said.mixed === true ? mixed : folders).add(path);
   }
 
   const fileOf = ({ path, isContainer }: SharedPath) => (isContainer === true ? undefined : files.get(path));
@@ -120,7 +122,8 @@ export async function readFilesAtTarget(
     if (anotherHasItsName(one)) return undefined;
     return fileOf(one)?.at ?? (one.isContainer !== false && folders.has(one.path) ? one.path : undefined);
   };
-  return Object.assign(placeOf, { anotherHasItsName });
+  const holdsOtherFiles = (one: SharedPath): boolean => one.isContainer !== false && mixed.has(one.path);
+  return Object.assign(placeOf, { anotherHasItsName, holdsOtherFiles });
 }
 
 /** The files and folders that a press can still share: this migration's open rows, or the one that is pressed. */

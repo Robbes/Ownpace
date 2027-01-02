@@ -36,6 +36,7 @@ import type {
 } from '@openmig/shared';
 import {
   beforeItStartedOverKey,
+  hasABareName,
   isACollectionsCursor,
   STAYS_WHEN_ALL_STARTS_OVER,
   isOnTarget,
@@ -52,6 +53,7 @@ import {
   type FailureCategory,
   guardsAnAddressRewrite,
   waitsForAnAddressChange,
+  rightOfWhom,
 } from '@openmig/shared';
 
 /**
@@ -1322,6 +1324,27 @@ export class MemoryLedger implements Ledger {
         (r) =>
           r.tenantId === tenantId && r.mappingId === mappingId && r.grantHash === g.grantHash,
       );
+      // After the switch a row stays as it was, whatever the old account calls the thing by now. The real one also gives a row the new
+      // name of its thing before the switch, which no test asks of this one.
+      const asItWas =
+        existing || g.itemKey === undefined || !this.switched.has(g.subject)
+          ? undefined
+          : this.shareGrants.find(
+              (r) =>
+                r.tenantId === tenantId &&
+                r.mappingId === mappingId &&
+                r.subject === g.subject &&
+                r.itemKey === g.itemKey &&
+                r.grantee === g.grantee &&
+                r.viaLink === g.viaLink &&
+                !hasABareName(r.raw) &&
+                (rightOfWhom(r.role) === rightOfWhom(g.role) || r.role === g.role.replace(/ \([^()]*\)$/, '')),
+            );
+      if (asItWas) {
+        asItWas.scannedAt = new Date().toISOString();
+        if (asItWas.state === 'open') open += 1;
+        continue;
+      }
       if (existing) {
         // A rescan refreshes the timestamp and where the thing SITS — never a
         // decision (ADR-0032). A file dragged into another folder has a new
